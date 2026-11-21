@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { beginAppleDelete, resumeAppleDelete } from "../src/account/appleDelete";
+import { beginAppleDelete, discardAppleDeleteReturn, resumeAppleDelete } from "../src/account/appleDelete";
 import type { SessionInfo } from "../src/account/port";
 import type { Account } from "../src/account/session";
 
@@ -39,6 +39,12 @@ describe("beginAppleDelete", () => {
     expect(port.signInWithOAuth).toHaveBeenCalledWith("apple", "https://x.test/game/?profile=1&delete=1");
   });
 
+  it("accepts a Google-first user who also linked Apple", async () => {
+    const { account, port } = setup(session({ provider: "google", providers: ["google", "apple"] }));
+    await beginAppleDelete(account, memStorage(), NOW, { origin: "o", pathname: "/" });
+    expect(port.signInWithOAuth).toHaveBeenCalled();
+  });
+
   it("clears pendingDelete and rethrows when the redirect cannot start", async () => {
     const { account, port } = setup();
     port.signInWithOAuth.mockRejectedValue(new Error("net"));
@@ -48,7 +54,7 @@ describe("beginAppleDelete", () => {
   });
 
   it("refuses a non-Apple session", async () => {
-    const { account, port } = setup(session({ provider: "google" }));
+    const { account, port } = setup(session({ provider: "google", providers: ["google"] }));
     await expect(beginAppleDelete(account, memStorage(), NOW, { origin: "o", pathname: "/" })).rejects.toThrow();
     expect(port.signInWithOAuth).not.toHaveBeenCalled();
   });
@@ -64,6 +70,20 @@ describe("resumeAppleDelete", () => {
     expect(sent(t.fetchFn)).toEqual({ appleRefreshToken: "apple-rt" });
     expect(storage.map.has(KEY)).toBe(false);
     expect(t.replaced).toEqual(["/game/?profile=1"]);
+  });
+
+  it("deletes and revokes for a Google-first user who also linked Apple", async () => {
+    const t = setup(session({ provider: "google", providers: ["google", "apple"] }));
+    expect(await resumeAppleDelete(t.account, memStorage({ [KEY]: pending() }), t.deps)).toBe("deleted");
+    expect(sent(t.fetchFn)).toEqual({ appleRefreshToken: "apple-rt" });
+  });
+
+  it("no OAuth code in the return URL (nothing proves a fresh Apple sign-in) -> nothing deleted", async () => {
+    const t = setup(session(), "https://x.test/game/?profile=1&delete=1");
+    const storage = memStorage({ [KEY]: pending() });
+    expect(await resumeAppleDelete(t.account, storage, t.deps)).toBe("none");
+    expect(t.fetchFn).not.toHaveBeenCalled();
+    expect(storage.map.has(KEY)).toBe(false);
   });
 
   it("still deletes when the session has no provider refresh token (body omits it)", async () => {
@@ -91,7 +111,7 @@ describe("resumeAppleDelete", () => {
     ["stale (> 10 min)", pending({ at: NOW - 11 * 60_000 }), session()],
     ["from the future", pending({ at: NOW + 60_000 }), session()],
     ["a different user", pending({ userId: "other" }), session()],
-    ["a non-Apple session", pending(), session({ provider: "google" })],
+    ["a non-Apple session", pending(), session({ provider: "google", providers: ["google"] })],
     ["garbage", "{nope", session()],
   ])("does not delete when pendingDelete is %s, and clears it", async (_n, raw, s) => {
     const t = setup(s);
@@ -102,10 +122,10 @@ describe("resumeAppleDelete", () => {
     expect(t.replaced).toEqual(["/game/?profile=1"]);
   });
 
-  it("a cancelled re-auth (error param) deletes nothing", async () => {
+  it("a cancelled re-auth (error param) deletes nothing and reports 'cancelled'", async () => {
     const t = setup(session(), "https://x.test/game/?profile=1&delete=1&error=access_denied");
     const storage = memStorage({ [KEY]: pending() });
-    expect(await resumeAppleDelete(t.account, storage, t.deps)).toBe("none");
+    expect(await resumeAppleDelete(t.account, storage, t.deps)).toBe("cancelled");
     expect(t.fetchFn).not.toHaveBeenCalled();
     expect(storage.map.has(KEY)).toBe(false);
   });
@@ -114,5 +134,27 @@ describe("resumeAppleDelete", () => {
     const t = setup();
     t.fetchFn.mockResolvedValue({ ok: false, status: 503 } as Response);
     expect(await resumeAppleDelete(t.account, memStorage({ [KEY]: pending() }), t.deps)).toBe("failed");
+  });
+});
+
+describe("discardAppleDeleteReturn", () => {
+  it("clears pendingDelete and strips the marker (used when accounts are off or the resume throws)", () => {
+    const storage = memStorage({ [KEY]: pending() });
+    const replaced: string[] = [];
+    discardAppleDeleteReturn(storage, new URL("https://x.test/game/?profile=1&delete=1&code=c"), (u) => replaced.push(u));
+    expect(storage.map.has(KEY)).toBe(false);
+    expect(replaced).toEqual(["/game/?profile=1"]);
+  });
+  it("does nothing without the marker", () => {
+    const storage = memStorage({ [KEY]: pending() });
+    const replaced: string[] = [];
+    discardAppleDeleteReturn(storage, new URL("https://x.test/game/?profile=1"), (u) => replaced.push(u));
+    expect(storage.map.has(KEY)).toBe(true);
+    expect(replaced).toEqual([]);
+  });
+  it("works without storage", () => {
+    const replaced: string[] = [];
+    discardAppleDeleteReturn(null, new URL("https://x.test/?delete=1"), (u) => replaced.push(u));
+    expect(replaced).toEqual(["/"]);
   });
 });

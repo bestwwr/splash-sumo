@@ -61,12 +61,12 @@ function revokerFromEnv(env: Env): AccountDeps["revokeApple"] {
   });
 }
 
-function accountDeps(env: Env): AccountDeps | null {
+function accountDeps(env: Env, ctx: ExecutionContext): AccountDeps | null {
   const admin = adminFromEnv(env);
   if (!admin) return null;
   const url = env.SUPABASE_URL!;
   if (cachedVerify?.url !== url) cachedVerify = { url, verify: createJwtVerifier({ supabaseUrl: url }) };
-  return { admin, verify: cachedVerify.verify, revokeApple: revokerFromEnv(env) };
+  return { admin, verify: cachedVerify.verify, revokeApple: revokerFromEnv(env), waitUntil: (p) => ctx.waitUntil(p) };
 }
 
 function randomCode(): string {
@@ -77,7 +77,7 @@ function randomCode(): string {
   });
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -85,7 +85,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === "/account/merge" || path === "/account/delete") {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
-    const deps = accountDeps(env);
+    const deps = accountDeps(env, ctx);
     if (!deps) return json({ error: "ACCOUNTS_OFF" }, 503);
     return path === "/account/merge" ? handleMerge(request, deps) : handleDelete(request, deps);
   }
@@ -118,7 +118,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const origin = request.headers.get("Origin");
     if (request.method === "OPTIONS") {
       const allowed = allowedOrigin(origin);
@@ -134,7 +134,7 @@ export default {
         },
       });
     }
-    return withCors(await route(request, env), origin);
+    return withCors(await route(request, env, ctx), origin);
   },
   /** Daily cron (prod): keeps the Supabase project from pausing. */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

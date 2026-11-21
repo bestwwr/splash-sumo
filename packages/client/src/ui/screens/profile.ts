@@ -18,8 +18,11 @@ export interface ProfileDeps {
   startLogin(p: Provider): Promise<void>;
   logOut(): Promise<void>;
   deleteAccount(): Promise<boolean>;
-  /** Apple-linked accounts: re-sign in with Apple first (navigates away); the delete finishes on return. */
-  reauthForDelete(): Promise<void>;
+  /**
+   * Accounts with an Apple identity: re-sign in with Apple first (navigates away; the delete finishes on return)
+   * and resolve true. Resolve false when that does not apply, and the delete happens directly.
+   */
+  reauthForDelete(): Promise<boolean>;
   onBack(): void;
   now(): number;
 }
@@ -39,6 +42,7 @@ const OUTCOME_TEXT: Partial<Record<LoginOutcome, string>> = {
   failed: "Couldn't finish logging in. We'll try again next time.",
   deleted: "Your account was deleted.",
   deleteFailed: "Couldn't delete your account. Please try again.",
+  deleteCancelled: "Deletion cancelled.",
 };
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th"];
 const YEARS_BACK = 100;
@@ -261,10 +265,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
     render();
     let ok = false;
     try {
-      if (state().kind === "apple") {
-        await deps.reauthForDelete(); // the page navigates to Apple; stay busy until it does
-        return;
-      }
+      if (await deps.reauthForDelete()) return; // the page navigates to Apple; stay busy until it does
       ok = await deps.deleteAccount();
     } catch {
       ok = false;

@@ -1,9 +1,9 @@
 /** Sign in with Apple token revocation (required when an account that used Apple is deleted). Never logs tokens or keys. */
 const REVOKE_URL = "https://appleid.apple.com/auth/revoke";
 const AUDIENCE = "https://appleid.apple.com";
-// Security knobs: the client-secret JWT lives 5 minutes; the revoke call may not hang a delete.
+// Security knobs: the client-secret JWT lives 5 minutes; the revoke call runs after the delete and gives up quickly.
 const SECRET_TTL_S = 300;
-const DEFAULT_TIMEOUT_MS = 8000;
+const REVOKE_TIMEOUT_MS = 3000;
 
 export interface AppleConfig {
   teamId: string;
@@ -21,7 +21,7 @@ const b64u = (bytes: Uint8Array): string =>
 const encodeJson = (v: unknown): string => b64u(new TextEncoder().encode(JSON.stringify(v)));
 
 function pemToDer(pem: string): Uint8Array {
-  const body = pem.replace(/-----(BEGIN|END) [A-Z ]+-----/g, "").replace(/\s+/g, "");
+  const body = pem.replace(/\\n/g, "\n").replace(/-----(BEGIN|END) [A-Z ]+-----/g, "").replace(/\s+/g, "");
   return Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
 }
 
@@ -47,7 +47,7 @@ export function createAppleRevoker(cfg: AppleConfig): (refreshToken: string) => 
     key ??= crypto.subtle.importKey("pkcs8", pemToDer(cfg.privateKeyPem), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
     const secret = await clientSecret(cfg, await key, now());
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const timer = setTimeout(() => ac.abort(), cfg.timeoutMs ?? REVOKE_TIMEOUT_MS);
     try {
       const res = await doFetch(REVOKE_URL, {
         method: "POST",

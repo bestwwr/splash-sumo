@@ -7,6 +7,8 @@ export interface AccountDeps {
   admin: SupabaseAdmin;
   /** Revokes the Sign in with Apple grant on account deletion (optional until Apple login ships). */
   revokeApple?: (refreshToken: string) => Promise<void>;
+  /** Keeps the Worker alive for background work after the response (ctx.waitUntil). */
+  waitUntil?: (p: Promise<unknown>) => void;
 }
 
 /** Tokens are at most 4096 chars, so anything near this is not a legitimate request. */
@@ -81,19 +83,17 @@ export async function handleDelete(req: Request, deps: AccountDeps): Promise<Res
   const user = await deps.verify(token);
   if (!user) return json({ error: "UNAUTHORIZED" }, 401);
 
-  const apple = body.value.appleRefreshToken;
-  if (typeof apple === "string" && apple !== "" && deps.revokeApple) {
-    try {
-      await deps.revokeApple(apple);
-    } catch (e) {
-      console.warn("apple revoke failed:", reason(e));
-    }
-  }
   try {
     await deps.admin.deleteUser(user.userId);
   } catch (e) {
     console.warn("deleteUser failed:", reason(e));
     return json({ error: "DELETE_FAILED" }, 502);
+  }
+  // Revoke only after the account is gone, in the background: a slow Apple must never fail or stall the delete.
+  const apple = body.value.appleRefreshToken;
+  if (typeof apple === "string" && apple !== "" && deps.revokeApple) {
+    const revoked = deps.revokeApple(apple).catch((e) => console.warn("apple revoke failed:", reason(e)));
+    deps.waitUntil?.(revoked);
   }
   return json({ ok: true });
 }

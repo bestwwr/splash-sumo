@@ -147,18 +147,44 @@ describe("handleDelete", () => {
     expect((await handleDelete(empty, deps)).status).toBe(200);
   });
 
-  it("passes appleRefreshToken to revokeApple before deleting", async () => {
-    const revokeApple = vi.fn(async () => {});
-    const { deps, calls } = setup({ revokeApple });
-    await handleDelete(req("/account/delete", "target", { appleRefreshToken: "rt" }), deps);
+  it("deletes first, then passes appleRefreshToken to revokeApple via waitUntil", async () => {
+    const calls: string[] = [];
+    const revokeApple = vi.fn(async () => void calls.push("revoke"));
+    const waited: Promise<unknown>[] = [];
+    const { deps } = setup({ revokeApple, waitUntil: (p) => void waited.push(p) });
+    deps.admin = { rpc: vi.fn(), deleteUser: async () => void calls.push("delete") } as unknown as AccountDeps["admin"];
+    expect((await handleDelete(req("/account/delete", "target", { appleRefreshToken: "rt" }), deps)).status).toBe(200);
     expect(revokeApple).toHaveBeenCalledWith("rt");
-    expect(calls).toEqual(["delete:u-target"]);
+    expect(waited).toHaveLength(1);
+    await Promise.all(waited);
+    expect(calls).toEqual(["delete", "revoke"]);
+  });
+
+  it("responds and deletes even when Apple hangs forever", async () => {
+    const revokeApple = vi.fn(() => new Promise<void>(() => {}));
+    const { deps, deleteUser } = setup({ revokeApple, waitUntil: () => {} });
+    const res = await Promise.race([
+      handleDelete(req("/account/delete", "target", { appleRefreshToken: "rt" }), deps),
+      new Promise<null>((r) => setTimeout(() => r(null), 500)),
+    ]);
+    expect(res?.status).toBe(200);
+    expect(deleteUser).toHaveBeenCalled();
+    expect(revokeApple).toHaveBeenCalledWith("rt");
+  });
+
+  it("does not revoke when the delete failed", async () => {
+    const revokeApple = vi.fn(async () => {});
+    const { deps } = setup({ revokeApple, admin: { rpc: vi.fn(), deleteUser: async () => { throw new Error("x"); } } as unknown as AccountDeps["admin"] });
+    expect((await handleDelete(req("/account/delete", "target", { appleRefreshToken: "rt" }), deps)).status).toBe(502);
+    expect(revokeApple).not.toHaveBeenCalled();
   });
 
   it("a failing revokeApple does not block deletion", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { deps, deleteUser } = setup({ revokeApple: async () => { throw new Error("x"); } });
+    const waited: Promise<unknown>[] = [];
+    const { deps, deleteUser } = setup({ revokeApple: async () => { throw new Error("x"); }, waitUntil: (p) => void waited.push(p) });
     const res = await handleDelete(req("/account/delete", "target", { appleRefreshToken: "rt" }), deps);
+    await Promise.all(waited);
     expect(res.status).toBe(200);
     expect(deleteUser).toHaveBeenCalled();
     warn.mockRestore();

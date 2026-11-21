@@ -47,7 +47,7 @@ function make(opts: { state?: AccountState; apple?: boolean; storage?: ReturnTyp
     startLogin: vi.fn(async () => {}),
     logOut: vi.fn(async () => {}),
     deleteAccount: vi.fn(async () => true),
-    reauthForDelete: vi.fn(async () => {}),
+    reauthForDelete: vi.fn(async () => false),
     onBack: vi.fn(),
     now: () => NOW,
   } satisfies ProfileDeps;
@@ -230,6 +230,7 @@ describe("profile screen", () => {
 
   it("an Apple user's Delete re-signs in with Apple instead of deleting directly", async () => {
     const t = make({ state: { status: "ready", userId: "a1", kind: "apple" } });
+    t.deps.reauthForDelete.mockResolvedValueOnce(true);
     t.screen.show();
     t.act("delete")!.click();
     t.act("delete-confirm")!.click();
@@ -238,14 +239,21 @@ describe("profile screen", () => {
     expect(t.deps.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it("a Google user's Delete still deletes directly", async () => {
+  it("a user without an Apple identity (re-auth not applicable) deletes directly", async () => {
     const t = make({ state: { status: "ready", userId: "g1", kind: "google" } });
     t.screen.show();
     t.act("delete")!.click();
     t.act("delete-confirm")!.click();
     await flush();
+    expect(t.deps.reauthForDelete).toHaveBeenCalledTimes(1);
     expect(t.deps.deleteAccount).toHaveBeenCalledTimes(1);
-    expect(t.deps.reauthForDelete).not.toHaveBeenCalled();
+  });
+
+  it("deletion-cancelled outcome shows its own line", () => {
+    const t = make();
+    t.screen.show("deleteCancelled");
+    expect(t.text()).toContain("Deletion cancelled.");
+    expect(t.text()).not.toContain("Login cancelled.");
   });
 
   it("if the Apple re-auth cannot start, shows the retry message", async () => {

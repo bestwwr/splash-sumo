@@ -104,6 +104,9 @@ describe("supabasePort provider refresh token", () => {
     const apple = { ...session, user: { id: "u", app_metadata: { provider: "apple" } }, provider_refresh_token: "apple-rt" };
     const p = await portWith(async () => ({ data: { session: apple }, error: null }));
     expect(await p.getSession()).toMatchObject({ provider: "apple", providerRefreshToken: "apple-rt" });
+    const both = { ...session, user: { id: "u", app_metadata: { provider: "google", providers: ["google", "apple"] } } };
+    const b = await portWith(async () => ({ data: { session: both }, error: null }));
+    expect(await b.getSession()).toMatchObject({ provider: "google", providers: ["google", "apple"] });
     const q = await portWith(async () => ({ data: { session }, error: null }));
     expect((await q.getSession())!.providerRefreshToken).toBeUndefined();
   });

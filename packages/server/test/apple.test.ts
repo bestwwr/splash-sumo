@@ -36,6 +36,38 @@ describe("createAppleRevoker", () => {
     expect(ok).toBe(true);
   });
 
+  it("accepts a PEM stored with literal \\n escapes (as pasted into a secret)", async () => {
+    const { pem } = await keypair();
+    const escaped = pem.trim().replace(/\n/g, "\\n");
+    expect(escaped).not.toContain("\n");
+    const fetchFn = vi.fn(async () => new Response("", { status: 200 }));
+    await createAppleRevoker({ ...cfg, privateKeyPem: escaped, fetch: fetchFn as never })("t");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a 3 s default timeout", async () => {
+    const { pem } = await keypair();
+    let started!: () => void;
+    const fetchStarted = new Promise<void>((r) => (started = r));
+    const hang = ((_u: string, init: RequestInit) => {
+      started();
+      return new Promise((_r, rej) => init.signal!.addEventListener("abort", () => rej(new Error("aborted"))));
+    }) as never;
+    vi.useFakeTimers();
+    try {
+      const settled = createAppleRevoker({ ...cfg, privateKeyPem: pem, fetch: hang })("t").then(() => "ok", () => "rejected");
+      await fetchStarted; // the abort timer is armed right before fetch
+      let done = false;
+      void settled.then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(2900);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await settled).toBe("rejected");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("throws on a non-2xx answer without leaking the token", async () => {
     const { pem } = await keypair();
     const revoke = createAppleRevoker({ ...cfg, privateKeyPem: pem, fetch: (async () => new Response("bad", { status: 400 })) as never });

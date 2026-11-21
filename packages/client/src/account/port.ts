@@ -9,6 +9,8 @@ export interface SessionInfo {
   refreshToken: string;
   /** The provider's own refresh token; only present right after an OAuth return (Apple, used to revoke on delete). */
   providerRefreshToken?: string;
+  /** Every linked login provider (app_metadata.providers); `provider` above is only the first one. */
+  providers?: string[];
 }
 
 export interface SupabasePort {

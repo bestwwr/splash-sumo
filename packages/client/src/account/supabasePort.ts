@@ -9,7 +9,7 @@ interface Cfg {
 interface SbUser {
   id: string;
   is_anonymous?: boolean;
-  app_metadata?: { provider?: string };
+  app_metadata?: { provider?: string; providers?: string[] };
 }
 interface SbSession {
   user: SbUser;
@@ -27,6 +27,7 @@ function toInfo(s: SbSession): SessionInfo {
     provider: isAnonymous ? "anonymous" : p === "google" || p === "apple" ? p : "other",
     accessToken: s.access_token,
     refreshToken: s.refresh_token,
+    ...(Array.isArray(s.user.app_metadata?.providers) ? { providers: s.user.app_metadata.providers } : {}),
     ...(s.provider_refresh_token ? { providerRefreshToken: s.provider_refresh_token } : {}),
   };
 }

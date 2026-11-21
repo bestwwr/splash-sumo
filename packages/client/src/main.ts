@@ -21,7 +21,7 @@ import { resumeLogin, startLogin, stripAuthParams, type LoginOutcome } from "./a
 import { fetchHistory, fetchStats } from "./account/stats";
 import { createNudge } from "./account/nudge";
 import { deleteAccount } from "./account/deleteAccount";
-import { beginAppleDelete, resumeAppleDelete, stripDeleteParam } from "./account/appleDelete";
+import { beginAppleDelete, discardAppleDeleteReturn, hasAppleIdentity, resumeAppleDelete } from "./account/appleDelete";
 import { logOutAndReset } from "./account/deviceReset";
 import { serverUrl } from "./net/roomClient";
 
@@ -170,8 +170,12 @@ const profileScreen = createProfileScreen(ui, {
       setProfile: applyLocalProfile,
     }),
   reauthForDelete: async () => {
-    if (!profileStore) throw new Error("NOT_READY");
+    // Only when Apple sign-in is set up here and the account really has an Apple identity; otherwise delete directly.
+    if (!profileStore || !accountCfg?.appleLogin) return false;
+    const session = await account.port()?.getSession();
+    if (!session || session.isAnonymous || !hasAppleIdentity(session)) return false;
     await beginAppleDelete(account, profileStore, Date.now(), location);
+    return true;
   },
   onBack: () => closeProfile(),
   now: () => Date.now(),
@@ -215,19 +219,26 @@ function resumeLoginOnce(returnUrl: URL) {
       // Accounts off/offline: still drop the auth params so a reload doesn't loop.
       const clean = stripAuthParams(returnUrl);
       if (clean !== returnUrl.pathname + returnUrl.search + returnUrl.hash) replaceUrl(clean);
-      if (returnUrl.searchParams.has("delete")) replaceUrl(stripDeleteParam(returnUrl));
+      discardAppleDeleteReturn(profileStore, returnUrl, replaceUrl);
       return;
     }
-    resumeLogin(account, profileStore, {
-      mergeUrl: `${serverUrl().http}/account/merge`,
-      fetch: (...a) => fetch(...a),
-      nowMs: Date.now(),
-      url: returnUrl,
-      replaceUrl,
-    })
-      .then(async (outcome) => {
-        // Back from the Apple re-sign-in that Delete started: finish the deletion (needs the marker AND a confirmed pendingDelete).
-        const del = await resumeAppleDelete(account, profileStore!, {
+    const store = profileStore;
+    void (async () => {
+      let outcome: LoginOutcome = "none";
+      try {
+        outcome = await resumeLogin(account, store, {
+          mergeUrl: `${serverUrl().http}/account/merge`,
+          fetch: (...a) => fetch(...a),
+          nowMs: Date.now(),
+          url: returnUrl,
+          replaceUrl,
+        });
+      } catch {
+        /* best-effort: play never depends on it */
+      }
+      // Back from the Apple re-sign-in that Delete started: finish the deletion (needs the marker, a confirmed pendingDelete and a fresh code).
+      try {
+        const del = await resumeAppleDelete(account, store, {
           url: returnUrl,
           nowMs: Date.now(),
           replaceUrl,
@@ -237,14 +248,17 @@ function resumeLoginOnce(returnUrl: URL) {
         });
         if (del === "deleted") outcome = "deleted";
         else if (del === "failed") outcome = "deleteFailed";
-        if (outcome === "merged") void sync.refresh();
-        loginOutcome = outcome;
-        // Profile already open (opened from ?profile=1 before the outcome was known): tell the player now.
-        if (profileBack && outcome !== "none" && outcome !== "linked") profileScreen.show(outcome);
-      })
-      .catch(() => {
-        /* best-effort: play never depends on it */
-      });
+        else if (del === "cancelled") outcome = "deleteCancelled";
+      } catch {
+        /* best-effort */
+      }
+      // Whatever happened above, a confirmed deletion can never be replayed by reloading this URL.
+      discardAppleDeleteReturn(store, returnUrl, replaceUrl);
+      if (outcome === "merged") void sync.refresh();
+      loginOutcome = outcome;
+      // Profile already open (opened from ?profile=1 before the outcome was known): tell the player now.
+      if (profileBack && outcome !== "none" && outcome !== "linked") profileScreen.show(outcome);
+    })();
   };
   account.onChange(settle);
   settle(account.state());
