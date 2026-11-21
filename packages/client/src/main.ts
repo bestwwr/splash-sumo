@@ -17,11 +17,12 @@ import { migrateStorageKeys } from "./meta/storageKeys";
 import { accountConfig } from "./account/env";
 import { createAccount } from "./account/session";
 import { createProfileSync } from "./account/sync";
-import { resumeLogin, startLogin, stripAuthParams, type LoginOutcome } from "./account/login";
+import { startLogin, type LoginOutcome } from "./account/login";
+import { resumeWhenSettled } from "./account/resume";
 import { fetchHistory, fetchStats } from "./account/stats";
 import { createNudge } from "./account/nudge";
 import { deleteAccount } from "./account/deleteAccount";
-import { beginAppleDelete, discardAppleDeleteReturn, hasAppleIdentity, resumeAppleDelete } from "./account/appleDelete";
+import { beginAppleDelete, hasAppleIdentity } from "./account/appleDelete";
 import { logOutAndReset } from "./account/deviceReset";
 import { serverUrl } from "./net/roomClient";
 
@@ -201,8 +202,7 @@ const nudge = createNudge({
   onOpen: () => openProfile(() => {}),
 });
 
-/** Finish (or clean up) a Google/Apple login that left this page; runs once. */
-let loginResumed = false;
+/** Finish (or clean up) a Google/Apple login or an Apple deletion that left this page; runs once. */
 function replaceUrl(u: string) {
   try {
     history.replaceState(history.state, "", clearProfileParam(u));
@@ -212,56 +212,22 @@ function replaceUrl(u: string) {
 }
 let loginOutcome: LoginOutcome = "none";
 function resumeLoginOnce(returnUrl: URL) {
-  const settle = (s: { status: string }) => {
-    if (loginResumed || s.status === "connecting") return;
-    loginResumed = true;
-    if (s.status !== "ready" || !profileStore) {
-      // Accounts off/offline: still drop the auth params so a reload doesn't loop.
-      const clean = stripAuthParams(returnUrl);
-      if (clean !== returnUrl.pathname + returnUrl.search + returnUrl.hash) replaceUrl(clean);
-      discardAppleDeleteReturn(profileStore, returnUrl, replaceUrl);
-      return;
-    }
-    const store = profileStore;
-    void (async () => {
-      let outcome: LoginOutcome = "none";
-      try {
-        outcome = await resumeLogin(account, store, {
-          mergeUrl: `${serverUrl().http}/account/merge`,
-          fetch: (...a) => fetch(...a),
-          nowMs: Date.now(),
-          url: returnUrl,
-          replaceUrl,
-        });
-      } catch {
-        /* best-effort: play never depends on it */
-      }
-      // Back from the Apple re-sign-in that Delete started: finish the deletion (needs the marker, a confirmed pendingDelete and a fresh code).
-      try {
-        const del = await resumeAppleDelete(account, store, {
-          url: returnUrl,
-          nowMs: Date.now(),
-          replaceUrl,
-          fetch: (...a) => fetch(...a),
-          serverHttp: serverUrl().http,
-          setProfile: applyLocalProfile,
-        });
-        if (del === "deleted") outcome = "deleted";
-        else if (del === "failed") outcome = "deleteFailed";
-        else if (del === "cancelled") outcome = "deleteCancelled";
-      } catch {
-        /* best-effort */
-      }
-      // Whatever happened above, a confirmed deletion can never be replayed by reloading this URL.
-      discardAppleDeleteReturn(store, returnUrl, replaceUrl);
-      if (outcome === "merged") void sync.refresh();
+  resumeWhenSettled({
+    account,
+    storage: profileStore,
+    url: returnUrl,
+    replaceUrl,
+    fetch: (...a) => fetch(...a),
+    serverHttp: serverUrl().http,
+    now: () => Date.now(),
+    setProfile: applyLocalProfile,
+    onMerged: () => void sync.refresh(),
+    onOutcome: (outcome) => {
       loginOutcome = outcome;
       // Profile already open (opened from ?profile=1 before the outcome was known): tell the player now.
       if (profileBack && outcome !== "none" && outcome !== "linked") profileScreen.show(outcome);
-    })();
-  };
-  account.onChange(settle);
-  settle(account.state());
+    },
+  });
 }
 
 const online = createOnlineFlow({
