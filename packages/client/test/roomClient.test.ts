@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CONFIG } from "@splash-sumo/shared";
+import { CONFIG, MAX_ACCESS_TOKEN_LENGTH } from "@splash-sumo/shared";
 import { checkRoom, connectRoom, createRoom, playerToken, serverUrl } from "../src/net/roomClient";
 
 class FakeWS {
@@ -148,6 +148,21 @@ describe("connectRoom", () => {
     b.open();
     await vi.advanceTimersByTimeAsync(0);
     expect(JSON.parse(b.sent[0]!)).toEqual({ t: "join", ...JOIN });
+  });
+
+  it("an access token longer than MAX_ACCESS_TOKEN_LENGTH is left out (joins unverified instead of being rejected)", async () => {
+    const accessToken = vi.fn(async () => "x".repeat(MAX_ACCESS_TOKEN_LENGTH + 1));
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() }, { accessToken });
+    const a = FakeWS.instances[0]!;
+    a.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.parse(a.sent[0]!)).toEqual({ t: "join", ...JOIN });
+    const max = "y".repeat(MAX_ACCESS_TOKEN_LENGTH);
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() }, { accessToken: async () => max });
+    const b = FakeWS.instances[1]!;
+    b.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.parse(b.sent[0]!).accessToken).toBe(max);
   });
 
   it("does not send a join if the socket closed while the token was being fetched", async () => {

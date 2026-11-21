@@ -7,7 +7,7 @@ compatibility_date = "2026-11-19"
 name = "ROOMS"
 class_name = "MatchRoom"
 
-# Daily Supabase keep-alive (prod only; staging has no cron).
+# Daily Supabase keep-alive (prod only: [env.staging.triggers] below overrides it, since triggers are inherited).
 [triggers]
 crons = ["17 9 * * *"]
 
@@ -20,6 +20,10 @@ new_sqlite_classes = ["MatchRoom"]
 name = "splash-sumo-staging"
 # API paths run the Worker first; everything else is served from the static assets.
 assets = { directory = "../client/dist-staging", run_worker_first = ["/rooms", "/rooms/*", "/health", "/account/*"] }
+
+# Top-level [triggers] would otherwise be inherited: staging runs no cron.
+[env.staging.triggers]
+crons = []
 
 [[env.staging.durable_objects.bindings]]
 name = "ROOMS"

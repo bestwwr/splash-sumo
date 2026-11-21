@@ -76,7 +76,7 @@ interface Member {
   lastSeq: number;
   lastMsgAt: number;
   bot: BotController | null;
-  /** Supabase user id from a verified access token; only ever set via setUserId. */
+  /** Supabase user id from a verified access token; only ever set via setUserIdForConn. */
   userId: string | null;
 }
 
@@ -142,21 +142,15 @@ export class RoomLogic {
     return idlePhase && nowMs - this.lastActivityAt >= CONFIG.NET_IDLE_ROOM_MS;
   }
 
-  /**
-   * Attach a verified Supabase user id to the member holding this reconnect token. Callers must only pass
-   * an id obtained by verifying an access token sent in that member's own join. Unknown tokens are ignored.
-   */
-  setUserId(memberToken: string, userId: string | null): void {
-    const m = this.members.find((x) => x.token === memberToken);
-    if (m) m.userId = userId;
-  }
-
   /** Reconnect token of the member this connection is seated as, or null. */
   memberTokenFor(conn: ConnId): string | null {
     return this.conns.get(conn)?.member?.token ?? null;
   }
 
-  /** Like setUserId, but only applies if `conn` is still seated as the member holding `memberToken`. */
+  /**
+   * Attach a verified Supabase user id to the member holding `memberToken`, only if `conn` is still seated as it.
+   * Callers must only pass an id obtained by verifying an access token sent in that member's own join.
+   */
   setUserIdForConn(conn: ConnId, memberToken: string, userId: string): boolean {
     const m = this.conns.get(conn)?.member;
     if (!m || m.conn !== conn || m.token !== memberToken) return false;

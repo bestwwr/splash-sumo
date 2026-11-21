@@ -396,8 +396,8 @@ describe("finished match stats", () => {
 
   it("yields one row per verified human (no bots, no unverified) and clears after take", () => {
     const h = startedRoom(3);
-    h.room.setUserId("tok1", "user-1");
-    h.room.setUserId("tok2", "user-2");
+    h.room.setUserIdForConn("c1", "tok1", "user-1");
+    h.room.setUserIdForConn("c2", "tok2", "user-2");
     expect(h.room.takeFinishedMatch()).toBeNull(); // not finished yet
     finish(h);
     const fin = h.room.takeFinishedMatch()!;
@@ -419,23 +419,23 @@ describe("finished match stats", () => {
 
   it("a reconnecting member keeps its userId", () => {
     const h = startedRoom(1);
-    h.room.setUserId("tok1", "user-1");
+    h.room.setUserIdForConn("c1", "tok1", "user-1");
     h.room.disconnect("c1", h.now());
     h.join("c1b", "tok1");
     finish(h);
     expect(h.room.takeFinishedMatch()!.rows.map((r) => r.user_id)).toEqual(["user-1"]);
   });
 
-  it("no row when nobody verified; setUserId for an unknown token is ignored", () => {
+  it("no row when nobody verified; setUserIdForConn for an unknown token is ignored", () => {
     const h = startedRoom(1);
-    h.room.setUserId("nope", "user-9");
+    expect(h.room.setUserIdForConn("c1", "nope", "user-9")).toBe(false);
     finish(h);
     expect(h.room.takeFinishedMatch()!.rows).toEqual([]);
   });
 
   it("rematches in the same room get different matchKeys", () => {
     const h = startedRoom(1);
-    h.room.setUserId("tok1", "user-1");
+    h.room.setUserIdForConn("c1", "tok1", "user-1");
     finish(h);
     const a = h.room.takeFinishedMatch()!.matchKey;
     h.send("c1", { t: "again" });
