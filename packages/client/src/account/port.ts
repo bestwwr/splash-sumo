@@ -1,0 +1,28 @@
+/** Interfaces only: the rest of the client never imports the Supabase SDK. */
+export type Provider = "google" | "apple";
+
+export interface SessionInfo {
+  userId: string;
+  isAnonymous: boolean;
+  provider: "anonymous" | Provider | "other";
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface SupabasePort {
+  /** Restores + refreshes the stored session; null if none or the refresh failed. */
+  getSession(): Promise<SessionInfo | null>;
+  signInAnonymously(): Promise<SessionInfo>;
+  /** Navigates away. */
+  linkIdentity(p: Provider, redirectTo: string): Promise<void>;
+  /** Navigates away. */
+  signInWithOAuth(p: Provider, redirectTo: string): Promise<void>;
+  signOut(): Promise<void>;
+  /** Refresh a saved guest session WITHOUT switching the active one. */
+  guestAccessToken(refreshToken: string): Promise<string | null>;
+  /** Rejects with an Error whose message includes the PostgREST error message. */
+  rpc<T>(fn: string, args: object): Promise<T>;
+  /** Own rows (RLS). */
+  select<T>(table: string, columns: string): Promise<T[]>;
+  upsertProfile(row: object): Promise<void>;
+}

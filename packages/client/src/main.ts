@@ -13,6 +13,8 @@ import { createOnlineFlow } from "./game/onlinePlay";
 import { mountEnvBadge } from "./ui/toast";
 import { normalizeRoomCode } from "@splash-sumo/shared";
 import { migrateStorageKeys } from "./meta/storageKeys";
+import { accountConfig } from "./account/env";
+import { createAccount } from "./account/session";
 
 // Must run before anything below reads storage (the game was renamed from Lava Sumo).
 try {
@@ -103,7 +105,14 @@ const home = createHomeScreen(ui, {
     online.openFriends();
   },
 });
+// Accounts: a silent guest session in the background; never awaited by boot or play.
+const accountCfg = accountConfig();
+const account = createAccount(() =>
+  accountCfg ? import("./account/supabasePort").then((m) => m.createSupabasePort(accountCfg)) : null,
+);
+
 const online = createOnlineFlow({
+  accessToken: () => account.accessToken(),
   root: ui,
   gs,
   controls,
@@ -174,6 +183,7 @@ const splash = createSplashScreen(ui, {
 });
 mountEnvBadge(document.body);
 splash.show();
+account.start();
 
 // --- Portrait prompt (A.7) ---
 const rotate = document.createElement("div");

@@ -86,7 +86,12 @@ const GIVE_UP_MS = 15_000;
 /** Server errors after which retrying cannot help. */
 const TERMINAL = new Set(["REPLACED", "KICKED", "FULL", "IN_PROGRESS", "NOT_FOUND", "UPDATE_REQUIRED"]);
 
-export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers): RoomConnection {
+export interface ConnectOpts {
+  /** Fetched on every (re)connect just before `join` is sent; null = join without one. */
+  accessToken?: () => Promise<string | null>;
+}
+
+export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers, opts: ConnectOpts = {}): RoomConnection {
   const url = `${serverUrl().ws}/rooms/${encodeURIComponent(code)}/ws?v=${PROTOCOL_VERSION}`;
   let ws: WebSocket | null = null;
   let closed = false;
@@ -114,7 +119,12 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
       clearTimeout(connectTimer);
       attempt = 0;
       deadline = 0;
-      sock.send(JSON.stringify({ t: "join", ...join }));
+      const sendJoin = (accessToken: string | null) => {
+        if (ws !== sock || sock.readyState !== 1) return;
+        sock.send(JSON.stringify({ t: "join", ...join, ...(accessToken ? { accessToken } : {}) }));
+      };
+      if (opts.accessToken) opts.accessToken().then(sendJoin, () => sendJoin(null));
+      else sendJoin(null);
       handlers.onState("open");
     };
     sock.onmessage = (e) => {

@@ -130,6 +130,35 @@ describe("connectRoom", () => {
     expect(onState).toHaveBeenLastCalledWith("open");
   });
 
+  it("with an accessToken source: join carries a fresh token on each connect, omitted when null", async () => {
+    const tokens = ["t1", null];
+    const accessToken = vi.fn(async () => tokens.shift() ?? null);
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() }, { accessToken });
+    const a = FakeWS.instances[0]!;
+    a.open();
+    expect(a.sent).toEqual([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.parse(a.sent[0]!)).toEqual({ t: "join", ...JOIN, accessToken: "t1" });
+    a.drop();
+    await vi.advanceTimersByTimeAsync(500);
+    const b = FakeWS.instances[1]!;
+    b.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.parse(b.sent[0]!)).toEqual({ t: "join", ...JOIN });
+  });
+
+  it("does not send a join if the socket closed while the token was being fetched", async () => {
+    let release!: (t: string) => void;
+    const accessToken = () => new Promise<string>((r) => (release = r));
+    const conn = connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() }, { accessToken });
+    const a = FakeWS.instances[0]!;
+    a.open();
+    conn.close();
+    release("late");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(a.sent).toEqual([]);
+  });
+
   it("reconnects after 500 ms re-sending join with the same token", () => {
     const onState = vi.fn();
     connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState });

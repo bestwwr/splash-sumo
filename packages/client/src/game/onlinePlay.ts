@@ -26,6 +26,8 @@ export interface OnlineDeps {
   setIdle(active: boolean): void;
   /** Return to the Home screen (all online screens already hidden). */
   onHome(): void;
+  /** Supabase access token for room joins (null = join as an unlinked guest). */
+  accessToken?(): Promise<string | null>;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
 }
@@ -207,6 +209,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
           }
         },
       },
+      deps.accessToken ? { accessToken: deps.accessToken } : undefined,
     );
   }
 
