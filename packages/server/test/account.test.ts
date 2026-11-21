@@ -7,6 +7,7 @@ const users: Record<string, VerifiedUser> = {
   guest: { userId: "u-guest", isAnonymous: true, provider: "anonymous" },
   guest2: { userId: "u-target", isAnonymous: true, provider: "anonymous" },
   real2: { userId: "u-other", isAnonymous: false, provider: "apple" },
+  guest3: { userId: "u-guest3", isAnonymous: true, provider: "anonymous" },
 };
 
 function setup(over: Partial<AccountDeps> = {}) {
@@ -71,6 +72,15 @@ describe("handleMerge", () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "NOT_A_GUEST" });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("400 TARGET_IS_GUEST when the target token is itself an anonymous guest", async () => {
+    const { deps, rpc, deleteUser } = setup();
+    const res = await handleMerge(req("/account/merge", "guest3", { guestAccessToken: "guest" }), deps);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "TARGET_IS_GUEST" });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(deleteUser).not.toHaveBeenCalled();
   });
 
   it("400 SAME_USER when both tokens are the same user", async () => {

@@ -16,6 +16,8 @@ interface PendingMerge {
   refreshToken: string;
   provider: Provider;
   at: number;
+  /** The signed-in account the first merge attempt went to; retries only ever go there. */
+  targetId?: string;
 }
 
 const PENDING_KEY = "splashsumo.pendingMerge";
@@ -35,7 +37,8 @@ function readPending(storage: LoginStorage): PendingMerge | null {
       typeof v.guestId === "string" &&
       typeof v.refreshToken === "string" &&
       (v.provider === "google" || v.provider === "apple") &&
-      typeof v.at === "number"
+      typeof v.at === "number" &&
+      (v.targetId === undefined || typeof v.targetId === "string")
     ) {
       return v as PendingMerge;
     }
@@ -49,7 +52,8 @@ function savePending(storage: LoginStorage, p: PendingMerge): void {
   storage.setItem(PENDING_KEY, JSON.stringify(p));
 }
 
-function clearPending(storage: LoginStorage): void {
+/** Call on log-out and account deletion: a kept merge must never land in whoever signs in next. */
+export function clearPendingMerge(storage: LoginStorage): void {
   try {
     storage.removeItem(PENDING_KEY);
   } catch {
@@ -83,12 +87,19 @@ export async function startLogin(account: Account, provider: Provider, storage: 
   if (!session) throw new Error("NOT_READY");
   const isGuest = session.isAnonymous;
   if (isGuest) savePending(storage, { guestId: session.userId, refreshToken: session.refreshToken, provider, at: nowMs });
+  else clearPendingMerge(storage); // adding a provider to a signed-in account: no guest to merge
   try {
     await port.linkIdentity(provider, redirectTo(location));
   } catch (e) {
-    if (isGuest) clearPending(storage);
+    if (isGuest) clearPendingMerge(storage);
     throw e;
   }
+}
+
+/** Log out: forget any kept merge, then continue as a fresh guest. */
+export async function logOut(account: Account, storage: LoginStorage): Promise<void> {
+  clearPendingMerge(storage);
+  await account.restartAsGuest();
 }
 
 export interface ResumeDeps {
@@ -137,16 +148,15 @@ export async function resumeLogin(account: Account, storage: LoginStorage, deps:
   const port = account.port();
   if (account.state().status !== "ready" || !port) return "none";
   let pending = readPending(storage);
-  if (!pending && storage.getItem(PENDING_KEY) !== null) clearPending(storage);
+  if (!pending && storage.getItem(PENDING_KEY) !== null) clearPendingMerge(storage);
 
   if (errorCode === "identity_already_exists") {
-    if (!pending) return "failed";
-    // The guest is still the active session: save its CURRENT refresh token (the old one may have rotated).
-    const current = await port.getSession();
-    if (current && current.userId === pending.guestId && current.isAnonymous) {
-      pending = { ...pending, refreshToken: current.refreshToken, at: deps.nowMs };
-      savePending(storage, pending);
-    }
+    // Only switch accounts for the guest that started this login, while it is still the active session.
+    const current = pending ? await port.getSession() : null;
+    if (!pending || !current || current.userId !== pending.guestId || !current.isAnonymous) return "failed";
+    // Save its CURRENT refresh token (the old one may have rotated).
+    pending = { ...pending, refreshToken: current.refreshToken, at: deps.nowMs };
+    savePending(storage, pending);
     try {
       await port.signInWithOAuth(pending.provider, redirectTo(deps.url));
     } catch {
@@ -155,21 +165,33 @@ export async function resumeLogin(account: Account, storage: LoginStorage, deps:
     return "none"; // the page navigates to the provider
   }
   if (error) {
-    clearPending(storage);
+    clearPendingMerge(storage);
     return "cancelled";
   }
   if (!pending) return "none";
   if (deps.nowMs - pending.at > CONFIG.PENDING_MERGE_MAX_DAYS * DAY_MS) {
-    clearPending(storage);
+    clearPendingMerge(storage);
     return "none";
   }
 
   const session = await port.getSession();
   if (!session) return "failed";
   if (session.userId === pending.guestId) {
-    clearPending(storage);
+    clearPendingMerge(storage);
     if (!session.isAnonymous) return "linked";
     return hasAuthParams ? "failed" : "none"; // came back without finishing / the code exchange failed
+  }
+
+  // Merge only into a signed-in account, and only the one the first attempt targeted.
+  if (session.isAnonymous || (pending.targetId !== undefined && pending.targetId !== session.userId)) {
+    clearPendingMerge(storage);
+    return "none";
+  }
+  pending = { ...pending, targetId: session.userId };
+  try {
+    savePending(storage, pending);
+  } catch {
+    /* storage unavailable: the merge below may still succeed */
   }
 
   let guest: { accessToken: string; refreshToken: string } | null;
@@ -179,7 +201,7 @@ export async function resumeLogin(account: Account, storage: LoginStorage, deps:
     return "failed"; // transient: pending kept as is, retried next boot
   }
   if (!guest) {
-    clearPending(storage);
+    clearPendingMerge(storage);
     return "failed"; // guest really gone
   }
   // The saved refresh token is now used up: keep the rotated one so a failed POST can be retried.
@@ -190,6 +212,6 @@ export async function resumeLogin(account: Account, storage: LoginStorage, deps:
   }
   const result = await postMerge(deps, session.accessToken, guest.accessToken);
   if (result === "retry") return "failed";
-  clearPending(storage);
+  clearPendingMerge(storage);
   return result === "merged" ? "merged" : "failed";
 }

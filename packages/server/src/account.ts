@@ -55,6 +55,7 @@ export async function handleMerge(req: Request, deps: AccountDeps): Promise<Resp
   if (!target || !guest) return json({ error: "UNAUTHORIZED" }, 401);
   if (!guest.isAnonymous) return json({ error: "NOT_A_GUEST" }, 400);
   if (guest.userId === target.userId) return json({ error: "SAME_USER" }, 400);
+  if (target.isAnonymous) return json({ error: "TARGET_IS_GUEST" }, 400);
 
   let result: unknown;
   try {
