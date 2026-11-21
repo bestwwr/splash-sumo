@@ -19,7 +19,7 @@ new_sqlite_classes = ["MatchRoom"]
 [env.staging]
 name = "splash-sumo-staging"
 # API paths run the Worker first; everything else is served from the static assets.
-assets = { directory = "../client/dist-staging", run_worker_first = ["/rooms", "/rooms/*", "/health"] }
+assets = { directory = "../client/dist-staging", run_worker_first = ["/rooms", "/rooms/*", "/health", "/account/*"] }
 
 [[env.staging.durable_objects.bindings]]
 name = "ROOMS"

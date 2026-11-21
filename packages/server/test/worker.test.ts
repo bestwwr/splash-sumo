@@ -69,6 +69,26 @@ describe("worker", () => {
     expect(bad.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
+  it("CORS preflight for account endpoints: headers for allowed origins only", async () => {
+    const pre = await fetchW("/account/merge", { method: "OPTIONS", headers: { Origin: "https://splash-sumo-staging.best-ben-studio.workers.dev" } });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get("Access-Control-Allow-Origin")).toBe("https://splash-sumo-staging.best-ben-studio.workers.dev");
+    expect(pre.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, OPTIONS");
+    expect(pre.headers.get("Access-Control-Allow-Headers")).toBe("Authorization, Content-Type");
+    expect(pre.headers.get("Access-Control-Max-Age")).toBe("600");
+    const bad = await fetchW("/account/merge", { method: "OPTIONS", headers: { Origin: "https://evil.example" } });
+    expect(bad.status).toBe(204);
+    expect(bad.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(bad.headers.get("Access-Control-Allow-Methods")).toBeNull();
+  });
+
+  it("account endpoints: 405 for non-POST, 503 ACCOUNTS_OFF without Supabase env", async () => {
+    expect((await fetchW("/account/delete")).status).toBe(405);
+    const res = await fetchW("/account/merge", { method: "POST", body: "{}" });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "ACCOUNTS_OFF" });
+  });
+
   it("websocket join -> welcome then lobby", async () => {
     const code = await createRoom();
     const { ws, msgs, waitFor } = await openWs(code, PROTOCOL_VERSION);

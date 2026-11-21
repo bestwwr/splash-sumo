@@ -1,7 +1,9 @@
 /** Edge entry: HTTP room API + CORS, forwarding WebSocket upgrades to the per-room MatchRoom DO. */
 import { PROTOCOL_VERSION, generateRoomCode, normalizeRoomCode } from "@splash-sumo/shared";
 import type { MatchRoom } from "./matchRoom";
-import { runKeepAlive } from "./stats";
+import { handleDelete, handleMerge, type AccountDeps } from "./account";
+import { createJwtVerifier } from "./auth/jwt";
+import { adminFromEnv, runKeepAlive } from "./stats";
 
 export { MatchRoom } from "./matchRoom";
 
@@ -15,6 +17,7 @@ const MAX_CLAIM_ATTEMPTS = 5;
 
 const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
   /^https:\/\/bestwwr\.github\.io$/,
+  /^https:\/\/splash-sumo-staging\.best-ben-studio\.workers\.dev$/,
   /^http:\/\/localhost(:\d+)?$/,
   /^http:\/\/127\.0\.0\.1(:\d+)?$/,
   /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/,
@@ -39,6 +42,17 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
+/** Verifier is cached per isolate so its JWKS cache survives across requests. */
+let cachedVerify: { url: string; verify: AccountDeps["verify"] } | undefined;
+
+function accountDeps(env: Env): AccountDeps | null {
+  const admin = adminFromEnv(env);
+  if (!admin) return null;
+  const url = env.SUPABASE_URL!;
+  if (cachedVerify?.url !== url) cachedVerify = { url, verify: createJwtVerifier({ supabaseUrl: url }) };
+  return { admin, verify: cachedVerify.verify };
+}
+
 function randomCode(): string {
   const buf = new Uint32Array(1);
   return generateRoomCode(() => {
@@ -52,6 +66,13 @@ async function route(request: Request, env: Env): Promise<Response> {
   const path = url.pathname.replace(/\/+$/, "") || "/";
 
   if (path === "/health" && request.method === "GET") return json({ ok: true });
+
+  if (path === "/account/merge" || path === "/account/delete") {
+    if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+    const deps = accountDeps(env);
+    if (!deps) return json({ error: "ACCOUNTS_OFF" }, 503);
+    return path === "/account/merge" ? handleMerge(request, deps) : handleDelete(request, deps);
+  }
 
   if (path === "/rooms" && request.method === "POST") {
     for (let i = 0; i < MAX_CLAIM_ATTEMPTS; i++) {
@@ -91,8 +112,8 @@ export default {
         headers: {
           "Access-Control-Allow-Origin": allowed,
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-          "Access-Control-Allow-Headers": request.headers.get("Access-Control-Request-Headers") ?? "Content-Type",
-          "Access-Control-Max-Age": "86400",
+          "Access-Control-Allow-Headers": "Authorization, Content-Type",
+          "Access-Control-Max-Age": "600",
           Vary: "Origin",
         },
       });
