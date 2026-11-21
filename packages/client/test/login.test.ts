@@ -69,7 +69,8 @@ function jsonResponse(status: number, body: object): Response {
 
 function deps(url: string, fetchImpl: typeof fetch = vi.fn(async () => jsonResponse(200, { result: "merged" }))) {
   const replaceUrl = vi.fn((_u: string) => {});
-  return { mergeUrl: MERGE_URL, fetch: fetchImpl, nowMs: NOW, url: new URL(url), replaceUrl };
+  const sleep = vi.fn(async (_ms: number) => {});
+  return { mergeUrl: MERGE_URL, fetch: fetchImpl, nowMs: NOW, url: new URL(url), replaceUrl, sleep };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -265,17 +266,53 @@ describe("resumeLogin", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("guest refresh fails transiently (throws) -> pending kept (token unchanged), failed, no merge call", async () => {
+  it("guest refresh fails transiently 3 times -> retried right away (500 ms, 1500 ms), pending kept with transientAt, failed", async () => {
     const s = memStorage({ [PENDING]: pendingJson() });
     const f = vi.fn();
-    const { account } = setup(target, {
-      guestAccessToken: vi.fn(async () => {
-        throw new TypeError("Failed to fetch");
-      }),
+    const refresh = vi.fn(async (_rt: string) => {
+      throw new TypeError("Failed to fetch");
     });
-    expect(await resumeLogin(account, s, deps("https://x.test/", f))).toBe("failed");
-    expect(JSON.parse(s.map.get(PENDING)!)).toEqual(JSON.parse(pendingJson({ targetId: "u1" }))); // token unchanged
+    const { account } = setup(target, { guestAccessToken: refresh });
+    const d = deps("https://x.test/", f);
+    expect(await resumeLogin(account, s, d)).toBe("failed");
+    expect(refresh.mock.calls.map((c) => c[0])).toEqual(["gref-saved", "gref-saved", "gref-saved"]);
+    expect(d.sleep.mock.calls.map((c) => c[0])).toEqual([...CONFIG.GUEST_REFRESH_RETRY_DELAYS_MS]);
+    expect(JSON.parse(s.map.get(PENDING)!)).toEqual(JSON.parse(pendingJson({ targetId: "u1", transientAt: NOW }))); // token unchanged
     expect(f).not.toHaveBeenCalled();
+  });
+
+  it("guest refresh fails transiently, then succeeds on the immediate retry -> merged", async () => {
+    const s = memStorage({ [PENDING]: pendingJson() });
+    let n = 0;
+    const refresh = vi.fn(async (_rt: string) => {
+      if (++n === 1) throw new TypeError("Failed to fetch");
+      return { accessToken: "gtok-fresh", refreshToken: "gref-rotated" };
+    });
+    const { account } = setup(target, { guestAccessToken: refresh });
+    const f = vi.fn(async () => jsonResponse(200, { result: "merged" }));
+    expect(await resumeLogin(account, s, deps("https://x.test/", f as unknown as typeof fetch))).toBe("merged");
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(s.map.has(PENDING)).toBe(false);
+  });
+
+  it("a later 'guest gone' (null) after a recorded transient failure keeps pending until it expires", async () => {
+    const s = memStorage({ [PENDING]: pendingJson({ targetId: "u1", transientAt: NOW - DAY }) });
+    const f = vi.fn();
+    const { account } = setup(target, { guestAccessToken: vi.fn(async () => null) });
+    expect(await resumeLogin(account, s, deps("https://x.test/", f))).toBe("failed");
+    expect(JSON.parse(s.map.get(PENDING)!)).toEqual(JSON.parse(pendingJson({ targetId: "u1", transientAt: NOW - DAY })));
+    expect(f).not.toHaveBeenCalled();
+    // ...and once it is older than PENDING_MERGE_MAX_DAYS it is dropped as usual.
+    const old = memStorage({ [PENDING]: pendingJson({ at: NOW - CONFIG.PENDING_MERGE_MAX_DAYS * DAY - 1, transientAt: NOW - DAY }) });
+    expect(await resumeLogin(account, old, deps("https://x.test/", f))).toBe("none");
+    expect(old.map.has(PENDING)).toBe(false);
+  });
+
+  it("a successful refresh drops transientAt (the token chain is back in step)", async () => {
+    const s = memStorage({ [PENDING]: pendingJson({ targetId: "u1", transientAt: NOW - DAY }) });
+    const down = vi.fn(async () => jsonResponse(503, {}));
+    expect(await resumeLogin(setup(target).account, s, deps("https://x.test/", down as unknown as typeof fetch))).toBe("failed");
+    expect(JSON.parse(s.map.get(PENDING)!)).toEqual(JSON.parse(pendingJson({ refreshToken: "gref-rotated", targetId: "u1" })));
   });
 
   it("the rotated guest refresh token is saved BEFORE the merge POST (guestId, provider, at unchanged; target bound)", async () => {
@@ -335,11 +372,11 @@ describe("resumeLogin", () => {
     expect(JSON.parse(s.map.get(PENDING)!)).toEqual(JSON.parse(pendingJson({ refreshToken: "gref-rotated", targetId: "u1" })));
   });
 
-  it("NOT_A_GUEST (permanent) -> pending cleared, failed", async () => {
+  it("NOT_A_GUEST (permanent) -> pending cleared, mergeRejected (not retried)", async () => {
     const s = memStorage({ [PENDING]: pendingJson() });
     const { account } = setup(target);
     const f = vi.fn(async () => jsonResponse(400, { error: "NOT_A_GUEST" }));
-    expect(await resumeLogin(account, s, deps("https://x.test/", f as unknown as typeof fetch))).toBe("failed");
+    expect(await resumeLogin(account, s, deps("https://x.test/", f as unknown as typeof fetch))).toBe("mergeRejected");
     expect(s.map.has(PENDING)).toBe(false);
   });
 
@@ -438,10 +475,10 @@ describe("pendingMerge never lands in the wrong account", () => {
     expect(port.signInWithOAuth).not.toHaveBeenCalled();
   });
 
-  it("TARGET_IS_GUEST from the server -> pending cleared, failed", async () => {
+  it("TARGET_IS_GUEST from the server -> pending cleared, mergeRejected (not retried)", async () => {
     const s = memStorage({ [PENDING]: pendingJson() });
     const f = vi.fn(async () => jsonResponse(400, { error: "TARGET_IS_GUEST" }));
-    expect(await resumeLogin(setup(target).account, s, deps("https://x.test/", f as unknown as typeof fetch))).toBe("failed");
+    expect(await resumeLogin(setup(target).account, s, deps("https://x.test/", f as unknown as typeof fetch))).toBe("mergeRejected");
     expect(s.map.has(PENDING)).toBe(false);
   });
 

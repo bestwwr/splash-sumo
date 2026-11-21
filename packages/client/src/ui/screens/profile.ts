@@ -40,6 +40,7 @@ const OUTCOME_TEXT: Partial<Record<LoginOutcome, string>> = {
   cancelled: "Login cancelled.",
   merged: "Your progress was added to your account.",
   failed: "Couldn't finish logging in. We'll try again next time.",
+  mergeRejected: "Couldn't add your guest progress to this account.",
   deleted: "Your account was deleted.",
   deleteFailed: "Couldn't delete your account. Please try again.",
   deleteCancelled: "Deletion cancelled.",

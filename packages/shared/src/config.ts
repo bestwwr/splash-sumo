@@ -9,6 +9,9 @@ const BASE = {
   AGE_GATE_MIN_AGE: 13,
   AGE_GATE_RETRY_DAYS: 30,
   PENDING_MERGE_MAX_DAYS: 7,
+  /** Extra guest-token refresh tries after a transient failure, and the wait before each. They stay well
+   *  inside GoTrue's ~10 s refresh-token reuse window, where a lost response's rotated token is handed back. */
+  GUEST_REFRESH_RETRY_DELAYS_MS: [500, 1500],
   /** How long a confirmed Apple account deletion waits for the re-sign-in to come back. */
   PENDING_DELETE_MAX_MS: 600_000,
 

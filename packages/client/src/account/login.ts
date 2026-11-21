@@ -9,7 +9,17 @@ import type { Provider } from "./port";
 import type { Account } from "./session";
 
 export type LoginStorage = KeyValueStorage & { removeItem(k: string): void };
-export type LoginOutcome = "none" | "linked" | "merged" | "cancelled" | "failed" | "deleted" | "deleteFailed" | "deleteCancelled";
+export type LoginOutcome =
+  | "none"
+  | "linked"
+  | "merged"
+  /** The server refused the merge for good (NOT_A_GUEST / TARGET_IS_GUEST); nothing is retried. */
+  | "mergeRejected"
+  | "cancelled"
+  | "failed"
+  | "deleted"
+  | "deleteFailed"
+  | "deleteCancelled";
 
 interface PendingMerge {
   guestId: string;
@@ -18,6 +28,11 @@ interface PendingMerge {
   at: number;
   /** The signed-in account the first merge attempt went to; retries only ever go there. */
   targetId?: string;
+  /**
+   * Set when a guest refresh failed transiently: the server may have rotated the token with the response lost,
+   * so a later "token rejected" is not proof the guest is gone. Pending is then kept until it expires.
+   */
+  transientAt?: number;
 }
 
 const PENDING_KEY = "splashsumo.pendingMerge";
@@ -38,7 +53,8 @@ function readPending(storage: LoginStorage): PendingMerge | null {
       typeof v.refreshToken === "string" &&
       (v.provider === "google" || v.provider === "apple") &&
       typeof v.at === "number" &&
-      (v.targetId === undefined || typeof v.targetId === "string")
+      (v.targetId === undefined || typeof v.targetId === "string") &&
+      (v.transientAt === undefined || typeof v.transientAt === "number")
     ) {
       return v as PendingMerge;
     }
@@ -108,7 +124,11 @@ export interface ResumeDeps {
   nowMs: number;
   url: URL;
   replaceUrl(u: string): void;
+  /** Wait between guest-refresh retries (tests pass an instant one). */
+  sleep?(ms: number): Promise<void>;
 }
+
+const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 type MergeResult = "merged" | "retry" | "rejected";
 
@@ -194,24 +214,42 @@ export async function resumeLogin(account: Account, storage: LoginStorage, deps:
     /* storage unavailable: the merge below may still succeed */
   }
 
-  let guest: { accessToken: string; refreshToken: string } | null;
-  try {
-    guest = await port.guestAccessToken(pending.refreshToken);
-  } catch {
-    return "failed"; // transient: pending kept as is, retried next boot
+  // A transient failure may still have rotated the token server-side (response lost): retry right away, inside
+  // GoTrue's reuse window, where the same old token is answered with the current one.
+  const sleep = deps.sleep ?? defaultSleep;
+  const delays = CONFIG.GUEST_REFRESH_RETRY_DELAYS_MS;
+  let guest: { accessToken: string; refreshToken: string } | null | undefined;
+  for (let i = 0; guest === undefined; i++) {
+    try {
+      guest = await port.guestAccessToken(pending.refreshToken);
+    } catch {
+      if (i >= delays.length) {
+        // Still failing: keep pending (token unchanged) for the next boot, remembering it may have rotated.
+        try {
+          savePending(storage, { ...pending, transientAt: deps.nowMs });
+        } catch {
+          /* storage unavailable */
+        }
+        return "failed";
+      }
+      await sleep(delays[i]!);
+    }
   }
   if (!guest) {
+    if (pending.transientAt !== undefined) return "failed"; // maybe only our copy is stale: keep it until it expires
     clearPendingMerge(storage);
     return "failed"; // guest really gone
   }
-  // The saved refresh token is now used up: keep the rotated one so a failed POST can be retried.
+  // The saved refresh token is now used up: keep the rotated one so a failed POST can be retried. The token chain
+  // is back in step, so an earlier transient failure no longer matters.
   try {
-    savePending(storage, { ...pending, refreshToken: guest.refreshToken });
+    const { transientAt: _resynced, ...rest } = pending;
+    savePending(storage, { ...rest, refreshToken: guest.refreshToken });
   } catch {
     /* storage unavailable: the merge below may still succeed */
   }
   const result = await postMerge(deps, session.accessToken, guest.accessToken);
   if (result === "retry") return "failed";
   clearPendingMerge(storage);
-  return result === "merged" ? "merged" : "failed";
+  return result === "merged" ? "merged" : "mergeRejected";
 }

@@ -288,6 +288,9 @@ describe("profile screen", () => {
     expect(t.text()).toContain("Your progress was added to your account.");
     t.screen.show("failed");
     expect(t.text()).toContain("Couldn't finish logging in. We'll try again next time.");
+    t.screen.show("mergeRejected");
+    expect(t.text()).toContain("Couldn't add your guest progress to this account.");
+    expect(t.text()).not.toContain("try again next time");
     t.screen.show("none");
     expect(t.text()).not.toContain("Login cancelled.");
   });
