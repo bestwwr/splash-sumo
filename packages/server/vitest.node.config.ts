@@ -1,3 +1,3 @@
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({ test: { include: ["test/room.test.ts", "test/jwt.test.ts", "test/supabaseAdmin.test.ts", "test/stats.test.ts", "test/account.test.ts"], environment: "node" } });
+export default defineConfig({ test: { include: ["test/room.test.ts", "test/jwt.test.ts", "test/supabaseAdmin.test.ts", "test/stats.test.ts", "test/account.test.ts", "test/apple.test.ts"], environment: "node" } });

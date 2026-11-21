@@ -9,6 +9,8 @@ const BASE = {
   AGE_GATE_MIN_AGE: 13,
   AGE_GATE_RETRY_DAYS: 30,
   PENDING_MERGE_MAX_DAYS: 7,
+  /** How long a confirmed Apple account deletion waits for the re-sign-in to come back. */
+  PENDING_DELETE_MAX_MS: 600_000,
 
   // --- Simulation clock (SPEC §1.3, §3.1) ---
   TICK_HZ: 30,

@@ -21,6 +21,7 @@ import { resumeLogin, startLogin, stripAuthParams, type LoginOutcome } from "./a
 import { fetchHistory, fetchStats } from "./account/stats";
 import { createNudge } from "./account/nudge";
 import { deleteAccount } from "./account/deleteAccount";
+import { beginAppleDelete, resumeAppleDelete, stripDeleteParam } from "./account/appleDelete";
 import { logOutAndReset } from "./account/deviceReset";
 import { serverUrl } from "./net/roomClient";
 
@@ -168,6 +169,10 @@ const profileScreen = createProfileScreen(ui, {
       serverHttp: serverUrl().http,
       setProfile: applyLocalProfile,
     }),
+  reauthForDelete: async () => {
+    if (!profileStore) throw new Error("NOT_READY");
+    await beginAppleDelete(account, profileStore, Date.now(), location);
+  },
   onBack: () => closeProfile(),
   now: () => Date.now(),
 });
@@ -210,6 +215,7 @@ function resumeLoginOnce(returnUrl: URL) {
       // Accounts off/offline: still drop the auth params so a reload doesn't loop.
       const clean = stripAuthParams(returnUrl);
       if (clean !== returnUrl.pathname + returnUrl.search + returnUrl.hash) replaceUrl(clean);
+      if (returnUrl.searchParams.has("delete")) replaceUrl(stripDeleteParam(returnUrl));
       return;
     }
     resumeLogin(account, profileStore, {
@@ -219,7 +225,18 @@ function resumeLoginOnce(returnUrl: URL) {
       url: returnUrl,
       replaceUrl,
     })
-      .then((outcome) => {
+      .then(async (outcome) => {
+        // Back from the Apple re-sign-in that Delete started: finish the deletion (needs the marker AND a confirmed pendingDelete).
+        const del = await resumeAppleDelete(account, profileStore!, {
+          url: returnUrl,
+          nowMs: Date.now(),
+          replaceUrl,
+          fetch: (...a) => fetch(...a),
+          serverHttp: serverUrl().http,
+          setProfile: applyLocalProfile,
+        });
+        if (del === "deleted") outcome = "deleted";
+        else if (del === "failed") outcome = "deleteFailed";
         if (outcome === "merged") void sync.refresh();
         loginOutcome = outcome;
         // Profile already open (opened from ?profile=1 before the outcome was known): tell the player now.

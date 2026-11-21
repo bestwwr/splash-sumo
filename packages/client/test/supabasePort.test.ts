@@ -98,3 +98,13 @@ describe("supabasePort.guestAccessToken", () => {
     await check;
   });
 });
+
+describe("supabasePort provider refresh token", () => {
+  it("exposes provider_refresh_token as providerRefreshToken, and omits it when absent", async () => {
+    const apple = { ...session, user: { id: "u", app_metadata: { provider: "apple" } }, provider_refresh_token: "apple-rt" };
+    const p = await portWith(async () => ({ data: { session: apple }, error: null }));
+    expect(await p.getSession()).toMatchObject({ provider: "apple", providerRefreshToken: "apple-rt" });
+    const q = await portWith(async () => ({ data: { session }, error: null }));
+    expect((await q.getSession())!.providerRefreshToken).toBeUndefined();
+  });
+});

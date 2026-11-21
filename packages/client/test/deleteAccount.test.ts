@@ -62,6 +62,16 @@ describe("deleteAccount", () => {
   });
 });
 
+describe("deleteAccount with an Apple refresh token", () => {
+  it("sends it as appleRefreshToken in a JSON body", async () => {
+    const fetchFn = vi.fn(async () => res(200));
+    await deleteAccount(account(), memStorage(), { fetch: fetchFn as never, serverHttp: "https://api.example", setProfile: vi.fn() }, "apple-rt");
+    const init = (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(JSON.parse(init.body as string)).toEqual({ appleRefreshToken: "apple-rt" });
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+  });
+});
+
 describe("logOutAndReset", () => {
   it("clears the pending merge, starts a new guest, then replaces the device profile with a fresh default", async () => {
     const storage = memStorage({ "splashsumo.profile.v1": OLD, "splashsumo.pendingMerge": "{}" });

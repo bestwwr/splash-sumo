@@ -7,6 +7,8 @@ export interface SessionInfo {
   provider: "anonymous" | Provider | "other";
   accessToken: string;
   refreshToken: string;
+  /** The provider's own refresh token; only present right after an OAuth return (Apple, used to revoke on delete). */
+  providerRefreshToken?: string;
 }
 
 export interface SupabasePort {

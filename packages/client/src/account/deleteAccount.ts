@@ -13,7 +13,7 @@ export interface DeleteDeps {
   setProfile(p: Profile): void;
 }
 
-export async function deleteAccount(account: Account, storage: LoginStorage | null, deps: DeleteDeps): Promise<boolean> {
+export async function deleteAccount(account: Account, storage: LoginStorage | null, deps: DeleteDeps, appleRefreshToken?: string): Promise<boolean> {
   const token = await account.accessToken();
   if (!token) return false;
   const ac = new AbortController();
@@ -21,7 +21,8 @@ export async function deleteAccount(account: Account, storage: LoginStorage | nu
   try {
     const res = await deps.fetch(`${deps.serverHttp}/account/delete`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(appleRefreshToken ? { appleRefreshToken } : {}),
       signal: ac.signal,
     });
     if (res.status !== 200) return false;

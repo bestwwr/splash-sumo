@@ -2,6 +2,7 @@
 import { PROTOCOL_VERSION, generateRoomCode, normalizeRoomCode } from "@splash-sumo/shared";
 import type { MatchRoom } from "./matchRoom";
 import { handleDelete, handleMerge, type AccountDeps } from "./account";
+import { createAppleRevoker } from "./apple";
 import { createJwtVerifier } from "./auth/jwt";
 import { adminFromEnv, runKeepAlive } from "./stats";
 
@@ -11,6 +12,10 @@ export interface Env {
   ROOMS: DurableObjectNamespace<MatchRoom>;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_KEY?: string;
+  APPLE_TEAM_ID?: string;
+  APPLE_KEY_ID?: string;
+  APPLE_SERVICES_ID?: string;
+  APPLE_PRIVATE_KEY?: string;
 }
 
 const MAX_CLAIM_ATTEMPTS = 5;
@@ -45,12 +50,23 @@ function json(body: unknown, status = 200): Response {
 /** Verifier is cached per isolate so its JWKS cache survives across requests. */
 let cachedVerify: { url: string; verify: AccountDeps["verify"] } | undefined;
 
+/** Apple revocation only when all four Apple secrets are set. */
+function revokerFromEnv(env: Env): AccountDeps["revokeApple"] {
+  if (!env.APPLE_TEAM_ID || !env.APPLE_KEY_ID || !env.APPLE_SERVICES_ID || !env.APPLE_PRIVATE_KEY) return undefined;
+  return createAppleRevoker({
+    teamId: env.APPLE_TEAM_ID,
+    keyId: env.APPLE_KEY_ID,
+    servicesId: env.APPLE_SERVICES_ID,
+    privateKeyPem: env.APPLE_PRIVATE_KEY,
+  });
+}
+
 function accountDeps(env: Env): AccountDeps | null {
   const admin = adminFromEnv(env);
   if (!admin) return null;
   const url = env.SUPABASE_URL!;
   if (cachedVerify?.url !== url) cachedVerify = { url, verify: createJwtVerifier({ supabaseUrl: url }) };
-  return { admin, verify: cachedVerify.verify };
+  return { admin, verify: cachedVerify.verify, revokeApple: revokerFromEnv(env) };
 }
 
 function randomCode(): string {

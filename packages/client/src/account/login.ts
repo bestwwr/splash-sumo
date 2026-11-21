@@ -9,7 +9,7 @@ import type { Provider } from "./port";
 import type { Account } from "./session";
 
 export type LoginStorage = KeyValueStorage & { removeItem(k: string): void };
-export type LoginOutcome = "none" | "linked" | "merged" | "cancelled" | "failed";
+export type LoginOutcome = "none" | "linked" | "merged" | "cancelled" | "failed" | "deleted" | "deleteFailed";
 
 interface PendingMerge {
   guestId: string;

@@ -47,6 +47,7 @@ function make(opts: { state?: AccountState; apple?: boolean; storage?: ReturnTyp
     startLogin: vi.fn(async () => {}),
     logOut: vi.fn(async () => {}),
     deleteAccount: vi.fn(async () => true),
+    reauthForDelete: vi.fn(async () => {}),
     onBack: vi.fn(),
     now: () => NOW,
   } satisfies ProfileDeps;
@@ -225,6 +226,36 @@ describe("profile screen", () => {
     await flush();
     expect(t.deps.deleteAccount).toHaveBeenCalledTimes(1);
     expect(t.text()).toContain("Your account was deleted.");
+  });
+
+  it("an Apple user's Delete re-signs in with Apple instead of deleting directly", async () => {
+    const t = make({ state: { status: "ready", userId: "a1", kind: "apple" } });
+    t.screen.show();
+    t.act("delete")!.click();
+    t.act("delete-confirm")!.click();
+    await flush();
+    expect(t.deps.reauthForDelete).toHaveBeenCalledTimes(1);
+    expect(t.deps.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("a Google user's Delete still deletes directly", async () => {
+    const t = make({ state: { status: "ready", userId: "g1", kind: "google" } });
+    t.screen.show();
+    t.act("delete")!.click();
+    t.act("delete-confirm")!.click();
+    await flush();
+    expect(t.deps.deleteAccount).toHaveBeenCalledTimes(1);
+    expect(t.deps.reauthForDelete).not.toHaveBeenCalled();
+  });
+
+  it("if the Apple re-auth cannot start, shows the retry message", async () => {
+    const t = make({ state: { status: "ready", userId: "a1", kind: "apple" } });
+    t.deps.reauthForDelete.mockRejectedValueOnce(new Error("net"));
+    t.screen.show();
+    t.act("delete")!.click();
+    t.act("delete-confirm")!.click();
+    await flush();
+    expect(t.text()).toContain("Couldn't delete your account. Please try again.");
   });
 
   it("cancel backs out of the delete confirm; a failed delete shows the retry message", async () => {

@@ -15,6 +15,7 @@ interface SbSession {
   user: SbUser;
   access_token: string;
   refresh_token: string;
+  provider_refresh_token?: string | null;
 }
 
 function toInfo(s: SbSession): SessionInfo {
@@ -26,6 +27,7 @@ function toInfo(s: SbSession): SessionInfo {
     provider: isAnonymous ? "anonymous" : p === "google" || p === "apple" ? p : "other",
     accessToken: s.access_token,
     refreshToken: s.refresh_token,
+    ...(s.provider_refresh_token ? { providerRefreshToken: s.provider_refresh_token } : {}),
   };
 }
 
