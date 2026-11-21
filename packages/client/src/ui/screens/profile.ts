@@ -76,6 +76,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
     const seq = ++loadSeq;
     if (state().status !== "ready") {
       loading = false;
+      render();
       return;
     }
     loadedFor = state().userId;
@@ -250,7 +251,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
     render();
     try {
       await deps.logOut();
-      message = "Logged out. A new guest started on this device.";
+      message = state().status === "ready" ? "Logged out. A new guest started on this device." : `Logged out. ${OFFLINE}`;
     } catch {
       message = "Couldn't log out. Please try again.";
     }

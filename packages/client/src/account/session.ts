@@ -107,17 +107,19 @@ export function createAccount(loadPort: () => Promise<SupabasePort> | null): Acc
     port: () => (st.status === "ready" ? port : null),
     async restartAsGuest() {
       if (!port) return;
+      let signedOut = true;
       try {
-        try {
-          await port.signOut();
-        } catch {
-          /* already signed out / offline: carry on */
-        }
+        await port.signOut();
+      } catch {
+        signedOut = false; // offline: the old session is still stored unless the new guest below replaces it
+      }
+      try {
         const s = await port.signInAnonymously();
         ready = Promise.resolve(true);
         set(readyState(s));
       } catch {
-        set({ status: "offline", userId: null, kind: null });
+        // Signed out but no new guest yet: offline. Neither worked: the old account is still the session, keep it.
+        if (signedOut || st.status !== "ready") set({ status: "offline", userId: null, kind: null });
       }
     },
   };

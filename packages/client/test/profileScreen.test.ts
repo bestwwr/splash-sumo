@@ -208,6 +208,26 @@ describe("profile screen", () => {
     expect(t.text()).toContain("Logged out. A new guest started on this device.");
   });
 
+  it("log out where the new guest couldn't start (offline): says logged out and that the server is unreachable", async () => {
+    const t = make({ state: { status: "ready", userId: "u1", kind: "google" }, stats });
+    t.screen.show();
+    t.deps.logOut.mockImplementation(async () => t.setState({ status: "offline", userId: null, kind: null }));
+    t.act("logout")!.click();
+    await flush();
+    expect(t.text()).toContain("Logged out. Can't reach the server right now. Your games still work.");
+    expect(t.text()).not.toContain("A new guest started");
+  });
+
+  it("log out that left the old account signed in (logOut rejects): couldn't log out", async () => {
+    const t = make({ state: { status: "ready", userId: "u1", kind: "google" }, stats });
+    t.screen.show();
+    t.deps.logOut.mockRejectedValue(new Error("STILL_SIGNED_IN"));
+    t.act("logout")!.click();
+    await flush();
+    expect(t.text()).toContain("Couldn't log out. Please try again.");
+    expect(t.text()).toContain("Signed in with Google");
+  });
+
   it("Apple signed-in label", () => {
     const t = make({ state: { status: "ready", userId: "u1", kind: "apple" } });
     t.screen.show();

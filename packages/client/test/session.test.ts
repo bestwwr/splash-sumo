@@ -101,7 +101,7 @@ describe("account session", () => {
     expect(await p).toBe("gtok");
   });
 
-  it("restartAsGuest signs out then in as a fresh guest; failure -> offline", async () => {
+  it("restartAsGuest signs out then in as a fresh guest; signed out but no guest -> offline; sign-out failed -> unchanged", async () => {
     const calls: string[] = [];
     const a = createAccount(async () =>
       fakePort({
@@ -122,7 +122,17 @@ describe("account session", () => {
     b.start();
     await flush();
     await b.restartAsGuest();
-    expect(b.state().status).toBe("offline");
+    // Sign-out failed too: the old session is still stored, so the state stays on the old account.
+    expect(b.state()).toEqual({ status: "ready", userId: "u1", kind: "google" });
+
+    const c = createAccount(async () =>
+      fakePort({ getSession: async () => google, signInAnonymously: async () => { throw new Error("y"); } }),
+    );
+    c.start();
+    await flush();
+    await c.restartAsGuest();
+    // Signed out, but no new guest yet: the old account is gone either way.
+    expect(c.state().status).toBe("offline");
   });
 
   it("thrown getSession -> offline and no new guest is minted", async () => {

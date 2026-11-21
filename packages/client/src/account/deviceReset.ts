@@ -19,13 +19,17 @@ export function resetDeviceProfile(storage: LoginStorage | null, setProfile: (p:
 }
 
 /**
- * Log out, and only once the new guest session exists reset the device profile. If the restart fails the player
- * is still signed in, so their profile must stay: a blank default could otherwise be pushed over their account.
+ * Log out, then reset the device profile once the old session is gone, even if the new guest couldn't start yet
+ * (offline): otherwise the next guest would upload the previous player's name (shared devices). If the old
+ * account is still the session, its profile must stay (a blank default could be pushed over it): rejects instead.
  */
 export async function logOutAndReset(account: Account, storage: LoginStorage | null, setProfile: (p: Profile) => void): Promise<void> {
   const before = account.state().userId;
   if (storage) await logOut(account, storage);
   else await account.restartAsGuest();
-  const now = account.state();
-  if (now.status === "ready" && now.kind === "guest" && now.userId !== before) resetDeviceProfile(storage, setProfile);
+  if (account.state().userId === before) {
+    if (before !== null) throw new Error("STILL_SIGNED_IN");
+    return;
+  }
+  resetDeviceProfile(storage, setProfile);
 }

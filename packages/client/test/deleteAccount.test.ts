@@ -95,10 +95,23 @@ describe("logOutAndReset", () => {
       if (failure === "throws") acc.restartAsGuest.mockRejectedValue(new Error("net"));
       else acc.restartAsGuest.mockImplementation(async () => {});
       const setProfile = vi.fn();
-      await logOutAndReset(acc, storage, setProfile).catch(() => {});
+      await expect(logOutAndReset(acc, storage, setProfile)).rejects.toThrow();
       expect(setProfile).not.toHaveBeenCalled();
       expect(storage.map.get("splashsumo.profile.v1")).toBe(OLD);
     }
+  });
+
+  it("old session gone but the new guest couldn't start (offline): the profile is still reset", async () => {
+    const storage = memStorage({ "splashsumo.profile.v1": OLD, "splashsumo.guestMatches": "5" });
+    const acc = account();
+    let st: unknown = acc.state();
+    (acc as { state: unknown }).state = () => st;
+    acc.restartAsGuest.mockImplementation(async () => void (st = { status: "offline", userId: null, kind: null }));
+    const setProfile = vi.fn();
+    await logOutAndReset(acc, storage, setProfile);
+    expect(setProfile).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(storage.map.get("splashsumo.profile.v1")!).nickname).not.toBe("Ben");
+    expect(storage.map.has("splashsumo.guestMatches")).toBe(false);
   });
 
   it("still resets the in-memory profile when device storage is unavailable", async () => {
