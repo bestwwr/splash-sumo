@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CONFIG } from "@splash-sumo/shared";
 import type { AccountState } from "../src/account/session";
 import { createNudge } from "../src/account/nudge";
+import { resetDeviceProfile } from "../src/account/deviceReset";
 
 function memStorage() {
   const map = new Map<string, string>();
@@ -72,5 +73,14 @@ describe("login nudge", () => {
     const n = createNudge({ account: { state: () => ({ status: "ready", userId: "g", kind: "guest" }) }, storage: bad, showNudge: show });
     expect(() => { n.countGuestMatch(); n.maybeShow(); }).not.toThrow();
     expect(show).not.toHaveBeenCalled();
+  });
+
+  it("a reset (log out or delete) clears the count and the shown flag for the next guest", () => {
+    const t = make();
+    for (let i = 0; i < 3; i++) t.nudge.countGuestMatch();
+    t.nudge.maybeShow();
+    resetDeviceProfile(t.storage, () => {});
+    expect(t.storage.map.has("splashsumo.guestMatches")).toBe(false);
+    expect(t.storage.map.has("splashsumo.nudgeShown")).toBe(false);
   });
 });

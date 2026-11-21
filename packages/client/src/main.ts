@@ -160,8 +160,7 @@ const profileScreen = createProfileScreen(ui, {
     await startLogin(account, p, profileStore, Date.now());
   },
   logOut: async () => {
-    if (profileStore) await logOutAndReset(account, profileStore, applyLocalProfile);
-    else await account.restartAsGuest();
+    await logOutAndReset(account, profileStore, applyLocalProfile);
   },
   deleteAccount: () =>
     deleteAccount(account, profileStore, {

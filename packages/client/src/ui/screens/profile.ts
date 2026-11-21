@@ -126,10 +126,10 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
       const options = Array.from({ length: YEARS_BACK + 1 }, (_, i) => `<option value="${year - i}">${year - i}</option>`).join("");
       return `
         <label class="pf-h" for="pf-year">What year were you born?</label>
-        <select id="pf-year" class="pf-year"><option value=""></option>${options}</select>
+        <select id="pf-year" class="pf-year"${busy ? " disabled" : ""}><option value=""></option>${options}</select>
         <p class="pf-small">We only use this to check you're 13 or older. We don't keep your birth year.</p>
         <button class="btn primary pf-btn" type="button" data-act="age-continue" disabled>Continue</button>
-        <button class="btn ghost pf-btn" type="button" data-act="age-back">Back</button>`;
+        <button class="btn ghost pf-btn" type="button" data-act="age-back"${busy ? " disabled" : ""}>Back</button>`;
     }
     if (panel === "blocked") {
       return `<p class="pf-h">${UNDER_13}</p><button class="btn ghost pf-btn" type="button" data-act="age-back">OK</button>`;
@@ -190,7 +190,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
     const sel = el.querySelector<HTMLSelectElement>(".pf-year");
     if (sel && keepYear) {
       sel.value = keepYear;
-      el.querySelector<HTMLButtonElement>('[data-act="age-continue"]')!.disabled = false;
+      el.querySelector<HTMLButtonElement>('[data-act="age-continue"]')!.disabled = busy;
     }
   }
 
@@ -283,6 +283,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
         chooseProvider(target.dataset.act);
         break;
       case "age-continue": {
+        if (busy) return;
         const year = Number(el.querySelector<HTMLSelectElement>(".pf-year")?.value);
         if (!year) return;
         if (submitBirthYear(deps.storage, year, deps.now()) === "passed") void beginLogin(provider, true);

@@ -124,6 +124,24 @@ describe("profile screen", () => {
     expect(t.deps.startLogin).toHaveBeenCalledWith("google");
   });
 
+  it("a double tap on Continue starts login once; Continue and Back are disabled while it starts", async () => {
+    const t = make();
+    let release!: () => void;
+    t.deps.startLogin.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    t.screen.show();
+    t.act("google")!.click();
+    pick(t.year(), "1990");
+    t.act("age-continue")!.click();
+    expect(t.act("age-continue")?.disabled ?? true).toBe(true);
+    expect(t.act("age-back")?.disabled ?? true).toBe(true);
+    t.act("age-continue")?.click();
+    expect(t.deps.startLogin).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(t.deps.storage!.map.get(AGE)!)).toEqual({ s: "passed" });
+    release();
+    await flush();
+    expect(t.deps.startLogin).toHaveBeenCalledTimes(1);
+  });
+
   it("born 2014 shows the under-13 copy and never calls startLogin", async () => {
     const t = make();
     t.screen.show();

@@ -16,8 +16,15 @@ function memStorage(init: Record<string, string> = {}) {
 }
 const OLD = JSON.stringify({ version: 1, nickname: "Ben", equippedFighter: "turtle", difficulty: "hard", arena: "volcano", owned: ["fighter.elephant", "fighter.monkey", "fighter.turtle"], equippedSkins: {} });
 
-function account(token: string | null = "tok") {
-  return { accessToken: vi.fn(async () => token), restartAsGuest: vi.fn(async () => {}) } as unknown as Account & { accessToken: ReturnType<typeof vi.fn>; restartAsGuest: ReturnType<typeof vi.fn> };
+type FakeAccount = Account & { accessToken: ReturnType<typeof vi.fn>; restartAsGuest: ReturnType<typeof vi.fn> };
+/** `kind` is the state before restartAsGuest; a successful restart flips it to a new guest. */
+function account(token: string | null = "tok", kind: "google" | "guest" = "google"): FakeAccount {
+  let st = { status: "ready", userId: "u1", kind };
+  return {
+    accessToken: vi.fn(async () => token),
+    state: () => st,
+    restartAsGuest: vi.fn(async () => void (st = { status: "ready", userId: "g2", kind: "guest" })),
+  } as unknown as FakeAccount;
 }
 const res = (status: number) => ({ ok: status >= 200 && status < 300, status }) as Response;
 
@@ -56,16 +63,39 @@ describe("deleteAccount", () => {
 });
 
 describe("logOutAndReset", () => {
-  it("clears the pending merge, replaces the device profile with a fresh default, then starts a new guest", async () => {
+  it("clears the pending merge, starts a new guest, then replaces the device profile with a fresh default", async () => {
     const storage = memStorage({ "splashsumo.profile.v1": OLD, "splashsumo.pendingMerge": "{}" });
     const acc = account();
     const order: string[] = [];
     acc.restartAsGuest.mockImplementation(async () => void order.push("restart"));
+    const real = acc.state;
+    (acc as { state: unknown }).state = () => (order.includes("restart") ? { status: "ready", userId: "g2", kind: "guest" } : real());
     await logOutAndReset(acc, storage, () => order.push("setProfile"));
-    expect(order).toEqual(["setProfile", "restart"]);
+    expect(order).toEqual(["restart", "setProfile"]);
     expect(storage.map.has("splashsumo.pendingMerge")).toBe(false);
     const saved = JSON.parse(storage.map.get("splashsumo.profile.v1")!);
     expect(saved.nickname).not.toBe("Ben");
     expect(saved.equippedFighter).toBe("elephant");
+  });
+
+  it("if the restart fails (still signed in), the profile is left alone so no blank default can be pushed", async () => {
+    for (const failure of ["throws", "stays signed in"]) {
+      const storage = memStorage({ "splashsumo.profile.v1": OLD });
+      const acc = account();
+      if (failure === "throws") acc.restartAsGuest.mockRejectedValue(new Error("net"));
+      else acc.restartAsGuest.mockImplementation(async () => {});
+      const setProfile = vi.fn();
+      await logOutAndReset(acc, storage, setProfile).catch(() => {});
+      expect(setProfile).not.toHaveBeenCalled();
+      expect(storage.map.get("splashsumo.profile.v1")).toBe(OLD);
+    }
+  });
+
+  it("still resets the in-memory profile when device storage is unavailable", async () => {
+    const acc = account();
+    const setProfile = vi.fn();
+    await logOutAndReset(acc, null, setProfile);
+    expect(acc.restartAsGuest).toHaveBeenCalledTimes(1);
+    expect(setProfile).toHaveBeenCalledTimes(1);
   });
 });
