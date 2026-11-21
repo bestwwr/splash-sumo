@@ -105,3 +105,48 @@ export function fightersForGrid(
   while (cells.length < target) cells.push(null);
   return cells;
 }
+
+export interface ServerProfile {
+  nickname: string;
+  equipped_fighter: CharacterId;
+  equipped_skins: Record<string, string>;
+  difficulty: BotDifficulty;
+  arena: string;
+}
+
+/**
+ * Merge the server's profile + inventory over the device profile. Never yields an invalid Profile:
+ * anything the server sends that is unknown or not owned falls back to the device's valid choice.
+ */
+export function applyServerProfile(local: Profile, server: ServerProfile, owned: string[]): Profile {
+  const known = new Set(CATALOG.map((c) => c.id));
+  const ownedSet = new Set([...owned, ...CATALOG.filter((c) => c.defaultOwned).map((c) => c.id)].filter((id) => known.has(id)));
+  const isOwned = (id: unknown): id is string => typeof id === "string" && ownedSet.has(id);
+
+  const fighterOk = (id: unknown): id is CharacterId =>
+    typeof id === "string" && (CHARACTER_IDS as readonly string[]).includes(id) && ownedSet.has(`fighter.${id}`);
+  const equippedFighter: CharacterId = fighterOk(server.equipped_fighter)
+    ? server.equipped_fighter
+    : fighterOk(local.equippedFighter)
+      ? local.equippedFighter
+      : "elephant";
+
+  const equippedSkins: Partial<Record<CharacterId, string>> = {};
+  const serverSkins = isRecord(server.equipped_skins) ? server.equipped_skins : {};
+  for (const c of CHARACTER_IDS) {
+    if (!(c in serverSkins)) continue;
+    const s = serverSkins[c];
+    if (isOwned(s)) equippedSkins[c] = s;
+    else if (isOwned(local.equippedSkins[c])) equippedSkins[c] = local.equippedSkins[c];
+  }
+
+  return {
+    version: 1,
+    nickname: sanitizeNickname(typeof server.nickname === "string" ? server.nickname : local.nickname, () => local.nickname),
+    equippedFighter,
+    difficulty: DIFFICULTIES.find((d) => d === server.difficulty) ?? local.difficulty,
+    arena: ARENAS.some((a) => a.id === server.arena && a.available) ? server.arena : local.arena,
+    owned: [...ownedSet],
+    equippedSkins,
+  };
+}

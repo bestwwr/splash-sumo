@@ -13,6 +13,8 @@ import type { MatchSource } from "./matchSource";
 
 export interface MatchViewOptions {
   subtitle: (r: MatchResult) => string;
+  /** Called once when the match result is known (before the results screen's delay). */
+  onResult?: (r: MatchResult) => void;
   actions: Array<{ id: string; label: string; onClick: () => void }>;
 }
 
@@ -47,6 +49,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
   function scheduleResults(result: MatchResult, st: MatchState, delayMs: number) {
     if (resultsScheduled) return;
     resultsScheduled = true;
+    opts.onResult?.(result);
     controls.setEnabled(false);
     window.setTimeout(() => {
       if (!running) return;

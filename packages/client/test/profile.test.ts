@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fightersForGrid, loadProfile, saveProfile, sanitizeNickname, type KeyValueStorage } from "../src/meta/profile";
+import { applyServerProfile, fightersForGrid, loadProfile, saveProfile, sanitizeNickname, type KeyValueStorage } from "../src/meta/profile";
 import { CATALOG, type CatalogItem } from "../src/meta/catalog";
 
 const KEY = "splashsumo.profile.v1";
@@ -116,5 +116,31 @@ describe("fightersForGrid", () => {
     const cells = fightersForGrid(profile([...allOwned, ...extra.map((e) => e.id)]), 6, catalog);
     expect(cells).toHaveLength(9);
     expect(cells.filter((c) => c === null)).toHaveLength(2);
+  });
+});
+
+describe("applyServerProfile", () => {
+  const local = loadProfile(null, () => "Dev1");
+  const server = {
+    nickname: "Srv",
+    equipped_fighter: "monkey" as const,
+    equipped_skins: {},
+    difficulty: "easy" as const,
+    arena: "arena.volcano",
+  };
+  it("takes server values when valid", () => {
+    const p = applyServerProfile(local, server, allOwned);
+    expect(p).toMatchObject({ nickname: "Srv", equippedFighter: "monkey", difficulty: "easy" });
+  });
+  it("falls back to the device fighter when the server fighter is invalid", () => {
+    const bad = { ...server, equipped_fighter: "dragon" as never };
+    const p = applyServerProfile({ ...local, equippedFighter: "turtle" }, bad, allOwned);
+    expect(p.equippedFighter).toBe("turtle");
+    expect(p.owned).toContain("fighter.turtle");
+  });
+  it("ignores unknown ids and unowned skins", () => {
+    const p = applyServerProfile(local, { ...server, equipped_skins: { monkey: "skin.nope" } }, [...allOwned, "zzz"]);
+    expect(p.owned).not.toContain("zzz");
+    expect(p.equippedSkins.monkey).toBeUndefined();
   });
 });

@@ -7,11 +7,15 @@ import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
 import { resultsSubtitle } from "../ui/resultsText";
 import type { Profile } from "../meta/profile";
-import { LocalSource } from "./localSource";
+import { statLines } from "@splash-sumo/shared";
+import type { Account } from "../account/session";
+import { recordSolo } from "../account/stats";
+import { LocalSource, LOCAL_ID } from "./localSource";
 import { runMatchView } from "./matchView";
 
 export interface QuickPlayOptions {
   profile: Profile;
+  account?: Account;
   onHome: () => void;
   onChangeFighter: () => void;
 }
@@ -19,7 +23,14 @@ export interface QuickPlayOptions {
 export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts: QuickPlayOptions) {
   const { profile } = opts;
   const seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
+  const matchKey = `solo:${seed}:${Date.now()}`;
   const view = runMatchView(gs, controls, hud, new LocalSource(profile, seed), {
+    onResult: (r) => {
+      const line = statLines(r).find((l) => l.playerId === LOCAL_ID);
+      if (line && opts.account) {
+        void recordSolo(opts.account, line, { fighter: profile.equippedFighter, difficulty: profile.difficulty, matchKey });
+      }
+    },
     subtitle: (r) => resultsSubtitle(profile.difficulty, r.durationMs),
     actions: [
       { id: "again", label: "Play again", onClick: () => { view.stop(); startQuickPlay(gs, controls, hud, opts); } },

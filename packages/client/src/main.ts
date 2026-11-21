@@ -15,6 +15,7 @@ import { normalizeRoomCode } from "@splash-sumo/shared";
 import { migrateStorageKeys } from "./meta/storageKeys";
 import { accountConfig } from "./account/env";
 import { createAccount } from "./account/session";
+import { createProfileSync } from "./account/sync";
 
 // Must run before anything below reads storage (the game was renamed from Lava Sumo).
 try {
@@ -54,6 +55,16 @@ try {
 }
 let profile: Profile = loadProfile(profileStore, defaultRandomNick);
 saveProfile(profileStore, profile);
+/** Device-only apply (used by the server sync itself, so it never echoes back). */
+function applyLocalProfile(p: Profile) {
+  profile = p;
+  saveProfile(profileStore, p);
+}
+/** A change made in the UI: saved on the device, then pushed to the server (debounced). */
+function commitProfile(p: Profile) {
+  applyLocalProfile(p);
+  sync.push(p);
+}
 
 /** True while Splash or Home is up and the idle scene should animate. */
 let idleActive = true;
@@ -69,6 +80,7 @@ function startMatch() {
   home.hide(); // also restores the match camera
   startQuickPlay(gs, controls, hud, {
     profile,
+    account,
     onHome: () => {
       idleActive = true;
       homeActive = true;
@@ -85,10 +97,7 @@ function startMatch() {
 const home = createHomeScreen(ui, {
   gs,
   getProfile: () => profile,
-  setProfile: (p) => {
-    profile = p;
-    saveProfile(profileStore, p);
-  },
+  setProfile: commitProfile,
   onQuickPlay: () => {
     home.hide();
     homeActive = false;
@@ -110,6 +119,10 @@ const accountCfg = accountConfig();
 const account = createAccount(() =>
   accountCfg ? import("./account/supabasePort").then((m) => m.createSupabasePort(accountCfg)) : null,
 );
+const sync = createProfileSync(account, { getProfile: () => profile, setProfile: applyLocalProfile });
+account.onChange((s) => {
+  if (s.status === "ready") void sync.onReady();
+});
 
 const online = createOnlineFlow({
   accessToken: () => account.accessToken(),
@@ -118,10 +131,7 @@ const online = createOnlineFlow({
   controls,
   hud,
   getProfile: () => profile,
-  setProfile: (p) => {
-    profile = p;
-    saveProfile(profileStore, p);
-  },
+  setProfile: commitProfile,
   setIdle: (active) => {
     idleActive = active;
     homeActive = false;
@@ -134,10 +144,7 @@ const online = createOnlineFlow({
 });
 const inventory = createInventoryScreen(ui, {
   getProfile: () => profile,
-  setProfile: (p) => {
-    profile = p;
-    saveProfile(profileStore, p);
-  },
+  setProfile: commitProfile,
   onBack: () => {
     inventory.hide();
     home.show();
@@ -146,10 +153,7 @@ const inventory = createInventoryScreen(ui, {
 });
 const setup = createSetupScreen(ui, {
   getProfile: () => profile,
-  setProfile: (p) => {
-    profile = p;
-    saveProfile(profileStore, p);
-  },
+  setProfile: commitProfile,
   onBack: () => {
     setup.hide();
     home.show();
