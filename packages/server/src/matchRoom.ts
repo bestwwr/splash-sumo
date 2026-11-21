@@ -1,7 +1,7 @@
 /** Durable Object adapter: sockets, storage flag and timers around the pure RoomLogic. No game rules here. */
 import { DurableObject } from "cloudflare:workers";
 import { CONFIG, PROTOCOL_VERSION, parseClientMsg, type ErrorCode, type ServerMsg } from "@splash-sumo/shared";
-import { RoomLogic, type Outgoing } from "./room";
+import { RoomLogic, isOversizedMessage, type Outgoing } from "./room";
 import { createJwtVerifier } from "./auth/jwt";
 import { adminFromEnv, recordOnlineMatch } from "./stats";
 import type { SupabaseAdmin } from "./supabaseAdmin";
@@ -9,7 +9,6 @@ import type { Env } from "./worker";
 
 const FLAG_KEY = "room";
 const CLOSE_CODE = 4000;
-const MAX_MSG_CHARS = 1024;
 const IDLE_CHECK_MS = 10_000;
 
 function randomSeed(): number {
@@ -79,7 +78,7 @@ export class MatchRoom extends DurableObject {
   private onMessage(conn: string, data: unknown): void {
     if (!this.logic) return;
     let raw: unknown;
-    if (typeof data === "string" && data.length > MAX_MSG_CHARS) {
+    if (typeof data === "string" && isOversizedMessage(data)) {
       const ws = this.sockets.get(conn);
       if (ws) this.dropConn(conn, ws, "BAD_MESSAGE");
       return;
@@ -96,7 +95,7 @@ export class MatchRoom extends DurableObject {
       return;
     }
     this.sync();
-    this.verifyJoin(raw);
+    this.verifyJoin(conn, raw);
   }
 
   /** Admin client and JWT verifier, built once, only when both Supabase vars are set. */
@@ -113,15 +112,17 @@ export class MatchRoom extends DurableObject {
    * member holding THIS join's reconnect token. The id never comes from the client. A missing or invalid
    * token leaves any previously verified userId for that member untouched (reconnects keep it).
    */
-  private verifyJoin(raw: unknown): void {
+  private verifyJoin(conn: string, raw: unknown): void {
     const msg = parseClientMsg(raw);
     if (!msg || msg.t !== "join" || msg.accessToken === undefined) return;
+    // Only if this conn is actually seated as the member whose token this join carries.
+    if (this.logic?.memberTokenFor(conn) !== msg.token) return;
     const sb = this.supabase();
     if (!sb) return;
     const { token, accessToken } = msg;
     this.ctx.waitUntil(
       sb.verify(accessToken).then((user) => {
-        if (user) this.logic?.setUserId(token, user.userId);
+        if (user) this.logic?.setUserIdForConn(conn, token, user.userId); // no-op if the seat changed hands
       }),
     );
   }

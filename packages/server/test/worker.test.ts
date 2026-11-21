@@ -114,7 +114,7 @@ describe("worker", () => {
     const { ws, waitFor } = await openWs(code, PROTOCOL_VERSION);
     ws.send(JSON.stringify(join));
     await waitFor((m) => m.t === "lobby");
-    ws.send(JSON.stringify({ t: "join", token: "x".repeat(2000), nickname: "a", character: "elephant" }));
+    ws.send(JSON.stringify({ t: "in", pad: "x".repeat(2000) }));
     expect(await waitFor((m) => m.t === "error")).toEqual({ t: "error", code: "BAD_MESSAGE" });
   });
 });

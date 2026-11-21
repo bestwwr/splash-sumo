@@ -6,7 +6,7 @@ import type { Snap } from "./snapshot";
 import type { BotDifficulty, Phase } from "./types";
 
 /** Upper bound on the optional Supabase access token carried by `join`. */
-const MAX_ACCESS_TOKEN_LENGTH = 4096;
+export const MAX_ACCESS_TOKEN_LENGTH = 4096;
 export const PROTOCOL_VERSION = 2;
 
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

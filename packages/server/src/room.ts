@@ -6,6 +6,7 @@ import {
   BOT_NAMES,
   BotController,
   CONFIG,
+  MAX_ACCESS_TOKEN_LENGTH,
   Phase,
   createMatch,
   encodeSnap,
@@ -48,6 +49,19 @@ export interface OnlineStatRow {
 }
 
 const MAX_TOKEN_LEN = 64;
+const MAX_MSG_CHARS = 1024;
+const MAX_JOIN_MSG_CHARS = MAX_ACCESS_TOKEN_LENGTH + 1024;
+
+/** Raw-frame size cap: 1024 chars for everything except `join`, which may carry an access token. */
+export function isOversizedMessage(text: string): boolean {
+  if (text.length <= MAX_MSG_CHARS) return false;
+  if (text.length > MAX_JOIN_MSG_CHARS) return true;
+  try {
+    return (JSON.parse(text) as { t?: unknown } | null)?.t !== "join";
+  } catch {
+    return true;
+  }
+}
 const TOTAL_SLOTS = 4;
 
 interface Member {
@@ -135,6 +149,19 @@ export class RoomLogic {
   setUserId(memberToken: string, userId: string | null): void {
     const m = this.members.find((x) => x.token === memberToken);
     if (m) m.userId = userId;
+  }
+
+  /** Reconnect token of the member this connection is seated as, or null. */
+  memberTokenFor(conn: ConnId): string | null {
+    return this.conns.get(conn)?.member?.token ?? null;
+  }
+
+  /** Like setUserId, but only applies if `conn` is still seated as the member holding `memberToken`. */
+  setUserIdForConn(conn: ConnId, memberToken: string, userId: string): boolean {
+    const m = this.conns.get(conn)?.member;
+    if (!m || m.conn !== conn || m.token !== memberToken) return false;
+    m.userId = userId;
+    return true;
   }
 
   /** Stat rows for the match that just ended (once per match); null if none is pending. */

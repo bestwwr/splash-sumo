@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG, Phase, type ClientMsg, type ServerMsg } from "@splash-sumo/shared";
-import { RoomLogic, type Outgoing } from "../src/room";
+import { RoomLogic, isOversizedMessage, type Outgoing } from "../src/room";
 
 function makeRoom() {
   let n = 0;
@@ -444,5 +444,48 @@ describe("finished match stats", () => {
     const b = h.room.takeFinishedMatch()!;
     expect(b.matchKey).not.toBe(a);
     expect(b.rows).toHaveLength(1);
+  });
+});
+
+describe("userId binding by connection", () => {
+  it("binds only for the conn seated as that member token", () => {
+    const h = makeRoom();
+    h.join("c1", "tokA");
+    h.join("c2", "tokB");
+    expect(h.room.memberTokenFor("c1")).toBe("tokA");
+    expect(h.room.setUserIdForConn("c1", "tokB", "evil")).toBe(false); // c1 is not B
+    expect(h.room.setUserIdForConn("c1", "tokA", "uA")).toBe(true);
+    expect(h.room.setUserIdForConn("nope", "tokA", "x")).toBe(false);
+    h.send("c1", { t: "start" });
+    let all: Outgoing[] = [];
+    for (let i = 0; i < 400 && !snaps(all).some((s) => s.phase === Phase.RESULTS); i++) all = all.concat(h.run(1000));
+    expect(h.room.takeFinishedMatch()!.rows.map((r) => r.user_id)).toEqual(["uA"]);
+  });
+  it("a second join on a seated conn does not change its member; replaced conn cannot bind", () => {
+    const h = makeRoom();
+    h.join("c1", "tokA");
+    h.join("c2", "tokB");
+    h.send("c1", { t: "join", token: "tokB", nickname: "x", character: "elephant" });
+    expect(h.room.memberTokenFor("c1")).toBe("tokA");
+    h.join("c3", "tokA"); // takes over A's seat
+    expect(h.room.setUserIdForConn("c1", "tokA", "late")).toBe(false);
+    expect(h.room.setUserIdForConn("c3", "tokA", "ok")).toBe(true);
+  });
+  it("rejected join leaves no seat", () => {
+    const h = makeRoom();
+    for (let i = 1; i <= 4; i++) h.join(`c${i}`, `t${i}`);
+    h.join("c9", "t9");
+    expect(h.room.memberTokenFor("c9")).toBeNull();
+  });
+});
+
+describe("isOversizedMessage", () => {
+  const join = (n: number) => JSON.stringify({ t: "join", token: "t", nickname: "n", character: "elephant", accessToken: "a".repeat(n) });
+  it("allows a ~2k-char accessToken join, rejects other long messages and giant joins", () => {
+    expect(isOversizedMessage(join(2000))).toBe(false);
+    expect(isOversizedMessage(JSON.stringify({ t: "in", pad: "x".repeat(2000) }))).toBe(true);
+    expect(isOversizedMessage("x".repeat(2000))).toBe(true);
+    expect(isOversizedMessage(join(6000))).toBe(true);
+    expect(isOversizedMessage('{"t":"start"}')).toBe(false);
   });
 });
