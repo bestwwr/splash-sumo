@@ -125,6 +125,35 @@ describe("account session", () => {
     expect(b.state().status).toBe("offline");
   });
 
+  it("thrown getSession -> offline and no new guest is minted", async () => {
+    const signIn = vi.fn(async () => guest);
+    const a = createAccount(async () => fakePort({ getSession: async () => { throw new Error("5xx"); }, signInAnonymously: signIn }));
+    a.start();
+    await flush();
+    expect(a.state().status).toBe("offline");
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("accessToken works after restartAsGuest recovers from offline", async () => {
+    let fail = true;
+    const a = createAccount(async () =>
+      fakePort({
+        signInAnonymously: async () => {
+          if (fail) throw new Error("down");
+          return guest;
+        },
+        getSession: async () => (fail ? null : guest),
+      }),
+    );
+    a.start();
+    await flush();
+    expect(a.state().status).toBe("offline");
+    fail = false;
+    await a.restartAsGuest();
+    expect(a.state().status).toBe("ready");
+    expect(await a.accessToken()).toBe("gtok");
+  });
+
   it("onChange unsubscribes", async () => {
     const a = createAccount(async () => fakePort());
     const cb = vi.fn();
@@ -139,7 +168,7 @@ describe("accountConfig", () => {
   it("null unless url and key are set", () => {
     expect(accountConfig({})).toBeNull();
     expect(accountConfig({ VITE_SUPABASE_URL: "https://x.supabase.co" })).toBeNull();
-    expect(accountConfig({ VITE_SUPABASE_URL: "https://x.supabase.co/", VITE_SUPABASE_ANON_KEY: "k", VITE_APPLE_LOGIN: "true" })).toEqual({
+    expect(accountConfig({ VITE_SUPABASE_URL: "https://x.supabase.co/", VITE_SUPABASE_ANON_KEY: "k", VITE_APPLE_LOGIN: "on" })).toEqual({
       url: "https://x.supabase.co",
       anonKey: "k",
       appleLogin: true,

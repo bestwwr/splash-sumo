@@ -109,7 +109,9 @@ export function createAccount(loadPort: () => Promise<SupabasePort> | null): Acc
         } catch {
           /* already signed out / offline: carry on */
         }
-        set(readyState(await port.signInAnonymously()));
+        const s = await port.signInAnonymously();
+        ready = Promise.resolve(true);
+        set(readyState(s));
       } catch {
         set({ status: "offline", userId: null, kind: null });
       }

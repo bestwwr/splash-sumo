@@ -28,21 +28,52 @@ function toInfo(s: SbSession): SessionInfo {
   };
 }
 
-export async function createSupabasePort(cfg: Cfg): Promise<SupabasePort> {
+const DEFINITIVE_CODES = new Set([
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "user_not_found",
+  "session_not_found",
+  "session_expired",
+]);
+
+/**
+ * True only when the server said the stored session/user is really gone (so a new guest is right).
+ * Network failures, 5xx and retryable errors are NOT definitive: the stored session must be kept.
+ */
+export function isDefinitiveAuthFailure(e: unknown): boolean {
+  const err = e as { name?: string; status?: number; code?: string } | null;
+  if (!err || err.name === "AuthRetryableFetchError") return false;
+  if (typeof err.code === "string" && DEFINITIVE_CODES.has(err.code)) return true;
+  return err.name === "AuthApiError" && (err.status === 400 || err.status === 401 || err.status === 403);
+}
+
+type Client = import("@supabase/supabase-js").SupabaseClient;
+type MakeClient = (cfg: Cfg) => Promise<Client>;
+
+const realClient: MakeClient = async (cfg) => {
   const { createClient } = await import("@supabase/supabase-js");
-  const client = createClient(cfg.url, cfg.anonKey, {
+  return createClient(cfg.url, cfg.anonKey, {
     auth: { persistSession: true, storageKey: "splashsumo.auth", detectSessionInUrl: true, flowType: "pkce" },
   });
+};
+
+export async function createSupabasePort(cfg: Cfg, makeClient: MakeClient = realClient): Promise<SupabasePort> {
+  const client = await makeClient(cfg);
 
   return {
     async getSession() {
+      let res;
       try {
-        const { data, error } = await client.auth.getSession();
-        if (error || !data.session) return null;
-        return toInfo(data.session);
-      } catch {
-        return null; // expired / deleted account: the caller starts a fresh guest
+        res = await client.auth.getSession();
+      } catch (e) {
+        if (isDefinitiveAuthFailure(e)) return null; // account gone: the caller starts a fresh guest
+        throw e;
       }
+      if (res.error) {
+        if (isDefinitiveAuthFailure(res.error)) return null;
+        throw res.error; // transient: Account goes offline, stored session kept
+      }
+      return res.data.session ? toInfo(res.data.session) : null;
     },
     async signInAnonymously() {
       const { data, error } = await client.auth.signInAnonymously();

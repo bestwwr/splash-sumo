@@ -133,12 +133,15 @@ describe("connectRoom", () => {
   it("with an accessToken source: join carries a fresh token on each connect, omitted when null", async () => {
     const tokens = ["t1", null];
     const accessToken = vi.fn(async () => tokens.shift() ?? null);
-    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() }, { accessToken });
+    const onState = vi.fn();
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState }, { accessToken });
     const a = FakeWS.instances[0]!;
     a.open();
     expect(a.sent).toEqual([]);
+    expect(onState).not.toHaveBeenCalledWith("open");
     await vi.advanceTimersByTimeAsync(0);
     expect(JSON.parse(a.sent[0]!)).toEqual({ t: "join", ...JOIN, accessToken: "t1" });
+    expect(onState).toHaveBeenLastCalledWith("open");
     a.drop();
     await vi.advanceTimersByTimeAsync(500);
     const b = FakeWS.instances[1]!;

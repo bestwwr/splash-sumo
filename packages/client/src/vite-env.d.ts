@@ -8,6 +8,6 @@ interface ImportMetaEnv {
   /** Supabase project URL and public anon key; both unset = accounts off. */
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
-  /** "true" shows Sign in with Apple. */
+  /** "on" shows Sign in with Apple. */
   readonly VITE_APPLE_LOGIN?: string;
 }

@@ -122,10 +122,11 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
       const sendJoin = (accessToken: string | null) => {
         if (ws !== sock || sock.readyState !== 1) return;
         sock.send(JSON.stringify({ t: "join", ...join, ...(accessToken ? { accessToken } : {}) }));
+        // "open" only once the join is out, so callers' sends can never overtake it.
+        handlers.onState("open");
       };
       if (opts.accessToken) opts.accessToken().then(sendJoin, () => sendJoin(null));
       else sendJoin(null);
-      handlers.onState("open");
     };
     sock.onmessage = (e) => {
       if (ws !== sock) return;
