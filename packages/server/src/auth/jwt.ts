@@ -11,6 +11,8 @@ export interface JsonWebKeySet {
 }
 
 const LEEWAY_S = 60;
+// Security knob: minimum gap between JWKS refetches triggered by unknown kids.
+const FORCED_REFETCH_COOLDOWN_MS = 60_000;
 
 function b64uDecode(s: string): Uint8Array {
   const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
@@ -57,18 +59,40 @@ export function createJwtVerifier(opts: {
       return (await res.json()) as JsonWebKeySet;
     });
 
-  let cached: { at: number; promise: Promise<JsonWebKeySet> } | null = null;
+  let keys: JsonWebKeyWithKid[] | null = null;
+  let fetchedAt = 0;
+  let lastForcedAt = -Infinity;
+  let inflight: Promise<JsonWebKeyWithKid[]> | null = null;
 
-  const getJwks = (force: boolean): Promise<JsonWebKeySet> => {
-    if (!cached || force || now() - cached.at > cacheMs) {
-      const promise = fetchJwks();
-      const entry = { at: now(), promise };
-      cached = entry;
-      promise.catch(() => {
-        if (cached === entry) cached = null;
-      });
-    }
-    return cached.promise;
+  // Concurrent callers share one fetch. A failed or malformed fetch never
+  // replaces the last good key set.
+  const load = (): Promise<JsonWebKeyWithKid[]> => {
+    inflight ??= (async () => {
+      try {
+        const set = await fetchJwks();
+        if (!set || !Array.isArray(set.keys)) throw new Error("JWKS has no keys array");
+        keys = set.keys;
+        fetchedAt = now();
+        return keys;
+      } catch (err) {
+        if (keys) return keys;
+        throw err;
+      } finally {
+        inflight = null;
+      }
+    })();
+    return inflight;
+  };
+
+  const getKeys = (): Promise<JsonWebKeyWithKid[]> =>
+    keys && now() - fetchedAt <= cacheMs ? Promise.resolve(keys) : load();
+
+  // Unknown kid: refetch, but at most once per cooldown across all callers.
+  const getKeysForced = (): Promise<JsonWebKeyWithKid[]> => {
+    if (inflight) return inflight;
+    if (keys && now() - lastForcedAt < FORCED_REFETCH_COOLDOWN_MS) return Promise.resolve(keys);
+    lastForcedAt = now();
+    return load();
   };
 
   return async (token) => {
@@ -81,8 +105,8 @@ export function createJwtVerifier(opts: {
       const kid = header.kid;
       if (typeof alg !== "string" || typeof kid !== "string") return null;
 
-      let jwk = (await getJwks(false)).keys.find((k) => k.kid === kid);
-      if (!jwk) jwk = (await getJwks(true)).keys.find((k) => k.kid === kid);
+      let jwk = (await getKeys()).find((k) => k.kid === kid);
+      if (!jwk) jwk = (await getKeysForced()).find((k) => k.kid === kid);
       if (!jwk) return null;
 
       const ok = await verifySignature(alg, jwk, new TextEncoder().encode(`${h}.${p}`), b64uDecode(s));

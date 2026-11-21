@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createJwtVerifier, type JsonWebKeyWithKid } from "../src/auth/jwt.js";
 
 const URL_ = "https://abc.supabase.co";
@@ -40,6 +40,10 @@ const good = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+beforeEach(() => {
+  nowMs = NOW * 1000;
+});
+
 beforeAll(async () => {
   const gen = () =>
     crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
@@ -51,8 +55,9 @@ beforeAll(async () => {
   jwk = { ...((await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey), kid: "k1", alg: "ES256" };
 });
 
+let nowMs = NOW * 1000;
 const verifier = (fetchJwks: () => Promise<{ keys: JsonWebKeyWithKid[] }> = async () => ({ keys: [jwk] })) =>
-  createJwtVerifier({ supabaseUrl: `${URL_}/`, fetchJwks, now: () => NOW * 1000 });
+  createJwtVerifier({ supabaseUrl: `${URL_}/`, fetchJwks, now: () => nowMs });
 
 describe("createJwtVerifier", () => {
   it("accepts a valid token and maps the provider", async () => {
@@ -99,6 +104,8 @@ describe("createJwtVerifier", () => {
     const v = verifier(fetchJwks);
     expect(await v(await sign(good(), pair.privateKey))).toBeNull();
     keys = [jwk];
+    expect(await v(await sign(good(), pair.privateKey))).toBeNull(); // inside cooldown
+    nowMs += 61_000;
     expect(await v(await sign(good(), pair.privateKey))).not.toBeNull();
   });
 
@@ -108,6 +115,39 @@ describe("createJwtVerifier", () => {
     const t = await sign(good(), pair.privateKey);
     await Promise.all([v(t), v(t), v(t)]);
     expect(fetchJwks).toHaveBeenCalledTimes(1);
+  });
+
+  it("bounds upstream fetches under many concurrent random-kid tokens", async () => {
+    const fetchJwks = vi.fn(async () => ({ keys: [jwk] }));
+    const v = verifier(fetchJwks);
+    const tokens = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => sign(good(), pair.privateKey, `rand-${i}`)),
+    );
+    const results = await Promise.all(tokens.map((t) => v(t)));
+    expect(results.every((r) => r === null)).toBe(true);
+    expect(fetchJwks.mock.calls.length).toBeLessThanOrEqual(2);
+    await Promise.all(tokens.map((t) => v(t)));
+    expect(fetchJwks.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it("keeps the last good key set when a refetch fails or returns no keys", async () => {
+    let mode: "ok" | "throw" | "bad" = "ok";
+    const fetchJwks = vi.fn(async () => {
+      if (mode === "throw") throw new Error("down");
+      if (mode === "bad") return {} as { keys: JsonWebKeyWithKid[] };
+      return { keys: [jwk] };
+    });
+    const v = verifier(fetchJwks);
+    const t = await sign(good(), pair.privateKey);
+    expect(await v(t)).not.toBeNull();
+    mode = "throw";
+    expect(await v(await sign(good(), pair.privateKey, "x"))).toBeNull();
+    nowMs += 61_000;
+    mode = "bad";
+    expect(await v(await sign(good(), pair.privateKey, "y"))).toBeNull();
+    expect(await v(t)).not.toBeNull();
+    nowMs += 11 * 60_000; // cache expired, refetch yields bad JWKS, stale keys still used
+    expect(await v(t)).not.toBeNull();
   });
 
   it("returns null on malformed input and fetch failure", async () => {
