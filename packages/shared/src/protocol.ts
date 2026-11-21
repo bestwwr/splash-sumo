@@ -5,7 +5,9 @@ import type { PlayerSetup } from "./simulation";
 import type { Snap } from "./snapshot";
 import type { BotDifficulty, Phase } from "./types";
 
-export const PROTOCOL_VERSION = 1;
+/** Upper bound on the optional Supabase access token carried by `join`. */
+const MAX_ACCESS_TOKEN_LENGTH = 4096;
+export const PROTOCOL_VERSION = 2;
 
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 4;
@@ -28,7 +30,7 @@ export function generateRoomCode(rand: () => number): string {
 }
 
 export type ClientMsg =
-  | { t: "join"; token: string; nickname: string; character: CharacterId }
+  | { t: "join"; token: string; nickname: string; character: CharacterId; accessToken?: string }
   | { t: "in"; seq: number; dirX: number; dirZ: number; skill: boolean }
   | { t: "pick"; character: CharacterId }
   | { t: "diff"; difficulty: BotDifficulty }
@@ -78,7 +80,9 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
   switch (m.t) {
     case "join":
       if (typeof m.token !== "string" || typeof m.nickname !== "string" || !isCharacter(m.character)) return null;
-      return { t: "join", token: m.token, nickname: m.nickname, character: m.character };
+      if (m.accessToken === undefined) return { t: "join", token: m.token, nickname: m.nickname, character: m.character };
+      if (typeof m.accessToken !== "string" || m.accessToken.length > MAX_ACCESS_TOKEN_LENGTH) return null;
+      return { t: "join", token: m.token, nickname: m.nickname, character: m.character, accessToken: m.accessToken };
     case "in": {
       if (typeof m.seq !== "number" || !Number.isFinite(m.seq) || typeof m.skill !== "boolean") return null;
       if (typeof m.dirX !== "number" || typeof m.dirZ !== "number") return null;

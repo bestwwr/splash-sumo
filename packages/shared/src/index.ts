@@ -15,3 +15,4 @@ export * from "./bots/names";
 export * from "./nickname";
 export * from "./protocol";
 export * from "./snapshot";
+export * from "./matchStats";

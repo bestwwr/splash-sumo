@@ -3,6 +3,13 @@
  * Units: meters, milliseconds, meters/second unless noted.
  */
 const BASE = {
+  // --- Accounts ---
+  ACCOUNT_PUSH_DEBOUNCE_MS: 1000,
+  ACCOUNT_NUDGE_AFTER_MATCHES: 3,
+  AGE_GATE_MIN_AGE: 13,
+  AGE_GATE_RETRY_DAYS: 30,
+  PENDING_MERGE_MAX_DAYS: 7,
+
   // --- Simulation clock (SPEC §1.3, §3.1) ---
   TICK_HZ: 30,
   TICK_MS: 1000 / 30,

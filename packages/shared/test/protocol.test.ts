@@ -56,6 +56,11 @@ describe("parseClientMsg", () => {
       t: "join", token: "abc", nickname: "Bo", character: "turtle",
     });
     expect(parseClientMsg({ t: "join", token: "abc", nickname: "Bo", character: "x" })).toBeNull();
+    const base = { t: "join", token: "abc", nickname: "Bo", character: "turtle" };
+    expect(parseClientMsg({ ...base, accessToken: "jwt" })).toEqual({ ...base, accessToken: "jwt" });
+    expect(parseClientMsg({ ...base, accessToken: 5 })).toBeNull();
+    expect(parseClientMsg({ ...base, accessToken: "x".repeat(4096) })).not.toBeNull();
+    expect(parseClientMsg({ ...base, accessToken: "x".repeat(4097) })).toBeNull();
   });
 });
 

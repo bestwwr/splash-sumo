@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import type { ServerMsg } from "@splash-sumo/shared";
+import { PROTOCOL_VERSION, type ServerMsg } from "@splash-sumo/shared";
 
 // `exports.default` is the Worker's default export (typed loosely by the plugin).
 const worker = (exports as unknown as { default: { fetch(r: Request): Promise<Response> } }).default;
@@ -71,7 +71,7 @@ describe("worker", () => {
 
   it("websocket join -> welcome then lobby", async () => {
     const code = await createRoom();
-    const { ws, msgs, waitFor } = await openWs(code, 1);
+    const { ws, msgs, waitFor } = await openWs(code, PROTOCOL_VERSION);
     ws.send(JSON.stringify(join));
     await waitFor((m) => m.t === "lobby");
     expect(msgs.map((m) => m.t).slice(0, 2)).toEqual(["welcome", "lobby"]);
@@ -86,7 +86,7 @@ describe("worker", () => {
 
   it("host start -> start then snaps", async () => {
     const code = await createRoom();
-    const { ws, msgs, waitFor } = await openWs(code, 1);
+    const { ws, msgs, waitFor } = await openWs(code, PROTOCOL_VERSION);
     ws.send(JSON.stringify(join));
     await waitFor((m) => m.t === "lobby");
     ws.send(JSON.stringify({ t: "start" }));
@@ -99,7 +99,7 @@ describe("worker", () => {
 
   it("idle lobby keeps state across messages >= 1 s apart", async () => {
     const code = await createRoom();
-    const { ws, msgs, waitFor } = await openWs(code, 1);
+    const { ws, msgs, waitFor } = await openWs(code, PROTOCOL_VERSION);
     ws.send(JSON.stringify(join));
     await waitFor((m) => m.t === "lobby");
     await new Promise((r) => setTimeout(r, 1200));
@@ -111,7 +111,7 @@ describe("worker", () => {
 
   it("M2: oversize message closes that conn with BAD_MESSAGE", async () => {
     const code = await createRoom();
-    const { ws, waitFor } = await openWs(code, 1);
+    const { ws, waitFor } = await openWs(code, PROTOCOL_VERSION);
     ws.send(JSON.stringify(join));
     await waitFor((m) => m.t === "lobby");
     ws.send(JSON.stringify({ t: "join", token: "x".repeat(2000), nickname: "a", character: "elephant" }));
