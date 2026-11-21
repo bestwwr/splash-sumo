@@ -172,17 +172,23 @@ export async function resumeLogin(account: Account, storage: LoginStorage, deps:
     return hasAuthParams ? "failed" : "none"; // came back without finishing / the code exchange failed
   }
 
-  let guestToken: string | null;
+  let guest: { accessToken: string; refreshToken: string } | null;
   try {
-    guestToken = await port.guestAccessToken(pending.refreshToken);
+    guest = await port.guestAccessToken(pending.refreshToken);
   } catch {
-    return "failed";
+    return "failed"; // transient: pending kept as is, retried next boot
   }
-  if (!guestToken) {
+  if (!guest) {
     clearPending(storage);
-    return "failed";
+    return "failed"; // guest really gone
   }
-  const result = await postMerge(deps, session.accessToken, guestToken);
+  // The saved refresh token is now used up: keep the rotated one so a failed POST can be retried.
+  try {
+    savePending(storage, { ...pending, refreshToken: guest.refreshToken });
+  } catch {
+    /* storage unavailable: the merge below may still succeed */
+  }
+  const result = await postMerge(deps, session.accessToken, guest.accessToken);
   if (result === "retry") return "failed";
   clearPending(storage);
   return result === "merged" ? "merged" : "failed";

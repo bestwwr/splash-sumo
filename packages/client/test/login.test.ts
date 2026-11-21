@@ -35,7 +35,7 @@ function fakePort(over: Partial<SupabasePort> = {}): SupabasePort {
     linkIdentity: vi.fn(async () => {}),
     signInWithOAuth: vi.fn(async () => {}),
     signOut: async () => {},
-    guestAccessToken: vi.fn(async () => "gtok-fresh"),
+    guestAccessToken: vi.fn(async () => ({ accessToken: "gtok-fresh", refreshToken: "gref-rotated" })),
     rpc: async () => undefined as never,
     select: async () => [],
     upsertProfile: async () => {},
@@ -257,6 +257,50 @@ describe("resumeLogin", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  it("guest refresh fails transiently (throws) -> pending kept unchanged, failed, no merge call", async () => {
+    const s = memStorage({ [PENDING]: pendingJson() });
+    const f = vi.fn();
+    const { account } = setup(target, {
+      guestAccessToken: vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    });
+    expect(await resumeLogin(account, s, deps("https://x.test/", f))).toBe("failed");
+    expect(s.map.get(PENDING)).toBe(pendingJson());
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("the rotated guest refresh token is saved BEFORE the merge POST (guestId, provider, at unchanged)", async () => {
+    const s = memStorage({ [PENDING]: pendingJson() });
+    let savedAtPost: string | undefined;
+    const f = vi.fn(async () => {
+      savedAtPost = s.map.get(PENDING);
+      return jsonResponse(200, { result: "merged" });
+    });
+    const { account } = setup(target);
+    expect(await resumeLogin(account, s, deps("https://x.test/", f as unknown as typeof fetch))).toBe("merged");
+    expect(JSON.parse(savedAtPost!)).toEqual(JSON.parse(pendingJson({ refreshToken: "gref-rotated" })));
+  });
+
+  it("merge POST fails on the network -> the next boot retries with the NEW refresh token", async () => {
+    const s = memStorage({ [PENDING]: pendingJson() });
+    let n = 0;
+    const refresh = vi.fn(async (_rt: string) => ({ accessToken: `ga${++n}`, refreshToken: `gr${n}` }));
+    const down = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const first = setup(target, { guestAccessToken: refresh });
+    expect(await resumeLogin(first.account, s, deps("https://x.test/?code=abc", down as unknown as typeof fetch))).toBe("failed");
+
+    const up = vi.fn(async () => jsonResponse(200, { result: "merged" }));
+    const second = setup(target, { guestAccessToken: refresh });
+    expect(await resumeLogin(second.account, s, deps("https://x.test/", up as unknown as typeof fetch))).toBe("merged");
+    expect(refresh.mock.calls.map((c) => c[0])).toEqual(["gref-saved", "gr1"]);
+    const [, init] = up.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ guestAccessToken: "ga2" });
+    expect(s.map.has(PENDING)).toBe(false);
+  });
+
   it("server 5xx or network error -> pending kept for the next boot, failed", async () => {
     const fails = [async () => jsonResponse(503, { error: "UNAVAILABLE" }), async () => jsonResponse(502, {}), async () => {
       throw new TypeError("Failed to fetch");
@@ -265,7 +309,7 @@ describe("resumeLogin", () => {
       const s = memStorage({ [PENDING]: pendingJson() });
       const { account } = setup(target);
       expect(await resumeLogin(account, s, deps("https://x.test/", vi.fn(impl) as unknown as typeof fetch))).toBe("failed");
-      expect(s.map.get(PENDING)).toBe(pendingJson());
+      expect(JSON.parse(s.map.get(PENDING)!)).toEqual(JSON.parse(pendingJson({ refreshToken: "gref-rotated" })));
     }
   });
 
@@ -280,7 +324,7 @@ describe("resumeLogin", () => {
     const p = resumeLogin(account, s, deps("https://x.test/", hang as unknown as typeof fetch));
     await vi.advanceTimersByTimeAsync(CONFIG.NET_HTTP_TIMEOUT_MS);
     expect(await p).toBe("failed");
-    expect(s.map.get(PENDING)).toBe(pendingJson());
+    expect(JSON.parse(s.map.get(PENDING)!)).toEqual(JSON.parse(pendingJson({ refreshToken: "gref-rotated" })));
   });
 
   it("NOT_A_GUEST (permanent) -> pending cleared, failed", async () => {

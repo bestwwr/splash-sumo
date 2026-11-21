@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONFIG } from "@splash-sumo/shared";
 import { createSupabasePort, isDefinitiveAuthFailure } from "../src/account/supabasePort";
 import { createAccount } from "../src/account/session";
 
@@ -38,5 +39,62 @@ describe("supabasePort.getSession error mapping", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(a.state().status).toBe("offline");
     expect(signIns).toBe(0);
+  });
+});
+
+describe("supabasePort.guestAccessToken", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const port = () => portWith(async () => ({ data: { session: null }, error: null }));
+  const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
+
+  it("success -> the new access AND rotated refresh token; token only in the body", async () => {
+    const f = reply(200, { access_token: "ga2", refresh_token: "gr2" });
+    vi.stubGlobal("fetch", f);
+    expect(await (await port()).guestAccessToken("gr1")).toEqual({ accessToken: "ga2", refreshToken: "gr2" });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://x.supabase.co/auth/v1/token?grant_type=refresh_token");
+    expect(JSON.parse(init.body as string)).toEqual({ refresh_token: "gr1" });
+  });
+
+  it("definitive rejection (400/401/403) -> null", async () => {
+    for (const status of [400, 401, 403]) {
+      vi.stubGlobal("fetch", reply(status, { error_code: "refresh_token_already_used" }));
+      expect(await (await port()).guestAccessToken("gr1")).toBeNull();
+    }
+  });
+
+  it("5xx, other statuses, a bad body or a network error -> throws", async () => {
+    const cases = [
+      reply(500, {}),
+      reply(503, {}),
+      reply(429, {}),
+      reply(200, { access_token: "only" }),
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    ];
+    for (const f of cases) {
+      vi.stubGlobal("fetch", f);
+      await expect((await port()).guestAccessToken("gr1")).rejects.toThrow();
+    }
+  });
+
+  it("a hanging refresh times out -> throws", async () => {
+    const p = await port();
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_u: string, init: RequestInit) =>
+          new Promise((_r, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
+      ),
+    );
+    const call = p.guestAccessToken("gr1");
+    const check = expect(call).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(CONFIG.NET_HTTP_TIMEOUT_MS);
+    await check;
   });
 });

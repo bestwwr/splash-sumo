@@ -18,8 +18,12 @@ export interface SupabasePort {
   /** Navigates away. */
   signInWithOAuth(p: Provider, redirectTo: string): Promise<void>;
   signOut(): Promise<void>;
-  /** Refresh a saved guest session WITHOUT switching the active one. */
-  guestAccessToken(refreshToken: string): Promise<string | null>;
+  /**
+   * Refresh a saved guest session WITHOUT switching the active one. Returns the new access token and the
+   * rotated refresh token (the old one is now used up). null only when the server definitively rejects the
+   * refresh token (guest gone); throws on network errors, timeouts and 5xx.
+   */
+  guestAccessToken(refreshToken: string): Promise<{ accessToken: string; refreshToken: string } | null>;
   /** Rejects with an Error whose message includes the PostgREST error message. */
   rpc<T>(fn: string, args: object): Promise<T>;
   /** Own rows (RLS). */

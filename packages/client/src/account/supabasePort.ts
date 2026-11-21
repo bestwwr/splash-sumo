@@ -1,4 +1,5 @@
 /** The only file that touches @supabase/supabase-js, and only through a dynamic import (lazy chunk). */
+import { CONFIG } from "@splash-sumo/shared";
 import type { Provider, SessionInfo, SupabasePort } from "./port";
 
 interface Cfg {
@@ -94,17 +95,24 @@ export async function createSupabasePort(cfg: Cfg, makeClient: MakeClient = real
     },
     async guestAccessToken(refreshToken) {
       // Direct call so the active supabase-js session is left untouched.
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), CONFIG.NET_HTTP_TIMEOUT_MS);
       try {
         const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
           method: "POST",
           headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: refreshToken }),
+          signal: ac.signal,
         });
-        if (!res.ok) return null;
-        const body = (await res.json()) as { access_token?: unknown };
-        return typeof body.access_token === "string" ? body.access_token : null;
-      } catch {
-        return null;
+        if (res.status === 400 || res.status === 401 || res.status === 403) return null; // guest really gone
+        if (!res.ok) throw new Error(`guest refresh failed: ${res.status}`);
+        const body = (await res.json()) as { access_token?: unknown; refresh_token?: unknown };
+        if (typeof body.access_token !== "string" || typeof body.refresh_token !== "string") {
+          throw new Error("guest refresh: bad response");
+        }
+        return { accessToken: body.access_token, refreshToken: body.refresh_token };
+      } finally {
+        clearTimeout(timer);
       }
     },
     async rpc<T>(fn: string, args: object) {
