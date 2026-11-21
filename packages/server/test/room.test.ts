@@ -387,3 +387,62 @@ describe("final review fixes", () => {
     expect((g.room as unknown as { conns: Map<string, unknown> }).conns.has("c9")).toBe(false);
   });
 });
+
+describe("finished match stats", () => {
+  function finish(h: ReturnType<typeof startedRoom>): void {
+    let all: Outgoing[] = [];
+    for (let i = 0; i < 400 && !snaps(all).some((s) => s.phase === Phase.RESULTS); i++) all = all.concat(h.run(1000));
+  }
+
+  it("yields one row per verified human (no bots, no unverified) and clears after take", () => {
+    const h = startedRoom(3);
+    h.room.setUserId("tok1", "user-1");
+    h.room.setUserId("tok2", "user-2");
+    expect(h.room.takeFinishedMatch()).toBeNull(); // not finished yet
+    finish(h);
+    const fin = h.room.takeFinishedMatch()!;
+    expect(fin.matchKey).toMatch(/^online:ABCD:\d+$/);
+    expect(fin.rows).toHaveLength(2);
+    expect(fin.rows.map((r) => r.user_id).sort()).toEqual(["user-1", "user-2"]);
+    for (const r of fin.rows) {
+      expect(r.fighter).toBe("elephant");
+      expect(r.players).toBe(4);
+      expect(r.place).toBeGreaterThanOrEqual(1);
+      expect(r.place).toBeLessThanOrEqual(4);
+      expect(r.duration_ms).toBeGreaterThan(0);
+      expect(typeof r.draw).toBe("boolean");
+      expect(typeof r.shoves_dealt).toBe("number");
+      expect(["survived", "shove", "floor", "eruption", "lava_rock"]).toContain(r.cause);
+    }
+    expect(h.room.takeFinishedMatch()).toBeNull();
+  });
+
+  it("a reconnecting member keeps its userId", () => {
+    const h = startedRoom(1);
+    h.room.setUserId("tok1", "user-1");
+    h.room.disconnect("c1", h.now());
+    h.join("c1b", "tok1");
+    finish(h);
+    expect(h.room.takeFinishedMatch()!.rows.map((r) => r.user_id)).toEqual(["user-1"]);
+  });
+
+  it("no row when nobody verified; setUserId for an unknown token is ignored", () => {
+    const h = startedRoom(1);
+    h.room.setUserId("nope", "user-9");
+    finish(h);
+    expect(h.room.takeFinishedMatch()!.rows).toEqual([]);
+  });
+
+  it("rematches in the same room get different matchKeys", () => {
+    const h = startedRoom(1);
+    h.room.setUserId("tok1", "user-1");
+    finish(h);
+    const a = h.room.takeFinishedMatch()!.matchKey;
+    h.send("c1", { t: "again" });
+    h.send("c1", { t: "start" });
+    finish(h);
+    const b = h.room.takeFinishedMatch()!;
+    expect(b.matchKey).not.toBe(a);
+    expect(b.rows).toHaveLength(1);
+  });
+});

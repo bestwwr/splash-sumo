@@ -1,6 +1,7 @@
 /** Edge entry: HTTP room API + CORS, forwarding WebSocket upgrades to the per-room MatchRoom DO. */
 import { PROTOCOL_VERSION, generateRoomCode, normalizeRoomCode } from "@splash-sumo/shared";
 import type { MatchRoom } from "./matchRoom";
+import { runKeepAlive } from "./stats";
 
 export { MatchRoom } from "./matchRoom";
 
@@ -97,5 +98,9 @@ export default {
       });
     }
     return withCors(await route(request, env), origin);
+  },
+  /** Daily cron (prod): keeps the Supabase project from pausing. */
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runKeepAlive(env).catch((e) => console.warn("keepalive failed:", e instanceof Error ? e.message : "error")));
   },
 } satisfies ExportedHandler<Env>;

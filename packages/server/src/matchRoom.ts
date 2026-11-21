@@ -1,7 +1,11 @@
 /** Durable Object adapter: sockets, storage flag and timers around the pure RoomLogic. No game rules here. */
 import { DurableObject } from "cloudflare:workers";
-import { CONFIG, PROTOCOL_VERSION, type ErrorCode, type ServerMsg } from "@splash-sumo/shared";
+import { CONFIG, PROTOCOL_VERSION, parseClientMsg, type ErrorCode, type ServerMsg } from "@splash-sumo/shared";
 import { RoomLogic, type Outgoing } from "./room";
+import { createJwtVerifier } from "./auth/jwt";
+import { adminFromEnv, recordOnlineMatch } from "./stats";
+import type { SupabaseAdmin } from "./supabaseAdmin";
+import type { Env } from "./worker";
 
 const FLAG_KEY = "room";
 const CLOSE_CODE = 4000;
@@ -23,8 +27,13 @@ export class MatchRoom extends DurableObject {
   /** Slow poll so an idle LOBBY/RESULTS room (no tick timer running) still notices it is dead. */
   private idleTimer: ReturnType<typeof setInterval> | null = null;
 
+  private readonly supabaseEnv: Env;
+  private admin: SupabaseAdmin | null | undefined;
+  private verify: ReturnType<typeof createJwtVerifier> | undefined;
+
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env as never);
+    this.supabaseEnv = env as Env;
     // A surviving flag at construction means the DO was evicted and its room is gone: free the code.
     ctx.blockConcurrencyWhile(() => ctx.storage.delete(FLAG_KEY).then(() => undefined));
   }
@@ -87,6 +96,42 @@ export class MatchRoom extends DurableObject {
       return;
     }
     this.sync();
+    this.verifyJoin(raw);
+  }
+
+  /** Admin client and JWT verifier, built once, only when both Supabase vars are set. */
+  private supabase(): { admin: SupabaseAdmin; verify: NonNullable<MatchRoom["verify"]> } | null {
+    if (this.admin === undefined) {
+      this.admin = adminFromEnv(this.supabaseEnv);
+      if (this.admin) this.verify = createJwtVerifier({ supabaseUrl: this.supabaseEnv.SUPABASE_URL! });
+    }
+    return this.admin && this.verify ? { admin: this.admin, verify: this.verify } : null;
+  }
+
+  /**
+   * A join carrying an access token: verify it off the match path, then bind the verified user id to the
+   * member holding THIS join's reconnect token. The id never comes from the client. A missing or invalid
+   * token leaves any previously verified userId for that member untouched (reconnects keep it).
+   */
+  private verifyJoin(raw: unknown): void {
+    const msg = parseClientMsg(raw);
+    if (!msg || msg.t !== "join" || msg.accessToken === undefined) return;
+    const sb = this.supabase();
+    if (!sb) return;
+    const { token, accessToken } = msg;
+    this.ctx.waitUntil(
+      sb.verify(accessToken).then((user) => {
+        if (user) this.logic?.setUserId(token, user.userId);
+      }),
+    );
+  }
+
+  /** Fire-and-forget stats write for a match that just ended; never delays the match flow. */
+  private recordFinished(): void {
+    const finished = this.logic?.takeFinishedMatch();
+    const sb = this.supabase();
+    if (!finished || !sb) return;
+    this.ctx.waitUntil(recordOnlineMatch(sb.admin, finished));
   }
 
   /** Close one conn with BAD_MESSAGE after an unexpected exception, keeping the logic consistent. */
@@ -185,6 +230,7 @@ export class MatchRoom extends DurableObject {
     if (!logic) return this.sync();
     try {
       this.deliver(logic.tick(Date.now()));
+      this.recordFinished();
       this.sync();
     } catch {
       // Don't loop the same exception at 30 Hz: end the room.

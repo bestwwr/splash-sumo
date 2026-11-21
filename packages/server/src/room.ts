@@ -12,6 +12,7 @@ import {
   parseClientMsg,
   pickBotSetup,
   sanitizeNickname,
+  statLines,
   step,
   type BotDifficulty,
   type CharacterId,
@@ -22,6 +23,7 @@ import {
   type PlayerSetup,
   type ServerMsg,
   type SimEvent,
+  type StatCause,
   type Tile,
 } from "@splash-sumo/shared";
 
@@ -31,6 +33,18 @@ export type Outgoing = { to: ConnId | "all"; msg: ServerMsg } | { close: ConnId;
 export interface RoomDeps {
   random: () => number;
   randomSeed: () => number;
+}
+
+/** One `record_online_match` row: a verified human's result in a finished online match. */
+export interface OnlineStatRow {
+  user_id: string;
+  fighter: CharacterId;
+  place: number;
+  players: number;
+  cause: StatCause;
+  shoves_dealt: number;
+  duration_ms: number;
+  draw: boolean;
 }
 
 const MAX_TOKEN_LEN = 64;
@@ -48,6 +62,8 @@ interface Member {
   lastSeq: number;
   lastMsgAt: number;
   bot: BotController | null;
+  /** Supabase user id from a verified access token; only ever set via setUserId. */
+  userId: string | null;
 }
 
 interface ConnState {
@@ -76,6 +92,9 @@ export class RoomLogic {
   private nextSnapAt = 0;
   private snapTiles: Tile[] | null = null;
   private pendingEvents: SimEvent[] = [];
+  /** When the current match's countdown began (ms); with the room code it keys the match. */
+  private matchStartedAt = 0;
+  private finished: { matchKey: string; rows: OnlineStatRow[] } | null = null;
 
   constructor(
     private readonly code: string,
@@ -107,6 +126,22 @@ export class RoomLogic {
     if (this.emptySince !== null && nowMs - this.emptySince >= CONFIG.NET_EMPTY_ROOM_MS) return true;
     const idlePhase = this.phase === Phase.LOBBY || this.phase === Phase.RESULTS;
     return idlePhase && nowMs - this.lastActivityAt >= CONFIG.NET_IDLE_ROOM_MS;
+  }
+
+  /**
+   * Attach a verified Supabase user id to the member holding this reconnect token. Callers must only pass
+   * an id obtained by verifying an access token sent in that member's own join. Unknown tokens are ignored.
+   */
+  setUserId(memberToken: string, userId: string | null): void {
+    const m = this.members.find((x) => x.token === memberToken);
+    if (m) m.userId = userId;
+  }
+
+  /** Stat rows for the match that just ended (once per match); null if none is pending. */
+  takeFinishedMatch(): { matchKey: string; rows: OnlineStatRow[] } | null {
+    const f = this.finished;
+    this.finished = null;
+    return f;
   }
 
   // ---- connection lifecycle ----
@@ -194,6 +229,7 @@ export class RoomLogic {
       } else {
         this.phase = Phase.RESULTS;
         this.lastActivityAt = nowMs;
+        this.finished = this.buildFinished();
         this.sendSnap(nowMs, out);
         out.push(this.lobbyMsg());
       }
@@ -253,10 +289,34 @@ export class RoomLogic {
     this.pendingEvents = [];
     this.acc = 0;
     this.phase = Phase.COUNTDOWN;
+    this.matchStartedAt = nowMs;
+    this.finished = null;
     this.countdownEndsAt = nowMs + CONFIG.NET_COUNTDOWN_MS;
     this.startInfo = { seed, setups };
     const startMsg: ServerMsg = { t: "start", seed, setups, countdownMs: CONFIG.NET_COUNTDOWN_MS };
     return [{ to: "all", msg: startMsg }, this.lobbyMsg()];
+  }
+
+  private buildFinished(): { matchKey: string; rows: OnlineStatRow[] } | null {
+    const result = this.state?.result;
+    if (!result) return null;
+    const rows: OnlineStatRow[] = [];
+    for (const line of statLines(result)) {
+      const m = this.members.find((x) => x.id === line.playerId);
+      const fighter = this.startInfo?.setups.find((s) => s.id === line.playerId)?.character ?? m?.character;
+      if (!m || m.userId === null || fighter === undefined) continue;
+      rows.push({
+        user_id: m.userId,
+        fighter,
+        place: line.place,
+        players: line.players,
+        cause: line.cause,
+        shoves_dealt: line.shovesDealt,
+        duration_ms: line.durationMs,
+        draw: line.draw,
+      });
+    }
+    return { matchKey: `online:${this.code}:${this.matchStartedAt}`, rows };
   }
 
   private backToLobby(): Outgoing[] {
@@ -328,6 +388,7 @@ export class RoomLogic {
         lastSeq: -1,
         lastMsgAt: nowMs,
         bot: null,
+        userId: null,
       };
       this.members.push(m);
     }
