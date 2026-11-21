@@ -227,4 +227,39 @@ describe("profile sync races", () => {
     await h.sync.onReady();
     expect(upsert).toHaveBeenCalledTimes(1);
   });
+  it("refresh re-pulls the same account (e.g. after a guest merge)", async () => {
+    let rows: never[] = [];
+    const select = vi.fn(async (table: string) => (table === "profiles" ? rows : []) as never[]);
+    const { sync, get } = await setup(fakePort({ select }));
+    await sync.onReady();
+    rows = [serverRow] as never[];
+    await sync.onReady(); // already synced: no-op
+    expect(get().nickname).not.toBe("Server");
+    await sync.refresh();
+    expect(get().nickname).toBe("Server");
+  });
+
+  it("refresh during an in-flight pull pulls again once it finishes", async () => {
+    let release!: () => void;
+    let calls = 0;
+    const select = vi.fn(async (table: string) => {
+      if (table !== "profiles") return [] as never[];
+      calls++;
+      if (calls === 1) {
+        await new Promise<void>((r) => (release = r));
+        return [] as never[];
+      }
+      return [serverRow] as never[];
+    });
+    const { sync, get } = await setup(fakePort({ select }));
+    const first = sync.onReady();
+    await flush();
+    const again = sync.refresh();
+    release();
+    await first;
+    await again;
+    await flush();
+    expect(calls).toBe(2);
+    expect(get().nickname).toBe("Server");
+  });
 });

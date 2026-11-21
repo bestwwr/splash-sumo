@@ -44,6 +44,8 @@ export function createProfileSync(account: Account, hooks: ProfileSyncHooks, deb
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** userId is the account the edit was made under (null: before any account was ready). */
   let pending: { userId: string | null; profile: Profile } | null = null;
+  /** refresh() was called while a pull was in flight: pull again once it ends. */
+  let pullAgain = false;
 
   function schedule(): void {
     if (!pending || pulling || syncedFor === null) return;
@@ -105,23 +107,39 @@ export function createProfileSync(account: Account, hooks: ProfileSyncHooks, deb
     schedule();
   }
 
+  async function onReady(): Promise<void> {
+    const { status, userId } = account.state();
+    if (status !== "ready" || !userId || syncedFor === userId) return;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    if (pending && pending.userId !== null && pending.userId !== userId) pending = null;
+    syncedFor = userId;
+    pulling = true;
+    try {
+      await pull(userId);
+    } catch {
+      syncedFor = null; // allow a retry on the next ready
+    } finally {
+      pulling = false;
+    }
+    if (pullAgain) {
+      pullAgain = false;
+      syncedFor = null;
+      return onReady();
+    }
+    schedule();
+  }
+
   return {
-    async onReady(): Promise<void> {
-      const { status, userId } = account.state();
-      if (status !== "ready" || !userId || syncedFor === userId) return;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
-      if (pending && pending.userId !== null && pending.userId !== userId) pending = null;
-      syncedFor = userId;
-      pulling = true;
-      try {
-        await pull(userId);
-      } catch {
-        syncedFor = null; // allow a retry on the next ready
-      } finally {
-        pulling = false;
+    onReady,
+    /** Re-pull even if this account already synced (its server data changed, e.g. a guest was merged in). */
+    refresh(): Promise<void> {
+      if (pulling) {
+        pullAgain = true;
+        return Promise.resolve();
       }
-      schedule();
+      syncedFor = null;
+      return onReady();
     },
     push(p: Profile): void {
       const { status, userId } = account.state();

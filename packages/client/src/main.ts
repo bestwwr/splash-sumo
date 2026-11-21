@@ -16,6 +16,8 @@ import { migrateStorageKeys } from "./meta/storageKeys";
 import { accountConfig } from "./account/env";
 import { createAccount } from "./account/session";
 import { createProfileSync } from "./account/sync";
+import { resumeLogin, stripAuthParams } from "./account/login";
+import { serverUrl } from "./net/roomClient";
 
 // Must run before anything below reads storage (the game was renamed from Lava Sumo).
 try {
@@ -124,6 +126,43 @@ account.onChange((s) => {
   if (s.status === "ready") void sync.onReady();
 });
 
+/** Finish (or clean up) a Google/Apple login that left this page; runs once. */
+let loginResumed = false;
+function replaceUrl(u: string) {
+  try {
+    history.replaceState(history.state, "", u);
+  } catch {
+    /* ignore */
+  }
+}
+function resumeLoginOnce(returnUrl: URL) {
+  const settle = (s: { status: string }) => {
+    if (loginResumed || s.status === "connecting") return;
+    loginResumed = true;
+    if (s.status !== "ready" || !profileStore) {
+      // Accounts off/offline: still drop the auth params so a reload doesn't loop.
+      const clean = stripAuthParams(returnUrl);
+      if (clean !== returnUrl.pathname + returnUrl.search + returnUrl.hash) replaceUrl(clean);
+      return;
+    }
+    resumeLogin(account, profileStore, {
+      mergeUrl: `${serverUrl().http}/account/merge`,
+      fetch: (...a) => fetch(...a),
+      nowMs: Date.now(),
+      url: returnUrl,
+      replaceUrl,
+    })
+      .then((outcome) => {
+        if (outcome === "merged") void sync.refresh();
+      })
+      .catch(() => {
+        /* best-effort: play never depends on it */
+      });
+  };
+  account.onChange(settle);
+  settle(account.state());
+}
+
 const online = createOnlineFlow({
   accessToken: () => account.accessToken(),
   root: ui,
@@ -187,7 +226,10 @@ const splash = createSplashScreen(ui, {
 });
 mountEnvBadge(document.body);
 splash.show();
+// Captured before supabase-js runs, so the provider's return params are read as they arrived.
+const returnUrl = new URL(location.href);
 account.start();
+resumeLoginOnce(returnUrl);
 
 // --- Portrait prompt (A.7) ---
 const rotate = document.createElement("div");
