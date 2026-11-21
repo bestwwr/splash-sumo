@@ -6,6 +6,8 @@ export { MatchRoom } from "./matchRoom";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<MatchRoom>;
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_KEY?: string;
 }
 
 const MAX_CLAIM_ATTEMPTS = 5;
