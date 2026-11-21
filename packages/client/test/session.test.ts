@@ -154,6 +154,23 @@ describe("account session", () => {
     expect(await a.accessToken()).toBe("gtok");
   });
 
+  it("kind: a non-anonymous session is never shown as a guest; providers decides when provider is unset/anonymous", async () => {
+    const cases: [Partial<SessionInfo>, string | null][] = [
+      [{ provider: "other", providers: ["anonymous", "apple"] }, "apple"],
+      [{ provider: "other", providers: ["anonymous", "google"] }, "google"],
+      [{ provider: "other", providers: ["google", "apple"] }, "google"],
+      [{ provider: "apple", providers: ["google", "apple"] }, "apple"],
+      [{ provider: "google" }, "google"],
+      [{ provider: "apple" }, "apple"],
+    ];
+    for (const [over, kind] of cases) {
+      const a = createAccount(async () => fakePort({ getSession: async () => ({ ...google, ...over }) }));
+      a.start();
+      await flush();
+      expect(a.state().kind).toBe(kind);
+    }
+  });
+
   it("onChange unsubscribes", async () => {
     const a = createAccount(async () => fakePort());
     const cb = vi.fn();

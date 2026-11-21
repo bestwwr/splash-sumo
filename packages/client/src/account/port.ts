@@ -1,6 +1,21 @@
 /** Interfaces only: the rest of the client never imports the Supabase SDK. */
 export type Provider = "google" | "apple";
 
+/**
+ * The login provider of a session. `provider` (app_metadata.provider) can stay unset or "anonymous" after
+ * linkIdentity on a guest, so `providers` decides too. A non-anonymous user is never "anonymous".
+ */
+export function loginProvider(s: { isAnonymous: boolean; provider?: string; providers?: string[] }): "anonymous" | Provider | "other" {
+  if (s.isAnonymous) return "anonymous";
+  const ps = s.providers ?? [];
+  const named = ps.filter((p) => p !== "anonymous");
+  if (ps.includes("apple") && (s.provider === "apple" || (named.length === 1 && named[0] === "apple"))) return "apple";
+  if (ps.includes("google")) return "google";
+  if (s.provider === "google" || s.provider === "apple") return s.provider;
+  if (ps.includes("apple")) return "apple";
+  return "other";
+}
+
 export interface SessionInfo {
   userId: string;
   isAnonymous: boolean;

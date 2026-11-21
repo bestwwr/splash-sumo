@@ -1,6 +1,6 @@
 /** The only file that touches @supabase/supabase-js, and only through a dynamic import (lazy chunk). */
 import { CONFIG } from "@splash-sumo/shared";
-import type { Provider, SessionInfo, SupabasePort } from "./port";
+import { loginProvider, type Provider, type SessionInfo, type SupabasePort } from "./port";
 
 interface Cfg {
   url: string;
@@ -20,14 +20,14 @@ interface SbSession {
 
 function toInfo(s: SbSession): SessionInfo {
   const isAnonymous = s.user.is_anonymous === true;
-  const p = s.user.app_metadata?.provider;
+  const providers = Array.isArray(s.user.app_metadata?.providers) ? s.user.app_metadata.providers : undefined;
   return {
     userId: s.user.id,
     isAnonymous,
-    provider: isAnonymous ? "anonymous" : p === "google" || p === "apple" ? p : "other",
+    provider: loginProvider({ isAnonymous, provider: s.user.app_metadata?.provider, ...(providers ? { providers } : {}) }),
     accessToken: s.access_token,
     refreshToken: s.refresh_token,
-    ...(Array.isArray(s.user.app_metadata?.providers) ? { providers: s.user.app_metadata.providers } : {}),
+    ...(providers ? { providers } : {}),
     ...(s.provider_refresh_token ? { providerRefreshToken: s.provider_refresh_token } : {}),
   };
 }

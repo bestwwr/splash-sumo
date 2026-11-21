@@ -111,3 +111,22 @@ describe("supabasePort provider refresh token", () => {
     expect((await q.getSession())!.providerRefreshToken).toBeUndefined();
   });
 });
+
+describe("supabasePort login provider after linkIdentity on a guest", () => {
+  const user = (app_metadata: object) => ({ ...session, user: { id: "u", is_anonymous: false, app_metadata } });
+  const providerOf = async (app_metadata: object) =>
+    (await (await portWith(async () => ({ data: { session: user(app_metadata) }, error: null }))).getSession())!.provider;
+  it("uses providers when provider is unset or still 'anonymous'", async () => {
+    expect(await providerOf({ provider: "anonymous", providers: ["anonymous", "apple"] })).toBe("apple");
+    expect(await providerOf({ providers: ["apple"] })).toBe("apple");
+    expect(await providerOf({ provider: "anonymous", providers: ["anonymous", "google"] })).toBe("google");
+    expect(await providerOf({ providers: ["google", "apple"] })).toBe("google");
+    expect(await providerOf({ provider: "apple", providers: ["google", "apple"] })).toBe("apple");
+    expect(await providerOf({ provider: "google" })).toBe("google");
+    expect(await providerOf({ provider: "anonymous" })).toBe("other");
+  });
+  it("an anonymous user stays anonymous whatever providers says", async () => {
+    const s = { ...session, user: { id: "u", is_anonymous: true, app_metadata: { provider: "google", providers: ["google"] } } };
+    expect((await (await portWith(async () => ({ data: { session: s }, error: null }))).getSession())!.provider).toBe("anonymous");
+  });
+});

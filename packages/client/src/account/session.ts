@@ -1,5 +1,5 @@
 /** The player's account state. Starts silently in the background and never blocks or throws into the game. */
-import type { Provider, SupabasePort } from "./port";
+import { loginProvider, type Provider, type SupabasePort } from "./port";
 
 export interface AccountState {
   status: "off" | "connecting" | "offline" | "ready";
@@ -18,9 +18,13 @@ export interface Account {
 /** Longest accessToken() will make a caller wait (room joins must not stall). */
 export const ACCESS_TOKEN_TIMEOUT_MS = 1500;
 
-function kindOf(s: { isAnonymous: boolean; provider: string }): AccountState["kind"] {
-  if (s.isAnonymous) return "guest";
-  return s.provider === "google" || s.provider === "apple" ? s.provider : null;
+type KindSource = { isAnonymous: boolean; provider: string; providers?: string[] };
+
+/** Never "guest" for a non-anonymous user (Profile would show the guest UI to a signed-in player). */
+function kindOf(s: KindSource): AccountState["kind"] {
+  const p = loginProvider(s);
+  if (p === "anonymous") return "guest";
+  return p === "other" ? null : p;
 }
 
 export function createAccount(loadPort: () => Promise<SupabasePort> | null): Account {
@@ -40,7 +44,7 @@ export function createAccount(loadPort: () => Promise<SupabasePort> | null): Acc
       }
     }
   }
-  const readyState = (s: { userId: string; isAnonymous: boolean; provider: string }): AccountState => ({
+  const readyState = (s: KindSource & { userId: string }): AccountState => ({
     status: "ready",
     userId: s.userId,
     kind: kindOf(s),
