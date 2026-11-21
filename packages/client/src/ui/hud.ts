@@ -25,6 +25,8 @@ export interface Hud {
     subtitle: string,
   ): void;
   hideResults(): void;
+  /** A one-line dismissible prompt on the results screen (no-op when results are not showing). */
+  showNudge(text: string, onOpen: () => void): void;
   setFps(fps: number): void;
   setVisible(on: boolean): void;
 }
@@ -120,7 +122,7 @@ export function createHud(root: HTMLElement): Hud {
           <ol>${rows}</ol>
           <div class="actions"></div>
         </div>`;
-      results.classList.remove("hidden");
+      results.classList.remove("hidden", "has-nudge");
       const bar = results.querySelector<HTMLDivElement>(".actions")!;
       actions.forEach((a, i) => {
         const btn = document.createElement("button");
@@ -133,6 +135,27 @@ export function createHud(root: HTMLElement): Hud {
     },
     hideResults() {
       results.classList.add("hidden");
+      results.classList.remove("has-nudge");
+    },
+    showNudge(text, onOpen) {
+      if (results.classList.contains("hidden")) return;
+      results.querySelector(".nudge")?.remove();
+      const bar = document.createElement("div");
+      bar.className = "nudge";
+      bar.innerHTML = `<span class="nudge-text">${esc(text)}</span>
+        <button class="btn primary nudge-open" type="button">Log in</button>
+        <button class="nudge-x" type="button" aria-label="Dismiss">✕</button>`;
+      const close = () => {
+        bar.remove();
+        results.classList.remove("has-nudge");
+      };
+      bar.querySelector<HTMLButtonElement>(".nudge-open")!.onclick = () => {
+        close();
+        onOpen();
+      };
+      bar.querySelector<HTMLButtonElement>(".nudge-x")!.onclick = close;
+      results.appendChild(bar);
+      results.classList.add("has-nudge");
     },
     setFps(fps) {
       fpsEl.textContent = `${Math.round(fps)} fps`;

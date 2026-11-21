@@ -9,6 +9,7 @@ import { createSplashScreen } from "./ui/screens/splash";
 import { createHomeScreen } from "./ui/screens/home";
 import { createInventoryScreen } from "./ui/screens/inventory";
 import { createSetupScreen } from "./ui/screens/setup";
+import { createProfileScreen } from "./ui/screens/profile";
 import { createOnlineFlow } from "./game/onlinePlay";
 import { mountEnvBadge } from "./ui/toast";
 import { normalizeRoomCode } from "@splash-sumo/shared";
@@ -16,7 +17,11 @@ import { migrateStorageKeys } from "./meta/storageKeys";
 import { accountConfig } from "./account/env";
 import { createAccount } from "./account/session";
 import { createProfileSync } from "./account/sync";
-import { resumeLogin, stripAuthParams } from "./account/login";
+import { resumeLogin, startLogin, stripAuthParams, type LoginOutcome } from "./account/login";
+import { fetchHistory, fetchStats } from "./account/stats";
+import { createNudge } from "./account/nudge";
+import { deleteAccount } from "./account/deleteAccount";
+import { logOutAndReset } from "./account/deviceReset";
 import { serverUrl } from "./net/roomClient";
 
 // Must run before anything below reads storage (the game was renamed from Lava Sumo).
@@ -83,6 +88,7 @@ function startMatch() {
   startQuickPlay(gs, controls, hud, {
     profile,
     account,
+    nudge,
     onHome: () => {
       idleActive = true;
       homeActive = true;
@@ -115,7 +121,17 @@ const home = createHomeScreen(ui, {
     homeActive = false;
     online.openFriends();
   },
+  onProfile: () => openProfile(backToHome),
+  accountBadge: () => {
+    const s = account.state();
+    if (s.status !== "ready") return "";
+    return s.kind === "guest" ? "Guest" : "Saved";
+  },
 });
+function backToHome() {
+  home.show();
+  homeActive = true;
+}
 // Accounts: a silent guest session in the background; never awaited by boot or play.
 const accountCfg = accountConfig();
 const account = createAccount(() =>
@@ -126,15 +142,67 @@ account.onChange((s) => {
   if (s.status === "ready") void sync.onReady();
 });
 
+// Profile: reachable from Home, from the results nudge and from a login return (?profile=1).
+const clearProfileParam = (u: string): string => {
+  const x = new URL(u, location.href);
+  x.searchParams.delete("profile");
+  return `${x.pathname}${x.search}${x.hash}`;
+};
+const profileScreen = createProfileScreen(ui, {
+  account,
+  storage: profileStore,
+  appleLogin: accountCfg?.appleLogin ?? false,
+  getProfile: () => profile,
+  loadStats: () => fetchStats(account),
+  loadHistory: () => fetchHistory(account),
+  startLogin: async (p) => {
+    if (!profileStore) throw new Error("NOT_READY");
+    await startLogin(account, p, profileStore, Date.now());
+  },
+  logOut: async () => {
+    if (profileStore) await logOutAndReset(account, profileStore, applyLocalProfile);
+    else await account.restartAsGuest();
+  },
+  deleteAccount: () =>
+    deleteAccount(account, profileStore, {
+      fetch: (...a) => fetch(...a),
+      serverHttp: serverUrl().http,
+      setProfile: applyLocalProfile,
+    }),
+  onBack: () => closeProfile(),
+  now: () => Date.now(),
+});
+let profileBack: (() => void) | null = null;
+function openProfile(back: () => void, outcome: LoginOutcome = "none") {
+  profileBack = back;
+  home.hide();
+  homeActive = false;
+  profileScreen.show(outcome);
+}
+function closeProfile() {
+  const back = profileBack;
+  profileBack = null;
+  profileScreen.hide();
+  back?.();
+}
+const nudge = createNudge({
+  account,
+  storage: profileStore,
+  showNudge: (text, onOpen) => hud.showNudge(text, onOpen),
+  // Opened over the results screen: Back just uncovers the results again.
+  onOpen: () => openProfile(() => {}),
+});
+
 /** Finish (or clean up) a Google/Apple login that left this page; runs once. */
 let loginResumed = false;
 function replaceUrl(u: string) {
   try {
-    history.replaceState(history.state, "", u);
+    history.replaceState(history.state, "", clearProfileParam(u));
   } catch {
     /* ignore */
   }
 }
+let loginOutcome: LoginOutcome = "none";
 function resumeLoginOnce(returnUrl: URL) {
   const settle = (s: { status: string }) => {
     if (loginResumed || s.status === "connecting") return;
@@ -154,6 +222,9 @@ function resumeLoginOnce(returnUrl: URL) {
     })
       .then((outcome) => {
         if (outcome === "merged") void sync.refresh();
+        loginOutcome = outcome;
+        // Profile already open (opened from ?profile=1 before the outcome was known): tell the player now.
+        if (profileBack && outcome !== "none" && outcome !== "linked") profileScreen.show(outcome);
       })
       .catch(() => {
         /* best-effort: play never depends on it */
@@ -165,6 +236,7 @@ function resumeLoginOnce(returnUrl: URL) {
 
 const online = createOnlineFlow({
   accessToken: () => account.accessToken(),
+  nudge,
   root: ui,
   gs,
   controls,
@@ -212,9 +284,17 @@ if (new URLSearchParams(location.search).has("room")) {
     /* ignore */
   }
 }
+// ?profile=1 (back from Google/Apple): open Profile once instead of Home, then drop the param.
+const openProfileOnBoot = new URLSearchParams(location.search).get("profile") === "1";
+if (openProfileOnBoot) replaceUrl(location.pathname + location.search + location.hash);
 const splash = createSplashScreen(ui, {
   onContinue: () => {
     splash.hide();
+    if (openProfileOnBoot) {
+      idleActive = true;
+      openProfile(backToHome, loginOutcome);
+      return;
+    }
     if (linkedRoom) {
       idleActive = true;
       online.joinCode(linkedRoom);

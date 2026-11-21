@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splash Sumo privacy</title>
+<style>
+  :root {
+    --bg: #fff8f1;
+    --ink: #2a1710;
+    --muted: #6b5144;
+    --link: #b3350a;
+    --rule: rgba(42, 23, 16, 0.18);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a0d0a;
+      --ink: #fff6ec;
+      --muted: #e0c3ad;
+      --link: #ffb020;
+      --rule: rgba(255, 246, 236, 0.22);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55;
+    font-size: 17px;
+  }
+  main { max-width: 42rem; margin: 0 auto; padding: 24px 20px 56px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 2rem 0 0.4rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+  p, ul { margin: 0.5rem 0; }
+  ul { padding-left: 1.3rem; }
+  li { margin: 0.3rem 0; }
+  .muted { color: var(--muted); font-size: 0.95rem; }
+  a { color: var(--link); }
+  a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  .back { display: inline-block; margin-bottom: 1rem; min-height: 44px; line-height: 44px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">&larr; Back to the game</a>
+  <h1>Splash Sumo privacy</h1>
+  <p class="muted">Last updated: November 21, 2026</p>
+  <p>Splash Sumo is a small party game. This page says, in plain words, what the game keeps about you and why.</p>
+
+  <h2>What we keep</h2>
+  <p>When you play, the game quietly creates a guest account for you. For every player, that means:</p>
+  <ul>
+    <li>A random ID that identifies your account. It is not your name.</li>
+    <li>The nickname you chose and your game choices: fighter, difficulty, arena and the items you own.</li>
+    <li>Your game stats and your recent match results (about the last 20 matches): wins, places, shoves and streaks.</li>
+  </ul>
+  <p>If you log in with Google or Apple, we also keep the sign-in identity that provider gives us, which includes the email address you choose to share (Apple may give us a private relay address instead). We use it only to find your account again when you log in on another device.</p>
+  <p>A few things stay only on your device, in your browser's storage: your profile, a note that you passed the age check, and a short counter and flag for the one-time "log in" reminder. The age check keeps only the result, "passed" or "under 13". It does not keep the year you pick, and nothing about your age is sent to us.</p>
+
+  <h2>Why we keep it</h2>
+  <p>To run the game: to show your profile and stats, to keep your progress if you change phones, and to let you play with friends online. We do not sell your information, we do not show ads, and we do not use it for anything else.</p>
+
+  <h2>Who handles it</h2>
+  <ul>
+    <li><strong>Supabase</strong> stores accounts and game data. Its servers are in the United States.</li>
+    <li><strong>Cloudflare</strong> runs the game's online rooms and the server that checks logins. Cloudflare sees ordinary connection information, such as IP addresses, when you connect.</li>
+    <li><strong>Google or Apple</strong>, only if you choose to log in with them. They handle the sign-in screen under their own privacy policies.</li>
+  </ul>
+
+  <h2>Players under 13</h2>
+  <p>Logging in is for players 13 and older. If you say you are under 13, the game asks you to have a parent help and keeps you as a guest. Guests can play everything and do not give us an email address.</p>
+
+  <h2>Deleting your data</h2>
+  <p>Open <strong>Profile</strong> in the game and tap <strong>Delete account</strong>. This permanently deletes your profile, items and stats from our servers, and for Apple users it also tells Apple to disconnect the sign-in. It cannot be undone. Guests can delete too.</p>
+  <p>Logging out is different: it removes your profile from this device and starts a fresh guest, but your account stays saved.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or requests about your data: <a href="mailto:CONTACT_EMAIL_TBD">CONTACT_EMAIL_TBD</a></p>
+
+  <p class="muted">We may update this page as the game changes. The date at the top shows the latest version.</p>
+</main>
+</body>
+</html>

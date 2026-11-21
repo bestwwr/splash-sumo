@@ -15,6 +15,8 @@ export interface MatchViewOptions {
   subtitle: (r: MatchResult) => string;
   /** Called once when the match result is known (before the results screen's delay). */
   onResult?: (r: MatchResult) => void;
+  /** Called right after the results screen is shown. */
+  afterResults?: () => void;
   actions: Array<{ id: string; label: string; onClick: () => void }>;
 }
 
@@ -54,6 +56,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     window.setTimeout(() => {
       if (!running) return;
       hud.showResults(result, st.players, localId, opts.actions, opts.subtitle(result));
+      opts.afterResults?.();
     }, delayMs);
   }
 

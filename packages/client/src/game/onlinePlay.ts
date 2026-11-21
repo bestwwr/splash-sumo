@@ -7,6 +7,7 @@ import { Phase } from "@splash-sumo/shared";
 import type { GameScene } from "../render/scene";
 import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
+import type { Nudge } from "../account/nudge";
 import type { Profile } from "../meta/profile";
 import { checkRoom, connectRoom, createRoom, playerToken, type RoomConnection } from "../net/roomClient";
 import { NetSource } from "../net/netSource";
@@ -28,6 +29,8 @@ export interface OnlineDeps {
   onHome(): void;
   /** Supabase access token for room joins (null = join as an unlinked guest). */
   accessToken?(): Promise<string | null>;
+  /** Guest login nudge: counts online matches that reach results and shows the one-time prompt. */
+  nudge?: Nudge;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
 }
@@ -126,6 +129,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
     net = source;
     view = api.runMatchView(gs, controls, hud, source, {
       subtitle: () => "Online match",
+      onResult: () => deps.nudge?.countGuestMatch(),
+      afterResults: () => deps.nudge?.maybeShow(),
       actions: [
         { id: "again", label: "Play again", onClick: () => send({ t: "again" }) },
         { id: "leave", label: "Leave", onClick: () => leave() },

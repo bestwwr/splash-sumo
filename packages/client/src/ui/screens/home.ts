@@ -17,6 +17,9 @@ export interface HomeDeps {
   onQuickPlay(): void;
   onInventory(): void;
   onFriends(): void;
+  onProfile(): void;
+  /** Short account label for the Profile button: "Guest", "Saved", or "" when accounts are unavailable. */
+  accountBadge(): string;
 }
 
 export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen {
@@ -29,6 +32,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
       <input class="nick-input hidden" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nickname" />
       <button class="chip change-chip" type="button">Tap to change ▸</button>
     </div>
+    <button class="profile-btn" type="button" aria-label="Open your profile"><span class="pb-initial" aria-hidden="true"></span><span>Profile</span><span class="pb-badge"></span></button>
     <div class="home-menu">
       <button class="btn primary quick" type="button">⚡ Quick Play</button>
       <button class="btn ghost inv" type="button">🎒 Inventory</button>
@@ -40,6 +44,8 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   const nickChip = q<HTMLButtonElement>(".nick-chip");
   const nickText = q<HTMLSpanElement>(".nick-text");
   const nickInput = q<HTMLInputElement>(".nick-input");
+  const pbInitial = q<HTMLSpanElement>(".pb-initial");
+  const pbBadge = q<HTMLSpanElement>(".pb-badge");
 
   // The splash's synthesized click can land on the menu right after it appears; swallow it.
   let shownAt = 0;
@@ -65,6 +71,10 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   function refresh() {
     const p = deps.getProfile();
     nickText.textContent = `${p.nickname} · ${fighterName()}`;
+    pbInitial.textContent = p.nickname.charAt(0).toUpperCase();
+    const badge = deps.accountBadge();
+    pbBadge.textContent = badge;
+    pbBadge.classList.toggle("hidden", !badge);
     if (p.equippedFighter !== shownFighter) {
       shownFighter = p.equippedFighter;
       model = buildFighter(p.equippedFighter, 0, { isLocal: true, showcase: true });
@@ -96,6 +106,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   q<HTMLButtonElement>(".change-chip").addEventListener("click", () => deps.onInventory());
   q<HTMLButtonElement>(".inv").addEventListener("click", () => deps.onInventory());
   q<HTMLButtonElement>(".friends").addEventListener("click", () => deps.onFriends());
+  q<HTMLButtonElement>(".profile-btn").addEventListener("click", () => deps.onProfile());
   q<HTMLButtonElement>(".quick").addEventListener("click", () => deps.onQuickPlay());
 
   return {
