@@ -25,6 +25,7 @@ import { deleteAccount } from "./account/deleteAccount";
 import { beginAppleDelete, hasAppleIdentity } from "./account/appleDelete";
 import { logOutAndReset } from "./account/deviceReset";
 import { serverUrl } from "./net/roomClient";
+import { runBoot } from "./game/boot";
 
 // Must run before anything below reads storage (the game was renamed from Lava Sumo).
 try {
@@ -304,6 +305,8 @@ mountEnvBadge(document.body);
 splash.show();
 // Captured before supabase-js runs, so the provider's return params are read as they arrived.
 const returnUrl = new URL(location.href);
+void runBoot(gs, splash);
+// Not awaited: the loading screen must never wait on the account service.
 account.start();
 resumeLoginOnce(returnUrl);
 
