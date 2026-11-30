@@ -25,6 +25,11 @@ describe("statLines", () => {
     ]);
   });
 
+  it("rounds the duration to whole ms (ticks are 1000/30 ms; the database column is an integer)", () => {
+    const lines = statLines({ ...result, durationMs: 18133.333333333336 });
+    expect(lines.every((l) => l.durationMs === 18133)).toBe(true);
+  });
+
   it("maps floor and lava rock, and copies draw", () => {
     const lines = statLines({
       draw: true,

@@ -30,6 +30,7 @@ export function statLines(result: MatchResult): StatLine[] {
     draw: result.draw,
     cause: CAUSE_NAMES[p.cause],
     shovesDealt: result.placements.filter((q) => q.byId === p.playerId && q.cause === EliminationCause.SHOVE).length,
-    durationMs: result.durationMs,
+    // Sim time advances in 1000/30 ms ticks, so it's fractional; stats store whole ms (integer column).
+    durationMs: Math.round(result.durationMs),
   }));
 }

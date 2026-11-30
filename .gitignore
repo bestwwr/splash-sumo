@@ -31,3 +31,6 @@ build/
 # Staging client build (served by the staging Worker)
 packages/client/dist-staging/
 .wrangler/
+
+# Supabase CLI link state
+supabase/.temp/
