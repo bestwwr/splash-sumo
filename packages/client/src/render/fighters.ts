@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CONFIG, type CharacterId } from "@splash-sumo/shared";
+import { hasModel, instantiate, loadModel, type ModelInstance } from "./fighterModels";
 
 /** Slot colors (belt + outline). Paired with slot numbers in the HUD so color is never the only cue. */
 export const SLOT_COLORS = ["#ff4d4d", "#3fa7ff", "#5bd85b", "#ffd23f"] as const;
@@ -15,6 +16,8 @@ export interface FighterModel {
 }
 
 const R = CONFIG.PLAYER_RADIUS;
+/** GLB fighter height in player radii (primitive elephant is ~2.4R; GLB reads smaller since it hunches, so go taller). */
+const MODEL_HEIGHT_R = 3.4;
 
 // Shared geometries/materials (created once at module load, reused by every fighter).
 const geo = {
@@ -26,6 +29,8 @@ const geo = {
   belt: new THREE.TorusGeometry(R * 0.93, R * 0.2, 6, 16),
   dome: new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
   tail: new THREE.TorusGeometry(1, 0.12, 6, 14, Math.PI * 1.5),
+  /** Slot-color ring on the ground under GLB fighters (they don't wear the primitive belt). */
+  slotRing: new THREE.RingGeometry(R * 0.95, R * 1.1, 32),
 };
 const std = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, flatShading: true });
 const mats = {
@@ -48,7 +53,7 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, s
   return o;
 }
 
-export function buildFighter(character: CharacterId, slot: number, _opts: { isLocal: boolean; showcase?: boolean }): FighterModel {
+export function buildFighter(character: CharacterId, slot: number, opts: { isLocal: boolean; showcase?: boolean }): FighterModel {
   const root = new THREE.Group();
   const body = new THREE.Group();
   const rig = new THREE.Group();
@@ -125,7 +130,27 @@ export function buildFighter(character: CharacterId, slot: number, _opts: { isLo
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) rig.add(mesh(geo.sphere, skin, sx * R * 0.65, R * 0.2, sz * R * 0.6, R * 0.22, R * 0.2, R * 0.28));
   }
 
+  // Swap in the rigged GLB when it's available; the primitives above stay as the
+  // loading/failure fallback. The shared `rig` transforms below still drive squash/tilt poses.
+  let model: ModelInstance | null = null;
+  if (hasModel(character)) {
+    void loadModel(character).then((loaded) => {
+      if (!loaded) return;
+      model = instantiate(loaded, R * MODEL_HEIGHT_R);
+      for (const child of rig.children) child.visible = false;
+      rig.add(model.object);
+      // No belt on the model itself; in matches the slot color moves to a ring on the ground.
+      if (!opts.showcase) {
+        const ring = new THREE.Mesh(geo.slotRing, beltMats[slot % 4]);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.025;
+        root.add(ring);
+      }
+    });
+  }
+
   function setPose(pose: FighterPose, t: number) {
+    model?.pose(pose === "walk", t);
     rig.position.set(0, 0, 0);
     rig.rotation.set(0, 0, 0);
     rig.scale.set(1, 1, 1);
