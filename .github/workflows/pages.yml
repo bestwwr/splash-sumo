@@ -34,6 +34,10 @@ jobs:
           # PR builds are not deployed; only real deploys are 'prod' (the build fails there if SERVER_URL is unset).
           VITE_APP_ENV: ${{ github.event_name != 'pull_request' && 'prod' || 'pr' }}
           VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+          # Prod Supabase (public anon key; RLS protects data). Unset = accounts off, game still fully playable.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          VITE_APPLE_LOGIN: ${{ vars.APPLE_LOGIN }}
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
       - if: github.event_name != 'pull_request'

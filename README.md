@@ -25,6 +25,12 @@ Up to 4 players stand on basalt tiles over a lava lake. The floor cracks and mel
 
 Home → **Play with friends** → **Create room**, then share the link or the room code. Up to 4 players; bots fill any empty slots.
 
+## Accounts
+
+Everyone plays as a **guest** right away: the game makes a private account in the background, so stats and items are kept with no sign-up. **Profile → Continue with Google** keeps that account on any device (13+; Apple later). Profile also has Log out and Delete account. Privacy: [`/privacy.html`](packages/client/public/privacy.html).
+
+Backend: Supabase (Postgres + Auth). Schema and functions are in `supabase/migrations/`; see [`supabase/README.md`](supabase/README.md). Without Supabase configured (or reachable) the game is fully playable, just without saved stats.
+
 ## Run it
 
 ```bash

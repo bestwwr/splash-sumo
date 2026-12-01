@@ -69,7 +69,7 @@ Full rules and tuning values: **Appendix A**.
 | Server tick | Simulation **30 Hz**; tick compute p95 **< 5 ms** per room |
 | Fairness | Server is the only authority on collisions, tiles, and eliminations |
 | Availability | Best effort (~99% during launch weeks); a server restart may drop live matches but clients recover to the home screen gracefully |
-| Privacy | No personal data beyond nickname + anonymous analytics ID; no accounts |
+| Privacy | Guest account by default (random ID, nickname, game data); optional Google/Apple login adds the provider's account ID and email. 13+ to log in. Privacy page `/privacy.html`; delete account in-game (see DECISIONS D-ACC-1 v2) |
 | Cost | **≤ $20/month** during Phase B |
 | Accessibility | Danger cues use **shake + crack pattern + color** (not color alone); haptics where supported |
 
@@ -212,7 +212,7 @@ type JoinOptions = Omit<CreateOptions, "mode" | "botDifficulty">;
 |---|---|---|
 | Live match state | **Server memory** (Colyseus room) | Short-lived (≤ 2 min), latency-critical |
 | Room code → roomId | **Server memory** map (single process) | Only valid while the room exists |
-| Player identity | `localStorage`: nickname + anonymous UUID | No accounts needed in MVP |
+| Player identity | Supabase anonymous account per device (guest), optional Google/Apple login | Superseded by D-ACC-1 v2 (DECISIONS.md) |
 | Analytics | **PostHog** | Funnels, retention, dashboards out of the box |
 | Errors | **Sentry** | Stack traces from client + server |
 | Static assets | CDN | Cached, hashed filenames |

@@ -1,0 +1,43 @@
+# Supabase
+
+Database schema, security rules and server-side functions for accounts, inventory and stats.
+
+| Project | Ref | Used by |
+|---|---|---|
+| `Splash Sumo Staging` (West US, Oregon) | `hvkyaputrmagapcxnpqc` | staging Worker + `pnpm deploy:staging` |
+| prod | not created yet | prod Worker + GitHub Pages |
+
+## Applying migrations
+
+Migrations in `migrations/` run in file-name order. **Staging first; prod only with the maintainer's OK.**
+
+```bash
+npx supabase login                                   # once, in your own terminal (opens the browser)
+npx supabase link --project-ref hvkyaputrmagapcxnpqc # staging
+npx supabase db push --dry-run                       # shows which migrations would run
+npx supabase db push
+```
+
+`link` stores its state in `supabase/.temp/` (git-ignored). Re-link before pushing to a different project.
+
+## Tests
+
+`pnpm --filter @splash-sumo/db test` runs every migration on an in-memory Postgres (PGlite) with a small stub of
+Supabase's `auth` schema (`packages/db/test/authStub.sql`), then tests RLS and the functions. No Supabase needed.
+
+## Project settings these migrations rely on
+
+- Authentication: **anonymous sign-ins ON**, **manual linking ON**, Google provider enabled.
+- JWT signing keys: **asymmetric (ECC P-256)** current key, so the Worker verifies tokens through JWKS. Keep the
+  previous HS256 legacy key **un-revoked** while the Worker uses the legacy `service_role` key (it sends the key as a
+  Bearer token, which the new `sb_secret_` keys don't support yet).
+- URL configuration: redirect URLs for `http://localhost:5173`, the staging Worker URL, and the prod Pages URL.
+- Data API ON; "grant API access / enable RLS on new tables automatically" OFF (migrations grant and enable RLS
+  themselves, matching the tests).
+
+## Keys
+
+- Client (public, protected by RLS): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, from
+  `packages/client/.env.staging.local` (git-ignored) for staging, repo variables for prod.
+- Worker (secret): `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` via `wrangler secret put … --env staging`. Never in the
+  client, chat or git.

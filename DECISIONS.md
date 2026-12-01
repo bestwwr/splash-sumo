@@ -130,3 +130,17 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 
   Median prediction error vs the server: 0.08 m with stalls (0.02 m without).
 - **Cost if wrong:** brief rubber-banding when you're shoved or walk into someone, since those come from the server about one round trip later. Turn it off with the flag.
+
+## Accounts v2 (2026-11-21 → 2026-12-01)
+
+### D-ACC-1 (v2): accounts without a login wall
+- **Decision:** every player gets a Supabase account silently (anonymous sign-in) and is a first-class **guest**: profile, starter inventory, stats, match history, solo and online play. **Log in** only adds a way to keep that account on other devices: **Google** now, **Apple** once the developer account exists. No email/password or codes.
+- **Age check:** only after tapping Log in; birth year, 13+ continues, under 13 sees a "you'll need a parent" message and stays a guest (remembered 30 days on the device). Nothing about age is stored on the server.
+- **Server-controlled inventory:** items are written only by server-side functions; the profile trigger rejects equipping anything not owned.
+- **Merging:** logging in with an account already used elsewhere merges the guest into it (stats added, items combined).
+- **Supersedes:** SPEC D8 (nickname + anonymous ID only) and D9 (no DB). Spec: `docs/superpowers/specs/2026-11-19-accounts-and-stats-design.md`.
+- **Verified on staging 2026-11-30:** guest creation, solo + online stats, Google bind, merge, log out, age check, cancelled login, delete, Supabase unreachable (game fully playable), phone.
+
+### D-ACC-2: match duration rounded for stats (2026-11-30)
+- **Found on staging:** sim time advances in `1000/30` ms ticks, so `durationMs` is fractional and Postgres rejected it for the integer `duration_ms` column (`22P02`), so no solo or online match saved.
+- **Chosen:** `statLines` rounds to whole ms. Regression test in `packages/shared/test/matchStats.test.ts`.
