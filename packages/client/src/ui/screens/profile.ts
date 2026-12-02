@@ -1,6 +1,7 @@
 /** Profile: who you are, your stats, and the account actions (log in, log out, delete). Plain DOM like the other screens. */
-import { CHARACTER_IDS, type CharacterId } from "@splash-sumo/shared";
+import { CHARACTER_IDS, HERO_LEVEL_CAP, levelFromXp, type CharacterId } from "@splash-sumo/shared";
 import { ageGateStatus, submitBirthYear } from "../../account/ageGate";
+import type { Progress } from "../../account/progress";
 import type { LoginOutcome } from "../../account/login";
 import type { Provider } from "../../account/port";
 import type { Account } from "../../account/session";
@@ -15,6 +16,8 @@ export interface ProfileDeps {
   getProfile(): Profile;
   loadStats(): Promise<PlayerStats | null>;
   loadHistory(): Promise<HistoryRow[]>;
+  /** Null when levels are unavailable (account off, offline). */
+  loadProgress(): Promise<Progress | null>;
   startLogin(p: Provider): Promise<void>;
   logOut(): Promise<void>;
   deleteAccount(): Promise<boolean>;
@@ -64,6 +67,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
   let busy = false;
   let stats: PlayerStats | null = null;
   let history: HistoryRow[] = [];
+  let progress: Progress | null = null;
   let loading = false;
   let loadSeq = 0;
   let loadedFor: string | null = null;
@@ -82,10 +86,15 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
     loadedFor = state().userId;
     loading = true;
     render();
-    const [s, h] = await Promise.all([deps.loadStats().catch(() => null), deps.loadHistory().catch(() => [] as HistoryRow[])]);
+    const [s, h, pr] = await Promise.all([
+      deps.loadStats().catch(() => null),
+      deps.loadHistory().catch(() => [] as HistoryRow[]),
+      deps.loadProgress().catch(() => null),
+    ]);
     if (seq !== loadSeq) return;
     stats = s;
     history = h;
+    progress = pr;
     loading = false;
     render();
   }
@@ -106,9 +115,12 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
     if (loading || st.status === "connecting") return `<p class="pf-note">Loading…</p>`;
     if (!stats || stats.matches === 0) return `<p class="pf-note">No matches yet. Play one and it shows up here.</p>`;
     const rate = stats.matches > 0 ? ` (${Math.round((stats.wins / stats.matches) * 100)}%)` : "";
-    const chips = CHARACTER_IDS.map(
-      (id) => `<span class="pf-chip">${esc(fighterName(id))} ${stats!.by_fighter[id]?.w ?? 0}</span>`,
-    ).join("");
+    const chips = CHARACTER_IDS.map((id) => {
+      const wins = stats!.by_fighter[id]?.w ?? 0;
+      if (!progress) return `<span class="pf-chip">${esc(fighterName(id))} ${wins}</span>`;
+      const lv = levelFromXp(progress.fighters[id]?.totalXp ?? 0, HERO_LEVEL_CAP).level;
+      return `<span class="pf-chip">${esc(fighterName(id))} · Lv ${lv} · ${wins} ${wins === 1 ? "win" : "wins"}</span>`;
+    }).join("");
     const recent = history
       .slice(0, 5)
       .map((r) => {
@@ -125,6 +137,14 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
       <p class="pf-note">Solo ${stats.solo_matches} · Online ${stats.online_matches} · Shoves ${stats.shoves_dealt}</p>
       <div class="pf-chips">${chips}</div>
       ${recent ? `<h3>Recent matches</h3><ul class="pf-recent">${recent}</ul>` : ""}`;
+  }
+
+  function levelHtml(): string {
+    if (!progress || state().status !== "ready") return "";
+    const l = levelFromXp(progress.totalXp);
+    const readout = l.capped ? `Lv ${l.level} · Max` : `${l.intoLevel} / ${l.toNext} to Lv ${l.level + 1}`;
+    const pct = l.capped ? 100 : Math.round((l.intoLevel / l.toNext) * 100);
+    return `<div class="pf-xp"><span>Player XP</span><div class="pf-xpbar" role="img" aria-label="Player XP ${readout}"><i style="width:${pct}%"></i></div><b>${readout}</b></div>`;
   }
 
   function accountPanelHtml(): string {
@@ -187,8 +207,9 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
           <div class="pf-left">
             <div class="pf-who">
               <span class="pf-avatar" aria-hidden="true">${esc(p.nickname.charAt(0).toUpperCase())}</span>
-              <div><b>${esc(p.nickname)}</b><span>${esc(fighterName(p.equippedFighter))}</span></div>
+              <div><b>${esc(p.nickname)}${progress && st.status === "ready" ? ` <span class="pf-lv">Lv ${levelFromXp(progress.totalXp).level}</span>` : ""}</b><span>${esc(fighterName(p.equippedFighter))}</span></div>
             </div>
+            ${levelHtml()}
             ${statsHtml()}
           </div>
           <div class="pf-right">
@@ -258,6 +279,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
     busy = false;
     stats = null;
     history = [];
+    progress = null;
     await load();
   }
 

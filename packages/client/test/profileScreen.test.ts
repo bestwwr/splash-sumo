@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, AccountState } from "../src/account/session";
 import { createProfileScreen, type ProfileDeps } from "../src/ui/screens/profile";
 import { loadProfile } from "../src/meta/profile";
+import type { Progress } from "../src/account/progress";
 import type { PlayerStats, HistoryRow } from "../src/account/stats";
 
 const NOW = new Date(2026, 5, 15, 12).getTime();
@@ -30,7 +31,7 @@ const row: HistoryRow = {
   place: 1, players: 4, cause: "lava", shoves_dealt: 2, duration_ms: 1000,
 };
 
-function make(opts: { state?: AccountState; apple?: boolean; storage?: ReturnType<typeof memStorage> | null; stats?: PlayerStats | null; history?: HistoryRow[] } = {}) {
+function make(opts: { state?: AccountState; apple?: boolean; storage?: ReturnType<typeof memStorage> | null; stats?: PlayerStats | null; history?: HistoryRow[]; progress?: Progress | null } = {}) {
   let state: AccountState = opts.state ?? { status: "ready", userId: "g1", kind: "guest" };
   const listeners = new Set<(s: AccountState) => void>();
   const account = {
@@ -44,6 +45,7 @@ function make(opts: { state?: AccountState; apple?: boolean; storage?: ReturnTyp
     getProfile: () => ({ ...loadProfile(null, () => "Rando42"), nickname: "Ben" }),
     loadStats: vi.fn(async () => (opts.stats === undefined ? null : opts.stats)),
     loadHistory: vi.fn(async () => opts.history ?? []),
+    loadProgress: vi.fn(async () => opts.progress ?? null),
     startLogin: vi.fn(async () => {}),
     logOut: vi.fn(async () => {}),
     deleteAccount: vi.fn(async () => true),
@@ -67,6 +69,26 @@ const pick = (sel: HTMLSelectElement, v: string) => { sel.value = v; sel.dispatc
 
 describe("profile screen", () => {
   beforeEach(() => { document.body.innerHTML = ""; });
+
+  it("shows player level, xp bar and per-fighter level chips when progress is known", async () => {
+    const progress: Progress = { totalXp: 450, fighters: { elephant: { totalXp: 100, matches: 10 } } };
+    const t = make({ stats, progress });
+    t.screen.show();
+    await flush();
+    expect(t.root.querySelector(".pf-lv")!.textContent).toBe("Lv 4");
+    expect(t.text()).toContain("Player XP");
+    expect(t.text()).toContain("0 / 250 to Lv 5");
+    expect(t.text()).toContain("Magma Tank · Lv 2 · 8 wins");
+  });
+
+  it("hides levels when progress is unavailable", async () => {
+    const t = make({ stats, progress: null });
+    t.screen.show();
+    await flush();
+    expect(t.root.querySelector(".pf-lv")).toBeNull();
+    expect(t.text()).not.toContain("Player XP");
+    expect(t.text()).not.toContain("Lv ");
+  });
 
   it("guest sees the guest note, nickname and both login buttons; Apple hidden when off", async () => {
     const t = make({ stats });

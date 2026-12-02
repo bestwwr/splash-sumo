@@ -13,7 +13,9 @@ import { createProfileScreen } from "./ui/screens/profile";
 import { createOnlineFlow } from "./game/onlinePlay";
 import { mountEnvBadge, toast } from "./ui/toast";
 import { createSoloQueue } from "./account/soloQueue";
-import { notifyProgressChanged } from "./account/progress";
+import { fetchDaily, fetchProgress, notifyProgressChanged, onProgressChanged, type Daily, type Progress } from "./account/progress";
+import { setCachedDaily, setCachedProgress } from "./game/xpPreview";
+import { createDailyGoalsScreen } from "./ui/screens/dailyGoals";
 import { normalizeRoomCode } from "@splash-sumo/shared";
 import { migrateStorageKeys } from "./meta/storageKeys";
 import { accountConfig } from "./account/env";
@@ -99,6 +101,7 @@ function startMatch() {
       idleActive = true;
       homeActive = true;
       home.show();
+      void refreshProgress();
     },
     onChangeFighter: () => {
       idleActive = true;
@@ -127,6 +130,11 @@ const home = createHomeScreen(ui, {
     homeActive = false;
     online.openFriends();
   },
+  onDailyGoals: () => {
+    home.hide();
+    homeActive = false;
+    dailyGoals.show(lastDaily);
+  },
   onProfile: () => openProfile(backToHome),
   accountBadge: () => {
     const s = account.state();
@@ -137,6 +145,7 @@ const home = createHomeScreen(ui, {
 function backToHome() {
   home.show();
   homeActive = true;
+  void refreshProgress();
 }
 // Accounts: a silent guest session in the background; never awaited by boot or play.
 const accountCfg = accountConfig();
@@ -158,12 +167,41 @@ const soloQueue = createSoloQueue({
     notifyProgressChanged();
   },
 });
+/** Levels and goals shown on Home, Inventory and Daily goals; null whenever the account is not ready. */
+let lastProgress: Progress | null = null;
+let lastDaily: Daily | null = null;
+function applyProgress(p: Progress | null, d: Daily | null) {
+  lastProgress = p;
+  lastDaily = d;
+  home.setProgress(p, d);
+  inventory.setProgress(p);
+}
+async function refreshProgress() {
+  const uid = account.state().userId;
+  if (account.state().status !== "ready") {
+    applyProgress(null, null);
+    return;
+  }
+  const [p, d] = await Promise.all([fetchProgress(account), fetchDaily(account)]);
+  if (account.state().userId !== uid || account.state().status !== "ready") return;
+  // A failed fetch keeps what we had for this account rather than flipping levels off.
+  applyProgress(p ?? lastProgress, d ?? lastDaily);
+  setCachedProgress(uid, p ?? lastProgress);
+  setCachedDaily(uid, d ?? lastDaily);
+}
+let progressUser: string | null = null;
 account.onChange((s) => {
+  if (s.userId !== progressUser) {
+    progressUser = s.userId;
+    applyProgress(null, null);
+  }
   if (s.status === "ready") {
     void sync.onReady();
     void soloQueue.flush();
-  }
+    void refreshProgress();
+  } else if (lastProgress) applyProgress(null, null);
 });
+onProgressChanged(() => void refreshProgress());
 void soloQueue.flush();
 
 // Profile: reachable from Home, from the results nudge and from a login return (?profile=1).
@@ -179,6 +217,7 @@ const profileScreen = createProfileScreen(ui, {
   getProfile: () => profile,
   loadStats: () => fetchStats(account),
   loadHistory: () => fetchHistory(account),
+  loadProgress: () => fetchProgress(account),
   startLogin: async (p) => {
     if (!profileStore) throw new Error("NOT_READY");
     await startLogin(account, p, profileStore, Date.now());
@@ -270,6 +309,13 @@ const online = createOnlineFlow({
     idleActive = true;
     homeActive = true;
     home.show();
+    void refreshProgress();
+  },
+});
+const dailyGoals = createDailyGoalsScreen(ui, {
+  onBack: () => {
+    dailyGoals.hide();
+    backToHome();
   },
 });
 const inventory = createInventoryScreen(ui, {

@@ -29,6 +29,10 @@ export function setCachedProgress(userId: string | null, p: Progress | null): vo
   slot(userId).progress = p;
 }
 
+export function setCachedDaily(userId: string | null, d: Daily | null): void {
+  slot(userId).daily = d;
+}
+
 /** Fire-and-forget refresh at match start so results have a `before` and the first-win flag. */
 export function primeXpCache(account?: Account): void {
   if (!xpEnabled(account)) return;
