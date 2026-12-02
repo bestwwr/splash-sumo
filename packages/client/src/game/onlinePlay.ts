@@ -49,6 +49,9 @@ export interface OnlineApi {
   makeSource(start: StartMsg, you: string, send: (m: ClientMsg) => void): NetSource;
 }
 
+/** When the online results card looks for the server-recorded XP (ms after results), and its one retry. */
+const ONLINE_XP_LOOK_MS = 2000;
+const ONLINE_XP_RETRY_MS = 5000;
 const UNAVAILABLE = "Room not available — create your own room";
 const DOWN = "Online play is down or busy — try Quick Play";
 
@@ -73,6 +76,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
   /** Latest lobby facts, used for the XP preview (online rows are recorded by the server). */
   let lobbyHumans = 1;
   let lobbyDifficulty: "easy" | "medium" | "hard" = "medium";
+  /** Some join on this connection carried an access token; without one the server has no account to credit. */
+  let tokenSent = false;
 
   const send = (m: ClientMsg) => conn?.send(m);
 
@@ -148,7 +153,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
       xp: () => xp ?? undefined,
       onResult: (r) => {
         deps.nudge?.countGuestMatch();
-        if (!xpOn) return;
+        if (!xpOn || !tokenSent) return; // joined unverified: nothing is recorded, so no card (not "saving…" forever)
         const fighter = deps.getProfile().equippedFighter;
         const uid = deps.account?.state().userId ?? null;
         const before = cachedProgress(uid);
@@ -159,18 +164,21 @@ export function createOnlineFlow(deps: OnlineDeps) {
         deps.nudge?.maybeShow();
         if (!xpOn || !xp || !deps.account) return;
         const account = deps.account;
-        // The server records online matches; look once, after it has had a moment to.
+        // The server records online matches: look after it has had a moment to, and once more if not seen yet.
         const uid = account.state().userId;
         const was = cachedProgress(uid);
-        window.setTimeout(() => {
-          if (!live() || !xp) return;
-          void fetchProgress(account).then((now) => {
-            if (!live() || !xp || account.state().userId !== uid) return;
-            xp = settleOnlineXp(xp, was, now);
-            if (now) setCachedProgress(uid, now);
-            hud.updateXp(xp);
-          });
-        }, 2000);
+        const look = (delayMs: number, retry: boolean) =>
+          window.setTimeout(() => {
+            if (!live() || !xp) return;
+            void fetchProgress(account).then((now) => {
+              if (!live() || !xp || account.state().userId !== uid) return;
+              xp = settleOnlineXp(xp, was, now);
+              if (now) setCachedProgress(uid, now);
+              hud.updateXp(xp);
+              if (xp.state === "saving" && retry) look(ONLINE_XP_RETRY_MS - ONLINE_XP_LOOK_MS, false);
+            });
+          }, delayMs);
+        look(ONLINE_XP_LOOK_MS, true);
       },
       actions: [
         { id: "again", label: "Play again", onClick: () => send({ t: "again" }) },
@@ -236,12 +244,16 @@ export function createOnlineFlow(deps: OnlineDeps) {
     code = c;
     const g = gen;
     let reconnected = false;
+    tokenSent = false;
     conn = api.connectRoom(
       c,
       { token: playerToken(), nickname: p.nickname, character: p.equippedFighter },
       {
         onMsg: (m) => {
           if (g === gen) onMsg(m);
+        },
+        onJoinSent(withToken) {
+          if (g === gen && withToken) tokenSent = true;
         },
         onState(s) {
           if (g !== gen) return;

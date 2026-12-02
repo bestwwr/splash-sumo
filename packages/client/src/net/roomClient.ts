@@ -76,6 +76,8 @@ export type ConnState = "open" | "reconnecting" | "lost";
 export interface RoomHandlers {
   onMsg(m: ServerMsg): void;
   onState(s: ConnState): void;
+  /** Called as each (re)join goes out: whether it carried an access token (else the server records nothing). */
+  onJoinSent?(withToken: boolean): void;
 }
 export interface RoomConnection {
   send(m: ClientMsg): void;
@@ -125,6 +127,7 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
         // A token the server's parser would reject would fail the whole join (and loop reconnects): join unverified.
         const ok = accessToken && accessToken.length <= MAX_ACCESS_TOKEN_LENGTH;
         sock.send(JSON.stringify({ t: "join", localDate: localDate(), ...join, ...(ok ? { accessToken } : {}) }));
+        handlers.onJoinSent?.(!!ok);
         // "open" only once the join is out, so callers' sends can never overtake it.
         handlers.onState("open");
       };

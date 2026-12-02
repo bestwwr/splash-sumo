@@ -150,6 +150,23 @@ describe("connectRoom", () => {
     expect(JSON.parse(b.sent[0]!)).toEqual({ t: "join", localDate: expect.any(String), ...JOIN });
   });
 
+  it("reports whether each join carried an access token", async () => {
+    const tokens = ["t1", null];
+    const onJoinSent = vi.fn();
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn(), onJoinSent }, { accessToken: async () => tokens.shift() ?? null });
+    FakeWS.instances[0]!.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onJoinSent).toHaveBeenLastCalledWith(true);
+    FakeWS.instances[0]!.drop();
+    await vi.advanceTimersByTimeAsync(500);
+    FakeWS.instances[1]!.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onJoinSent).toHaveBeenLastCalledWith(false);
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn(), onJoinSent });
+    FakeWS.instances[2]!.open();
+    expect(onJoinSent).toHaveBeenLastCalledWith(false);
+  });
+
   it("an access token longer than MAX_ACCESS_TOKEN_LENGTH is left out (joins unverified instead of being rejected)", async () => {
     const accessToken = vi.fn(async () => "x".repeat(MAX_ACCESS_TOKEN_LENGTH + 1));
     connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() }, { accessToken });
