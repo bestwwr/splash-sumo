@@ -97,8 +97,7 @@ begin
     matches = public.fighter_progress.matches + 1;
 
   delete from public.match_xp where user_id = p_user and created_at < now() - interval '30 days';
-  insert into public.match_xp (user_id, match_key, breakdown, goal_xp) values (p_user, p_match_key, v_xp, 0)
-  on conflict do nothing;
+  insert into public.match_xp (user_id, match_key, breakdown, goal_xp) values (p_user, p_match_key, v_xp, 0);
 
   insert into public.match_history (user_id, mode, difficulty, fighter, place, players, cause, shoves_dealt, duration_ms, xp_gained)
   values (p_user, p_mode, case when p_mode = 'solo' then p_difficulty end, p_fighter, p_place, p_players, p_cause,
@@ -115,7 +114,7 @@ end $$;
 
 create function public.record_solo_match(
   p_match_key text, p_fighter text, p_difficulty text, p_place int, p_players int,
-  p_cause text, p_shoves_dealt int, p_duration_ms int, p_draw boolean, p_local_date date
+  p_cause text, p_shoves_dealt int, p_duration_ms int, p_draw boolean, p_local_date date default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare

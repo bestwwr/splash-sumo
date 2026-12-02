@@ -166,3 +166,17 @@ describe("XP in the match path", () => {
     await expect(online("r4", [orow(u, { difficulty: null })])).rejects.toThrow(/BAD_INPUT/);
   });
 });
+
+describe("record_solo_match named args", () => {
+  it("records without p_local_date (older clients)", async () => {
+    const u = await createUser(db);
+    const r = await asUser(db, u, (d) =>
+      d.query<{ r: any }>(
+        `select record_solo_match(p_match_key => 'old1', p_fighter => 'monkey', p_difficulty => 'medium', p_place => 1,
+          p_players => 4, p_cause => 'survived', p_shoves_dealt => 0, p_duration_ms => 30000, p_draw => false)::jsonb as r`,
+      ),
+    );
+    expect(r.rows[0]!.r.recorded).toBe(true);
+    expect(r.rows[0]!.r.xp.breakdown.total).toBe(100);
+  });
+});
