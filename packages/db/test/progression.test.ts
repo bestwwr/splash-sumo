@@ -335,3 +335,51 @@ describe("daily goals", () => {
     expect(g.completed_at).toBeNull();
   });
 });
+
+describe("merge_guest_into progression", () => {
+  const merge = (g: string, t: string) =>
+    asService(db, (d) => d.query<{ r: string }>("select merge_guest_into($1,$2) as r", [g, t]));
+  const q = (sql: string, p: unknown[] = []) => asService(db, (d) => d.query<any>(sql, p));
+
+  it("adds XP per fighter, keeps target daily state, moves non-colliding match_xp, deletes guest rows", async () => {
+    const g = await createUser(db);
+    const t = await createUser(db);
+    await q("insert into player_progress (user_id,total_xp,daily_date,daily_first_win_used) values ($1,300,current_date,true),($2,200,current_date,false)", [g, t]);
+    await q("insert into fighter_progress (user_id,fighter,total_xp,matches) values ($1,'elephant',300,3),($2,'monkey',200,2),($2,'elephant',50,1)", [g, t]);
+    await q("insert into match_xp (user_id,match_key,breakdown,goal_xp,goals_completed) values ($1,'k-a','{}',0,'[]'),($1,'k-dup','{\"g\":1}',0,'[]'),($2,'k-dup','{\"t\":1}',0,'[]')", [g, t]);
+    await q("insert into recorded_matches (user_id,match_key) values ($1,'k-a'),($1,'k-dup')", [g]);
+    await q("select ensure_daily_goals($1, current_date)", [g]);
+    await q("select ensure_daily_goals($1, current_date)", [t]);
+
+    expect((await merge(g, t)).rows[0]!.r).toBe("merged");
+
+    const p = await q("select total_xp, daily_date = current_date as same, daily_first_win_used from player_progress where user_id=$1", [t]);
+    expect(p.rows).toEqual([{ total_xp: 500, same: true, daily_first_win_used: false }]);
+    const f = await q("select fighter,total_xp,matches from fighter_progress where user_id=$1 order by fighter", [t]);
+    expect(f.rows).toEqual([
+      { fighter: "elephant", total_xp: 350, matches: 4 },
+      { fighter: "monkey", total_xp: 200, matches: 2 },
+    ]);
+    const m = await q("select match_key, breakdown from match_xp where user_id=$1 order by match_key", [t]);
+    expect(m.rows).toEqual([
+      { match_key: "k-a", breakdown: {} },
+      { match_key: "k-dup", breakdown: { t: 1 } },
+    ]);
+    for (const tbl of ["player_progress", "fighter_progress", "match_xp", "daily_goals"]) {
+      expect((await q(`select count(*)::int n from ${tbl} where user_id=$1`, [g])).rows[0].n).toBe(0);
+    }
+    expect((await q("select count(*)::int n from daily_goals where user_id=$1", [t])).rows[0].n).toBe(3);
+
+    expect((await merge(g, t)).rows[0]!.r).toBe("already");
+    expect((await q("select total_xp from player_progress where user_id=$1", [t])).rows[0].total_xp).toBe(500);
+  });
+
+  it("creates the target row without copying guest daily state", async () => {
+    const g = await createUser(db);
+    const t = await createUser(db);
+    await q("insert into player_progress (user_id,total_xp,daily_date,daily_first_win_used) values ($1,120,current_date,true)", [g]);
+    await merge(g, t);
+    const p = await q("select total_xp, daily_date, daily_first_win_used from player_progress where user_id=$1", [t]);
+    expect(p.rows).toEqual([{ total_xp: 120, daily_date: null, daily_first_win_used: false }]);
+  });
+});
