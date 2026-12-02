@@ -1,7 +1,16 @@
 /** Leaving an account (log out or delete) hands the device back to a brand-new guest: nothing of the old player stays. */
 import { defaultRandomNick, loadProfile, saveProfile, type Profile } from "../meta/profile";
 import { logOut, type LoginStorage } from "./login";
+import { SOLO_QUEUE_KEY } from "./soloQueue";
 import type { Account } from "./session";
+
+const resetHooks = new Set<() => void>();
+
+/** Run `fn` on every device reset (e.g. forget queued solo results). Returns an unsubscribe. */
+export function onDeviceReset(fn: () => void): () => void {
+  resetHooks.add(fn);
+  return () => void resetHooks.delete(fn);
+}
 
 /** Replace the device profile with a fresh default (new random nickname, starter fighters). */
 export function resetDeviceProfile(storage: LoginStorage | null, setProfile: (p: Profile) => void): void {
@@ -13,6 +22,19 @@ export function resetDeviceProfile(storage: LoginStorage | null, setProfile: (p:
       storage?.removeItem(key);
     } catch {
       /* storage unavailable */
+    }
+  }
+  // Queued solo results belong to the account that left; they must never be sent as the next guest.
+  try {
+    storage?.removeItem(SOLO_QUEUE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  for (const fn of resetHooks) {
+    try {
+      fn();
+    } catch {
+      /* best-effort */
     }
   }
   setProfile(fresh);

@@ -234,8 +234,10 @@ describe("resumeLogin", () => {
     const s = memStorage({ [PENDING]: pendingJson() });
     const f = vi.fn(async () => jsonResponse(200, { result: "merged" }));
     const { port, account } = setup(target);
-    const d = deps("https://x.test/?profile=1&code=abc", f as unknown as typeof fetch);
+    const onMerged = vi.fn();
+    const d = { ...deps("https://x.test/?profile=1&code=abc", f as unknown as typeof fetch), onMerged };
     expect(await resumeLogin(account, s, d)).toBe("merged");
+    expect(onMerged).toHaveBeenCalledWith("g1", "u1"); // guest -> target, so queued guest results can follow
     expect(port.guestAccessToken).toHaveBeenCalledWith("gref-saved");
     expect(f).toHaveBeenCalledOnce();
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];

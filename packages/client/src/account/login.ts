@@ -126,6 +126,8 @@ export interface ResumeDeps {
   replaceUrl(u: string): void;
   /** Wait between guest-refresh retries (tests pass an instant one). */
   sleep?(ms: number): Promise<void>;
+  /** The server merged guest `guestId` into the signed-in `targetId` (e.g. to hand over queued guest results). */
+  onMerged?(guestId: string, targetId: string): void;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -251,5 +253,12 @@ export async function resumeLogin(account: Account, storage: LoginStorage, deps:
   const result = await postMerge(deps, session.accessToken, guest.accessToken);
   if (result === "retry") return "failed";
   clearPendingMerge(storage);
+  if (result === "merged") {
+    try {
+      deps.onMerged?.(pending.guestId, session.userId);
+    } catch {
+      /* best-effort */
+    }
+  }
   return result === "merged" ? "merged" : "mergeRejected";
 }

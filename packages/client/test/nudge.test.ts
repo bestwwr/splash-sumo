@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { CONFIG } from "@splash-sumo/shared";
 import type { AccountState } from "../src/account/session";
 import { createNudge } from "../src/account/nudge";
-import { resetDeviceProfile } from "../src/account/deviceReset";
+import { onDeviceReset, resetDeviceProfile } from "../src/account/deviceReset";
+import { createSoloQueue } from "../src/account/soloQueue";
 
 function memStorage() {
   const map = new Map<string, string>();
@@ -82,5 +83,19 @@ describe("login nudge", () => {
     resetDeviceProfile(t.storage, () => {});
     expect(t.storage.map.has("splashsumo.guestMatches")).toBe(false);
     expect(t.storage.map.has("splashsumo.nudgeShown")).toBe(false);
+  });
+
+  it("a reset clears the queued solo results of the account that left", async () => {
+    const t = make();
+    const q = createSoloQueue({ userId: () => "u1", storage: t.storage as unknown as Storage, record: async () => null, onSaved: () => {} });
+    await q.submit({
+      matchKey: "k1", line: {} as never, fighter: "monkey", difficulty: "easy", localDate: "2026-11-30", userId: "u1",
+    });
+    expect(q.size()).toBe(1);
+    const off = onDeviceReset(() => q.clear());
+    resetDeviceProfile(t.storage, () => {});
+    off();
+    expect(q.size()).toBe(0);
+    expect(t.storage.map.has("splashsumo.pendingSolo.v1")).toBe(false);
   });
 });

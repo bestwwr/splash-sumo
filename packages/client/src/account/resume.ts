@@ -21,8 +21,8 @@ export interface ResumeSequenceDeps {
   now(): number;
   /** Receives the fresh default profile after a deletion. */
   setProfile(p: Profile): void;
-  /** A guest was merged into the signed-in account: pull the server profile again. */
-  onMerged(): void;
+  /** A guest was merged into the signed-in account: pull the server profile again, hand over guest results. */
+  onMerged(ids: { guestId: string; targetId: string } | null): void;
   /** The final outcome, once known (not called when accounts are off/offline). */
   onOutcome(o: LoginOutcome): void;
 }
@@ -38,6 +38,7 @@ export async function runResumeSequence(deps: ResumeSequenceDeps): Promise<Login
     return "none";
   }
   let outcome: LoginOutcome = "none";
+  let mergedIds: { guestId: string; targetId: string } | null = null;
   try {
     outcome = await resumeLogin(account, storage, {
       mergeUrl: `${deps.serverHttp}/account/merge`,
@@ -45,6 +46,7 @@ export async function runResumeSequence(deps: ResumeSequenceDeps): Promise<Login
       nowMs: deps.now(),
       url,
       replaceUrl,
+      onMerged: (guestId, targetId) => void (mergedIds = { guestId, targetId }),
     });
   } catch {
     /* best-effort */
@@ -69,7 +71,7 @@ export async function runResumeSequence(deps: ResumeSequenceDeps): Promise<Login
   discardAppleDeleteReturn(storage, url, replaceUrl);
   if (outcome === "merged") {
     try {
-      deps.onMerged();
+      deps.onMerged(mergedIds);
     } catch {
       /* best-effort */
     }

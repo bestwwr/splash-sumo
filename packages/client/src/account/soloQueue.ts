@@ -8,6 +8,8 @@ export interface PendingSolo {
   difficulty: BotDifficulty;
   /** Captured at match end so a late retry still counts for the day it was played. */
   localDate: string;
+  /** The account that played it (at match end); null when no account was ready. Never sent as anyone else. */
+  userId: string | null;
 }
 
 export const SOLO_QUEUE_KEY = "splashsumo.pendingSolo.v1";
@@ -15,6 +17,8 @@ const MAX = 50;
 
 export interface SoloQueueDeps {
   storage: Storage | null;
+  /** The account signed in now; an item is only sent when it has no owner or this is its owner. */
+  userId: () => string | null;
   record: (p: PendingSolo) => Promise<SoloRecordResult | null>;
   /** Called for items sent by `flush` (not for the immediate `submit`). */
   onSaved: (r: SoloRecordResult, p: PendingSolo) => void;
@@ -34,10 +38,13 @@ export function createSoloQueue(deps: SoloQueueDeps) {
       const raw = storage?.getItem(SOLO_QUEUE_KEY);
       if (!raw) return [];
       const v: unknown = JSON.parse(raw);
-      return Array.isArray(v) ? v.filter((p): p is PendingSolo => !!p && typeof p.matchKey === "string").slice(-MAX) : [];
+      return Array.isArray(v) ? v.filter(isPendingSolo).slice(-MAX) : [];
     } catch {
       return [];
     }
+  }
+  function owned(p: PendingSolo): boolean {
+    return p.userId === null || p.userId === deps.userId();
   }
   /** Pull in items other tabs stored that this tab does not know about. */
   function reload(): void {
@@ -71,12 +78,15 @@ export function createSoloQueue(deps: SoloQueueDeps) {
     removed.delete(p.matchKey);
     items = [...items.filter((x) => x.matchKey !== p.matchKey), p].slice(-MAX);
     persist();
+    if (!owned(p)) return null; // the account changed since the match ended: keep it for its owner
     inFlight.add(p.matchKey);
     try {
+      // Older results first, so a match from yesterday is not "past-day" behind today's (first win of the day).
+      await flush();
       const res = await attempt(p);
       if (res) {
         remove(p.matchKey);
-        void flush(); // the server is reachable: retry older queued results too
+        void flush(); // the server is reachable: retry anything still queued
       }
       return res;
     } finally {
@@ -89,7 +99,7 @@ export function createSoloQueue(deps: SoloQueueDeps) {
     flushing = (async () => {
       reload();
       for (const p of [...items]) {
-        if (inFlight.has(p.matchKey)) continue;
+        if (inFlight.has(p.matchKey) || !owned(p)) continue;
         const res = await attempt(p);
         if (!res) break;
         remove(p.matchKey);
@@ -105,7 +115,43 @@ export function createSoloQueue(deps: SoloQueueDeps) {
     return flushing;
   }
 
-  return { submit, flush, size: () => items.length };
+  /** A guest was merged into `to`: its queued results now belong to that account. Then sends them. */
+  async function restamp(from: string, to: string): Promise<void> {
+    reload();
+    if (!items.some((p) => p.userId === from)) return;
+    items = items.map((p) => (p.userId === from ? { ...p, userId: to } : p));
+    persist();
+    await flush();
+  }
+
+  /** Log out / delete: forget every queued result (memory and storage). */
+  function clear(): void {
+    for (const p of items) removed.add(p.matchKey);
+    items = [];
+    try {
+      storage?.removeItem(SOLO_QUEUE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
+  return { submit, flush, restamp, clear, size: () => items.length };
 }
 
 export type SoloQueue = ReturnType<typeof createSoloQueue>;
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+
+/** Shape check for stored items (another version or a corrupt write must not block the queue forever). */
+function isPendingSolo(v: unknown): v is PendingSolo {
+  if (!isObj(v) || !isObj(v.line)) return false;
+  const l = v.line;
+  return (
+    typeof v.matchKey === "string" && v.matchKey.length > 0 &&
+    typeof v.fighter === "string" && typeof v.difficulty === "string" && typeof v.localDate === "string" &&
+    (v.userId === null || typeof v.userId === "string") &&
+    isInt(l.place) && isInt(l.players) && isInt(l.shovesDealt) && isInt(l.durationMs) &&
+    typeof l.cause === "string" && typeof l.draw === "boolean"
+  );
+}

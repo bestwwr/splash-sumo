@@ -130,6 +130,7 @@ describe("runResumeSequence (boot after a provider return)", () => {
     expect(port.guestAccessToken).toHaveBeenCalledWith("gref-saved");
     expect(urlsCalled(fetchFn)).toEqual([`${API}/account/merge`]);
     expect(order).toEqual(["merge", "refresh", "outcome"]);
+    expect(d.onMerged).toHaveBeenCalledWith({ guestId: "g1", targetId: "u1" });
     expect(storage.map.has(MERGE)).toBe(false);
     expect(replaced).toEqual(["/game/?profile=1"]);
   });

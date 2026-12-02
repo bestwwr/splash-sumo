@@ -27,7 +27,7 @@ import { fetchHistory, fetchStats, recordSolo } from "./account/stats";
 import { createNudge } from "./account/nudge";
 import { deleteAccount } from "./account/deleteAccount";
 import { beginAppleDelete, hasAppleIdentity } from "./account/appleDelete";
-import { logOutAndReset } from "./account/deviceReset";
+import { logOutAndReset, onDeviceReset } from "./account/deviceReset";
 import { serverUrl } from "./net/roomClient";
 import { runBoot } from "./game/boot";
 
@@ -161,12 +161,14 @@ const soloQueue = createSoloQueue({
       return null;
     }
   })(),
+  userId: () => account.state().userId,
   record: (p) => recordSolo(account, p.line, p),
   onSaved: (r) => {
     if (r.xp) toast(ui, `+${r.xp.breakdown.total + r.xp.goalXp} XP saved`);
     notifyProgressChanged();
   },
 });
+onDeviceReset(() => soloQueue.clear());
 /** Levels and goals shown on Home, Inventory and Daily goals; null whenever the account is not ready. */
 let lastProgress: Progress | null = null;
 let lastDaily: Daily | null = null;
@@ -284,7 +286,10 @@ function resumeLoginOnce(returnUrl: URL) {
     serverHttp: serverUrl().http,
     now: () => Date.now(),
     setProfile: applyLocalProfile,
-    onMerged: () => void sync.refresh(),
+    onMerged: (ids) => {
+      if (ids) void soloQueue.restamp(ids.guestId, ids.targetId);
+      void sync.refresh();
+    },
     onOutcome: (outcome) => {
       loginOutcome = outcome;
       // Profile already open (opened from ?profile=1 before the outcome was known): tell the player now.

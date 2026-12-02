@@ -55,7 +55,7 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
       }
       const line = statLines(r).find((l) => l.playerId === LOCAL_ID);
       if (line && opts.soloQueue) {
-        const pending = { matchKey, line, fighter: profile.equippedFighter, difficulty: profile.difficulty, localDate: localDate() };
+        const pending = { matchKey, line, fighter: profile.equippedFighter, difficulty: profile.difficulty, localDate: localDate(), userId: opts.account?.state().userId ?? null };
         recorded = opts.soloQueue.submit(pending).then(
           (res) => {
             if (res?.recorded) opts.nudge?.countGuestMatch();
