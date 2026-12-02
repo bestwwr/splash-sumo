@@ -124,7 +124,7 @@ describe("connectRoom", () => {
     const ws = FakeWS.instances[0]!;
     expect(ws.url).toContain("/rooms/ABCD/ws?v=");
     ws.open();
-    expect(JSON.parse(ws.sent[0]!)).toEqual({ t: "join", ...JOIN });
+    expect(JSON.parse(ws.sent[0]!)).toEqual({ t: "join", localDate: expect.any(String), ...JOIN });
     ws.msg({ t: "welcome", you: "p1", code: "ABCD" });
     expect(onMsg).toHaveBeenCalledWith({ t: "welcome", you: "p1", code: "ABCD" });
     expect(onState).toHaveBeenLastCalledWith("open");
@@ -140,14 +140,14 @@ describe("connectRoom", () => {
     expect(a.sent).toEqual([]);
     expect(onState).not.toHaveBeenCalledWith("open");
     await vi.advanceTimersByTimeAsync(0);
-    expect(JSON.parse(a.sent[0]!)).toEqual({ t: "join", ...JOIN, accessToken: "t1" });
+    expect(JSON.parse(a.sent[0]!)).toEqual({ t: "join", localDate: expect.any(String), ...JOIN, accessToken: "t1" });
     expect(onState).toHaveBeenLastCalledWith("open");
     a.drop();
     await vi.advanceTimersByTimeAsync(500);
     const b = FakeWS.instances[1]!;
     b.open();
     await vi.advanceTimersByTimeAsync(0);
-    expect(JSON.parse(b.sent[0]!)).toEqual({ t: "join", ...JOIN });
+    expect(JSON.parse(b.sent[0]!)).toEqual({ t: "join", localDate: expect.any(String), ...JOIN });
   });
 
   it("an access token longer than MAX_ACCESS_TOKEN_LENGTH is left out (joins unverified instead of being rejected)", async () => {
@@ -156,7 +156,7 @@ describe("connectRoom", () => {
     const a = FakeWS.instances[0]!;
     a.open();
     await vi.advanceTimersByTimeAsync(0);
-    expect(JSON.parse(a.sent[0]!)).toEqual({ t: "join", ...JOIN });
+    expect(JSON.parse(a.sent[0]!)).toEqual({ t: "join", localDate: expect.any(String), ...JOIN });
     const max = "y".repeat(MAX_ACCESS_TOKEN_LENGTH);
     connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() }, { accessToken: async () => max });
     const b = FakeWS.instances[1]!;
@@ -188,7 +188,7 @@ describe("connectRoom", () => {
     vi.advanceTimersByTime(1);
     expect(FakeWS.instances.length).toBe(2);
     FakeWS.instances[1]!.open();
-    expect(JSON.parse(FakeWS.instances[1]!.sent[0]!)).toEqual({ t: "join", ...JOIN });
+    expect(JSON.parse(FakeWS.instances[1]!.sent[0]!)).toEqual({ t: "join", localDate: expect.any(String), ...JOIN });
     expect(onState).toHaveBeenLastCalledWith("open");
   });
 

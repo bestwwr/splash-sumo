@@ -1,4 +1,6 @@
 import type { BotDifficulty, CharacterId, StatLine } from "@splash-sumo/shared";
+import { localDate } from "../meta/localDate";
+import type { SoloRecordResult } from "./progress";
 import type { Account } from "./session";
 
 export interface PlayerStats {
@@ -43,25 +45,26 @@ export async function recordSolo(
   account: Account,
   line: StatLine,
   ctx: { fighter: CharacterId; difficulty: BotDifficulty; matchKey: string },
-): Promise<boolean> {
+): Promise<SoloRecordResult | null> {
   const port = readyPort(account);
-  if (!port) return false;
+  if (!port) return null;
   try {
-    return (
-      (await port.rpc<boolean>("record_solo_match", {
-        p_match_key: ctx.matchKey,
-        p_fighter: ctx.fighter,
-        p_difficulty: ctx.difficulty,
-        p_place: line.place,
-        p_players: line.players,
-        p_cause: line.cause,
-        p_shoves_dealt: line.shovesDealt,
-        p_duration_ms: line.durationMs,
-        p_draw: line.draw,
-      })) === true
-    );
+    const r = await port.rpc<SoloRecordResult | null>("record_solo_match", {
+      p_match_key: ctx.matchKey,
+      p_fighter: ctx.fighter,
+      p_difficulty: ctx.difficulty,
+      p_place: line.place,
+      p_players: line.players,
+      p_cause: line.cause,
+      p_shoves_dealt: line.shovesDealt,
+      p_duration_ms: line.durationMs,
+      p_draw: line.draw,
+      p_local_date: localDate(),
+    });
+    if (!r || typeof r.recorded !== "boolean") return null;
+    return { recorded: r.recorded, xp: r.xp ?? null };
   } catch {
-    return false;
+    return null;
   }
 }
 

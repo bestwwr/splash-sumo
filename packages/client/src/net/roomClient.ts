@@ -1,4 +1,5 @@
 /** Online room client: REST helpers + a WebSocket that auto-reconnects and re-sends `join`. */
+import { localDate } from "../meta/localDate";
 import { CONFIG, MAX_ACCESS_TOKEN_LENGTH, PROTOCOL_VERSION, type CharacterId, type ClientMsg, type ServerMsg } from "@splash-sumo/shared";
 
 export function serverUrl(
@@ -123,7 +124,7 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
         if (ws !== sock || sock.readyState !== 1) return;
         // A token the server's parser would reject would fail the whole join (and loop reconnects): join unverified.
         const ok = accessToken && accessToken.length <= MAX_ACCESS_TOKEN_LENGTH;
-        sock.send(JSON.stringify({ t: "join", ...join, ...(ok ? { accessToken } : {}) }));
+        sock.send(JSON.stringify({ t: "join", localDate: localDate(), ...join, ...(ok ? { accessToken } : {}) }));
         // "open" only once the join is out, so callers' sends can never overtake it.
         handlers.onState("open");
       };

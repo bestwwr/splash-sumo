@@ -33,8 +33,8 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
       const line = statLines(r).find((l) => l.playerId === LOCAL_ID);
       if (line && opts.account) {
         recorded = recordSolo(opts.account, line, { fighter: profile.equippedFighter, difficulty: profile.difficulty, matchKey }).then(
-          (ok) => {
-            if (ok) opts.nudge?.countGuestMatch();
+          (res) => {
+            if (res?.recorded) opts.nudge?.countGuestMatch();
           },
         );
       }

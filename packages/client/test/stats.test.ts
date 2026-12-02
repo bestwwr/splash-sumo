@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionInfo, SupabasePort } from "../src/account/port";
+import { localDate } from "../src/meta/localDate";
 import { createAccount } from "../src/account/session";
 import { fetchHistory, fetchStats, recordSolo } from "../src/account/stats";
 
@@ -30,9 +31,17 @@ const ctx = { fighter: "monkey" as const, difficulty: "hard" as const, matchKey:
 
 describe("solo stats", () => {
   it("recordSolo sends the record_solo_match args", async () => {
-    const rpc = vi.fn(async () => true as never);
+    const result = {
+      recorded: true,
+      xp: {
+        breakdown: { base: 20 },
+        goalXp: 10,
+        goalsCompleted: [{ slot: 0, templateId: "win_any", fighter: null, xp: 10 }],
+      },
+    };
+    const rpc = vi.fn(async () => result as never);
     const a = await ready(fakePort({ rpc }));
-    expect(await recordSolo(a, line, ctx)).toBe(true);
+    expect(await recordSolo(a, line, ctx)).toEqual(result);
     expect(rpc).toHaveBeenCalledWith("record_solo_match", {
       p_match_key: "solo:1:2",
       p_fighter: "monkey",
@@ -43,14 +52,20 @@ describe("solo stats", () => {
       p_shoves_dealt: 2,
       p_duration_ms: 45000,
       p_draw: false,
+      p_local_date: localDate(),
     });
+  });
+
+  it("recordSolo returns xp null on an old replay", async () => {
+    const a = await ready(fakePort({ rpc: (async () => ({ recorded: false, xp: null })) as never }));
+    expect(await recordSolo(a, line, ctx)).toEqual({ recorded: false, xp: null });
   });
 
   it("is a no-op when not ready, and never throws", async () => {
     const rpc = vi.fn(async () => true as never);
     const off = createAccount(() => null);
     off.start();
-    expect(await recordSolo(off, line, ctx)).toBe(false);
+    expect(await recordSolo(off, line, ctx)).toBeNull();
     expect(await fetchStats(off)).toBeNull();
     expect(await fetchHistory(off)).toEqual([]);
     expect(rpc).not.toHaveBeenCalled();
@@ -58,7 +73,7 @@ describe("solo stats", () => {
       throw new Error("x");
     };
     const a = await ready(fakePort({ rpc: boom as never, select: boom as never }));
-    expect(await recordSolo(a, line, ctx)).toBe(false);
+    expect(await recordSolo(a, line, ctx)).toBeNull();
     expect(await fetchStats(a)).toBeNull();
     expect(await fetchHistory(a)).toEqual([]);
   });
