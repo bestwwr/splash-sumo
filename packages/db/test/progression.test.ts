@@ -346,6 +346,23 @@ describe("daily goals", () => {
     expect(await cnt(7)).toBe(1);
   });
 
+  it("the two non-fighter goals never share a kind", async () => {
+    const dates = ["2026-12-02", "2026-12-03", "2026-12-04"];
+    for (let i = 0; i < 50; i++) {
+      const u = await createUser(db);
+      for (const dt of dates) {
+        await asService(db, (d) => d.query("select ensure_daily_goals($1, $2::date)", [u, dt]));
+        const rows = (await asService(db, (d) =>
+          d.query<{ slot: number; kind: string }>(
+            "select g.slot, t.kind from daily_goals g join goal_templates t on t.id=g.template_id where g.user_id=$1 and g.date=$2::date and g.slot in (1,2) order by g.slot",
+            [u, dt],
+          ))).rows;
+        expect(rows.length).toBe(2);
+        expect(rows[0]!.kind).not.toBe(rows[1]!.kind);
+      }
+    }
+  });
+
   it("a past-day result does not advance today's goals", async () => {
     const u = await createUser(db);
     await onlyGoal(u, "win_1");
