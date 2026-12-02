@@ -1,5 +1,5 @@
 /** Profile: who you are, your stats, and the account actions (log in, log out, delete). Plain DOM like the other screens. */
-import { CHARACTER_IDS, HERO_LEVEL_CAP, levelFromXp, type CharacterId } from "@splash-sumo/shared";
+import { CHARACTER_IDS, HERO_LEVEL_CAP, PLAYER_LEVEL_CAP, levelFromXp, type CharacterId } from "@splash-sumo/shared";
 import { ageGateStatus, submitBirthYear } from "../../account/ageGate";
 import type { Progress } from "../../account/progress";
 import type { LoginOutcome } from "../../account/login";
@@ -141,7 +141,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
 
   function levelHtml(): string {
     if (!progress || state().status !== "ready") return "";
-    const l = levelFromXp(progress.totalXp);
+    const l = levelFromXp(progress.totalXp, PLAYER_LEVEL_CAP);
     const readout = l.capped ? `Lv ${l.level} · Max` : `${l.intoLevel} / ${l.toNext} to Lv ${l.level + 1}`;
     const pct = l.capped ? 100 : Math.round((l.intoLevel / l.toNext) * 100);
     return `<div class="pf-xp"><span>Player XP</span><div class="pf-xpbar" role="img" aria-label="Player XP ${readout}"><i style="width:${pct}%"></i></div><b>${readout}</b></div>`;
@@ -207,7 +207,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
           <div class="pf-left">
             <div class="pf-who">
               <span class="pf-avatar" aria-hidden="true">${esc(p.nickname.charAt(0).toUpperCase())}</span>
-              <div><b>${esc(p.nickname)}${progress && st.status === "ready" ? ` <span class="pf-lv">Lv ${levelFromXp(progress.totalXp).level}</span>` : ""}</b><span>${esc(fighterName(p.equippedFighter))}</span></div>
+              <div><b>${esc(p.nickname)}${progress && st.status === "ready" ? ` <span class="pf-lv">Lv ${levelFromXp(progress.totalXp, PLAYER_LEVEL_CAP).level}</span>` : ""}</b><span>${esc(fighterName(p.equippedFighter))}</span></div>
             </div>
             ${levelHtml()}
             ${statsHtml()}

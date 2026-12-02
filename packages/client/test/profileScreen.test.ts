@@ -81,6 +81,15 @@ describe("profile screen", () => {
     expect(t.text()).toContain("Magma Tank · Lv 2 · 8 wins");
   });
 
+  it("player level is uncapped past 30", async () => {
+    const t = make({ stats, progress: { totalXp: 30_000, fighters: {} } });
+    t.screen.show();
+    await flush();
+    const lv = Number(t.root.querySelector(".pf-lv")!.textContent!.replace("Lv ", ""));
+    expect(lv).toBeGreaterThan(30);
+    expect(t.text()).not.toContain("Max");
+  });
+
   it("hides levels when progress is unavailable", async () => {
     const t = make({ stats, progress: null });
     t.screen.show();

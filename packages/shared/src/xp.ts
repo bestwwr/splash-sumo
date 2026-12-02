@@ -27,6 +27,8 @@ export const XP_PLACE_BONUS = [30, 15, 5, 0] as const;
 export const XP_PER_SHOVE = 10;
 export const XP_MAX_SHOVES = 5;
 export const HERO_LEVEL_CAP = 30;
+/** Player level has no cap. */
+export const PLAYER_LEVEL_CAP = Infinity;
 
 const DIFFICULTY_MULTIPLIER: Record<BotDifficulty, number> = {
   easy: 0.5,

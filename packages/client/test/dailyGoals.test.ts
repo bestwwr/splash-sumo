@@ -122,6 +122,14 @@ describe("home levels", () => {
     expect(root.querySelector(".nick-text")!.textContent).toContain("· Lv 2");
   });
 
+  it("player level is uncapped while the hero level caps at 30", () => {
+    const { root, home } = makeHome("elephant");
+    home.setProgress({ totalXp: 30_000, fighters: { elephant: { totalXp: 1_000_000, matches: 1 } } }, null);
+    const lv = Number(root.querySelector(".pb-lv")!.textContent!.replace("Lv ", ""));
+    expect(lv).toBeGreaterThan(30);
+    expect(root.querySelector(".nick-text")!.textContent).toContain("· Lv 30");
+  });
+
   it("a ready account with no rows legitimately shows Lv 1", () => {
     const { root, home } = makeHome();
     home.setProgress({ totalXp: 0, fighters: {} }, null);

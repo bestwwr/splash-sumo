@@ -27,6 +27,14 @@ function render(i: XpPanelInput) {
 }
 
 describe("renderXpPanel", () => {
+  it("player bar is uncapped past level 30 (hero still caps)", () => {
+    const t = render(input({ before: { playerXp: 30_000, fighterXp: 1_000_000 } })).textContent!;
+    const m = t.match(/Player · Lv (\d+)/);
+    expect(Number(m![1])).toBeGreaterThan(30);
+    expect(t).not.toContain("Player · Lv 30 · Max");
+    expect(t).toContain("Lv 30 · Max");
+  });
+
   it("renders the breakdown lines and the headline total", () => {
     const t = render(input()).textContent!;
     expect(t).toContain("Played +20");

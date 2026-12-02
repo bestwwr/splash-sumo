@@ -1,7 +1,7 @@
 import type { GameScene } from "../../render/scene";
 import { buildFighter, type FighterModel } from "../../render/fighters";
 import { CATALOG } from "../../meta/catalog";
-import { HERO_LEVEL_CAP, levelFromXp } from "@splash-sumo/shared";
+import { HERO_LEVEL_CAP, PLAYER_LEVEL_CAP, levelFromXp } from "@splash-sumo/shared";
 import type { Daily, Progress } from "../../account/progress";
 import { sanitizeNickname, type Profile } from "../../meta/profile";
 
@@ -84,7 +84,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     const p = deps.getProfile();
     const lv = progress ? ` · Lv ${levelFromXp(progress.fighters[p.equippedFighter]?.totalXp ?? 0, HERO_LEVEL_CAP).level}` : "";
     nickText.textContent = `${p.nickname} · ${fighterName()}${lv}`;
-    pbLv.textContent = progress ? `Lv ${levelFromXp(progress.totalXp).level}` : "";
+    pbLv.textContent = progress ? `Lv ${levelFromXp(progress.totalXp, PLAYER_LEVEL_CAP).level}` : "";
     pbLv.classList.toggle("hidden", !progress);
     goalsBtn.classList.toggle("hidden", !progress || !daily);
     goalsCount.textContent = daily ? `${daily.goals.filter((g) => g.completedAt !== null || g.progress >= g.target).length}/${daily.goals.length || 3}` : "";

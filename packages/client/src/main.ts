@@ -176,14 +176,16 @@ function applyProgress(p: Progress | null, d: Daily | null) {
   home.setProgress(p, d);
   inventory.setProgress(p);
 }
+let refreshSeq = 0;
 async function refreshProgress() {
+  const seq = ++refreshSeq;
   const uid = account.state().userId;
   if (account.state().status !== "ready") {
     applyProgress(null, null);
     return;
   }
   const [p, d] = await Promise.all([fetchProgress(account), fetchDaily(account)]);
-  if (account.state().userId !== uid || account.state().status !== "ready") return;
+  if (seq !== refreshSeq || account.state().userId !== uid || account.state().status !== "ready") return;
   // A failed fetch keeps what we had for this account rather than flipping levels off.
   applyProgress(p ?? lastProgress, d ?? lastDaily);
   setCachedProgress(uid, p ?? lastProgress);

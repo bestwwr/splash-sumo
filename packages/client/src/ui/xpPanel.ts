@@ -1,6 +1,7 @@
 import {
   GOAL_TEMPLATES,
   HERO_LEVEL_CAP,
+  PLAYER_LEVEL_CAP,
   XP_PER_SHOVE,
   XP_PLACE_BONUS,
   goalLabel,
@@ -63,7 +64,7 @@ function lines(i: XpPanelInput): string {
     .join("");
 }
 
-function bar(name: string, beforeXp: number, gain: number, cap: number | undefined): string {
+function bar(name: string, beforeXp: number, gain: number, cap: number): string {
   const was = levelFromXp(beforeXp, cap);
   const now = levelFromXp(beforeXp + gain, cap);
   const up = now.level > was.level;
@@ -88,7 +89,7 @@ export function renderXpPanel(el: HTMLElement, i: XpPanelInput): void {
   if (i.before) {
     const fighterGoalXp = i.goalsCompleted.filter((g) => g.fighter === i.fighter).reduce((s, g) => s + g.xp, 0);
     bars =
-      bar("Player", i.before.playerXp, total, undefined) +
+      bar("Player", i.before.playerXp, total, PLAYER_LEVEL_CAP) +
       bar(fighterName(i.fighter), i.before.fighterXp, i.breakdown.total + fighterGoalXp, HERO_LEVEL_CAP);
   }
   el.innerHTML = `
