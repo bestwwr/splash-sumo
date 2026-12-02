@@ -126,7 +126,12 @@ the Home screen shows three fresh daily goals and the "first win ×2" badge, and
 - **Daily goals panel:** the 3 goals with progress bars, rewards, and time until reset.
 - **Inventory fighter cards:** "Lv 7" and an XP bar under the Power / Agility / Endurance bars.
 - **Profile screen** (accounts v2): player level and per-fighter levels next to per-fighter wins.
-- Exact layout: mockups for PO approval before building the screens.
+- **Approved mockups (PO, 2026-12-01):** https://claude.ai/artifact/27FmBfCPV3hLC2tJYFj7xP — Results: XP card beside the
+  results list (headline total incl. goal XP, breakdown lines, player + fighter bars, "Level up! Lv N" inline, small
+  saved/saving/offline line); Home: "Lv N" pill in the Profile chip, fighter "Lv N" in the name chip, "Daily goals x/3"
+  button with a "First win ×2" pill; Daily goals screen (back button, reset timer, ×2 banner, 3 goal rows with bars,
+  done rows green); Inventory: "Lv N" + thin bar on each card, "XP to Lv N+1" bar in the detail panel; Profile: level
+  pill, player XP bar, per-fighter "Lv N · W wins" chips.
 
 ### 5.7 Offline / failures
 *Claude's call, required by the anti-goal "never lose XP on a failed network call".* Accounts v2 sends a solo
