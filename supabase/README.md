@@ -20,6 +20,10 @@ npx supabase db push
 
 `link` stores its state in `supabase/.temp/` (git-ignored). Re-link before pushing to a different project.
 
+**Deploy order: migrations → Worker → client.** New SQL stays compatible with the previous Worker (e.g.
+`record_online_match` defaults rows without `humans` / `difficulty` / `connected_at_end` / `local_date`), and the
+Worker must be live before a client that depends on it. Never deploy a Worker or client ahead of its migrations.
+
 ## Tests
 
 `pnpm --filter @splash-sumo/db test` runs every migration on an in-memory Postgres (PGlite) with a small stub of

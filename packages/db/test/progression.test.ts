@@ -181,6 +181,30 @@ describe("XP in the match path", () => {
     const u = await createUser(db);
     await expect(online("r4", [orow(u, { difficulty: null })])).rejects.toThrow(/BAD_INPUT/);
   });
+
+  it("an impossible local_date in one row falls back to UTC and the whole batch is recorded", async () => {
+    const a = await createUser(db);
+    const b = await createUser(db);
+    const r = await online("r5", [orow(a, { local_date: "2026-02-30" }), orow(b, { place: 2, local_date: null })]);
+    expect((r.rows[0] as any).record_online_match).toBe(2);
+    const d = await asService(db, (q) => q.query<{ d: string; u: string }>(
+      "select daily_date::text d, (now() at time zone 'utc')::date::text u from player_progress where user_id=$1", [a]));
+    expect(d.rows[0]!.d).toBe(d.rows[0]!.u);
+    expect(await total(b)).toBeGreaterThan(0);
+  });
+
+  it("an old-shape row (no humans, difficulty, local_date, connected_at_end) is recorded with defaults", async () => {
+    const u = await createUser(db);
+    const old = {
+      user_id: u, fighter: "elephant", place: 1, players: 4, cause: "survived", shoves_dealt: 0, duration_ms: 20000, draw: false,
+    };
+    const r = await online("r6", [old]);
+    expect((r.rows[0] as any).record_online_match).toBe(1);
+    const x = await asService(db, (d) => d.query<{ b: any }>("select breakdown b from match_xp where user_id=$1 and match_key='r6'", [u]));
+    // humans 1 + medium => solo-human multiplier for medium, connected => full base
+    const expected = await db.query<{ x: string }>("select xp_for_match('online','medium',1,1,false,0,true,true)::text x");
+    expect(x.rows[0]!.b).toEqual(JSON.parse(expected.rows[0]!.x));
+  });
 });
 
 describe("record_solo_match named args", () => {

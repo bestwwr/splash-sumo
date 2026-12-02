@@ -7,7 +7,7 @@ import type { BotDifficulty, Phase } from "./types";
 
 /** Upper bound on the optional Supabase access token carried by `join`. */
 export const MAX_ACCESS_TOKEN_LENGTH = 4096;
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 2;
 
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 4;
@@ -69,6 +69,16 @@ export type ServerMsg =
   | { t: "error"; code: ErrorCode };
 
 const LOCAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A real calendar date in YYYY-MM-DD (round-trips through Date.UTC), e.g. not "2026-02-30" or "0000-00-00". */
+function isLocalDate(v: unknown): v is string {
+  if (typeof v !== "string" || !LOCAL_DATE_RE.test(v)) return false;
+  const [y, mo, d] = v.split("-").map(Number) as [number, number, number];
+  if (y < 1) return false;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  t.setUTCFullYear(y); // Date.UTC maps years 0-99 to 1900-1999
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
 const DIFFICULTIES: readonly BotDifficulty[] = ["easy", "medium", "hard"];
 
 function isCharacter(v: unknown): v is CharacterId {
@@ -82,14 +92,14 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     case "join":
       if (typeof m.token !== "string" || typeof m.nickname !== "string" || !isCharacter(m.character)) return null;
       if (m.accessToken !== undefined && (typeof m.accessToken !== "string" || m.accessToken.length > MAX_ACCESS_TOKEN_LENGTH)) return null;
-      if (m.localDate !== undefined && (typeof m.localDate !== "string" || !LOCAL_DATE_RE.test(m.localDate))) return null;
       return {
         t: "join",
         token: m.token,
         nickname: m.nickname,
         character: m.character,
         ...(m.accessToken !== undefined ? { accessToken: m.accessToken as string } : {}),
-        ...(m.localDate !== undefined ? { localDate: m.localDate as string } : {}),
+        // Optional and advisory: an invalid date is dropped (the server falls back to UTC), never the whole join.
+        ...(isLocalDate(m.localDate) ? { localDate: m.localDate } : {}),
       };
     case "in": {
       if (typeof m.seq !== "number" || !Number.isFinite(m.seq) || typeof m.skill !== "boolean") return null;

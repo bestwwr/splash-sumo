@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { generateRoomCode, normalizeRoomCode, parseClientMsg, ROOM_CODE_ALPHABET } from "../src/protocol";
+import { generateRoomCode, normalizeRoomCode, parseClientMsg, PROTOCOL_VERSION, ROOM_CODE_ALPHABET } from "../src/protocol";
 import { createRng } from "../src/rng";
 import { sanitizeNickname } from "../src/nickname";
+
+describe("PROTOCOL_VERSION", () => {
+  it("stays 2: the optional localDate is ignored by older servers, so no bump (no deploy-order trap)", () => {
+    expect(PROTOCOL_VERSION).toBe(2);
+  });
+});
 
 describe("room codes", () => {
   it("normalizes", () => {
@@ -65,8 +71,12 @@ describe("parseClientMsg", () => {
     expect(parseClientMsg({ ...base, accessToken: "jwt", localDate: "2026-11-30" })).toEqual({
       ...base, accessToken: "jwt", localDate: "2026-11-30",
     });
-    expect(parseClientMsg({ ...base, localDate: "30/11/2026" })).toBeNull();
-    expect(parseClientMsg({ ...base, localDate: 20261130 })).toBeNull();
+    // An invalid date never rejects the join: the field is dropped and the server uses the UTC date.
+    for (const bad of ["30/11/2026", 20261130, "2026-02-30", "2026-13-45", "0000-00-00", "2026-11-31", "2026-1-05"]) {
+      expect(parseClientMsg({ ...base, localDate: bad })).toEqual(base);
+    }
+    expect(parseClientMsg({ ...base, localDate: "2028-02-29" })).toEqual({ ...base, localDate: "2028-02-29" });
+    expect(parseClientMsg({ ...base, accessToken: "jwt", localDate: "2026-02-30" })).toEqual({ ...base, accessToken: "jwt" });
   });
 });
 
