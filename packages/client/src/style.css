@@ -348,7 +348,6 @@ html, body {
 .results .xp-bonus { color: var(--lava-hot); }
 .results .xp-goal { color: #9be29b; }
 .results .xp-bar { display: flex; flex-direction: column; gap: 4px; }
-.results .xp-bar:first-of-type { margin-top: 4px; }
 .results .xp-bar-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; }
 .results .xp-up { color: var(--lava-hot); }
 .results .xp-readout { color: var(--muted); }

@@ -14,6 +14,9 @@ const input = (o: Partial<XpPanelInput> = {}): XpPanelInput => ({
   goalsCompleted: [],
   before: { playerXp: 0, fighterXp: 0 },
   fighter: "elephant",
+  draw: false,
+  mode: "solo",
+  difficulty: "medium",
   ...o,
 });
 
@@ -34,9 +37,24 @@ describe("renderXpPanel", () => {
     expect(t).not.toContain("First win of the day");
   });
 
+  it("labels a draw as Draw, not a place", () => {
+    const t = render(input({ draw: true, breakdown: bd({ draw: true }) })).textContent!;
+    expect(t).toContain("Draw +15");
+    expect(t).not.toContain("2nd place");
+  });
+
+  it("uses mode/difficulty for the multiplier label", () => {
+    expect(render(input({ difficulty: "hard", breakdown: bd({ difficulty: "hard" }) })).textContent).toContain("Hard bots ×1.25");
+    expect(render(input({ difficulty: "easy", breakdown: bd({ difficulty: "easy" }) })).textContent).toContain("Easy bots ×0.5");
+  });
+
+  it("shows leftover goal XP as a Daily goals line", () => {
+    expect(render(input({ goalXp: 40 })).textContent).toContain("Daily goals +40");
+  });
+
   it("shows the first-win line only when doubled, and Online for the 1.5x multiplier", () => {
     expect(render(input({ breakdown: bd({ firstWinAvailable: true }) })).textContent).toContain("First win of the day ×2");
-    const online = render(input({ breakdown: bd({ mode: "online", humans: 2 }) })).textContent!;
+    const online = render(input({ breakdown: bd({ mode: "online", humans: 2 }), mode: "online" })).textContent!;
     expect(online).toContain("Online ×1.5");
   });
 

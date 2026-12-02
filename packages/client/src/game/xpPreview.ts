@@ -1,6 +1,6 @@
 /**
- * Results-screen XP helpers shared by Quick Play and online play: a tiny cache of the last fetched
- * Progress/Daily (the bars' starting point and the first-win flag) and the preview breakdown.
+ * Results-screen XP helpers shared by Quick Play and online play: a tiny per-account cache of the last
+ * fetched Progress/Daily (the bars' starting point and the first-win flag) and the preview breakdown.
  */
 import { computeMatchXp, type BotDifficulty, type CharacterId, type MatchResult, type XpMode } from "@splash-sumo/shared";
 import { statLines } from "@splash-sumo/shared";
@@ -8,30 +8,38 @@ import { fetchDaily, fetchProgress, type Daily, type Progress } from "../account
 import type { Account } from "../account/session";
 import type { XpPanelInput } from "../ui/xpPanel";
 
-let lastProgress: Progress | null = null;
-let lastDaily: Daily | null = null;
+/** Entries belong to one account; a different userId never sees them. */
+let cache: { userId: string | null; progress: Progress | null; daily: Daily | null } = { userId: null, progress: null, daily: null };
+
+function slot(userId: string | null) {
+  if (cache.userId !== userId) cache = { userId, progress: null, daily: null };
+  return cache;
+}
 
 /** No Supabase configured: show nothing XP-related. */
 export function xpEnabled(account?: Account): account is Account {
   return !!account && account.state().status !== "off";
 }
 
-export function cachedProgress(): Progress | null {
-  return lastProgress;
+export function cachedProgress(userId: string | null): Progress | null {
+  return cache.userId === userId ? cache.progress : null;
 }
 
-export function setCachedProgress(p: Progress | null): void {
-  lastProgress = p;
+export function setCachedProgress(userId: string | null, p: Progress | null): void {
+  slot(userId).progress = p;
 }
 
 /** Fire-and-forget refresh at match start so results have a `before` and the first-win flag. */
 export function primeXpCache(account?: Account): void {
   if (!xpEnabled(account)) return;
+  const uid = account.state().userId;
+  // Drop answers that arrive after the account changed.
+  const same = () => account.state().userId === uid;
   void fetchProgress(account).then((p) => {
-    if (p) lastProgress = p;
+    if (p && same()) slot(uid).progress = p;
   });
   void fetchDaily(account).then((d) => {
-    if (d) lastDaily = d;
+    if (d && same()) slot(uid).daily = d;
   });
 }
 
@@ -44,6 +52,7 @@ export interface PreviewArgs {
   difficulty: BotDifficulty;
   humans: number;
   localId: string;
+  userId: string | null;
   fighter: CharacterId;
   result: MatchResult;
 }
@@ -60,7 +69,32 @@ export function previewXp(a: PreviewArgs, before: Progress | null): XpPanelInput
     draw: line.draw,
     shovesDealt: line.shovesDealt,
     connectedAtEnd: true,
-    firstWinAvailable: lastDaily?.firstWinAvailable ?? false,
+    firstWinAvailable: (cache.userId === a.userId ? cache.daily : null)?.firstWinAvailable ?? false,
   });
-  return { state: "preview", breakdown, goalXp: 0, goalsCompleted: [], before: beforeOf(before, a.fighter), fighter: a.fighter };
+  return {
+    state: "preview",
+    breakdown,
+    goalXp: 0,
+    goalsCompleted: [],
+    before: beforeOf(before, a.fighter),
+    fighter: a.fighter,
+    draw: line.draw,
+    mode: a.mode,
+    difficulty: a.difficulty,
+  };
+}
+
+/**
+ * The online results card after the ~2 s progress refetch. `was` is the Progress before the match (may be
+ * unknown), `now` the refetched one. Unchanged or failed fetch keeps the preview and says "saving…".
+ */
+export function settleOnlineXp(xp: XpPanelInput, was: Progress | null, now: Progress | null): XpPanelInput {
+  if (!now || (was && now.totalXp === was.totalXp)) return { ...xp, state: "saving" };
+  const gain = was ? now.totalXp - was.totalXp : xp.breakdown.total;
+  const goalXp = Math.max(0, gain - xp.breakdown.total);
+  if (was) return { ...xp, state: "saved", goalXp, before: beforeOf(was, xp.fighter) };
+  // Unknown start: reconstruct it from the new totals so the bars show where the player ended up.
+  const nowF = now.fighters[xp.fighter]?.totalXp ?? 0;
+  const before = { playerXp: Math.max(0, now.totalXp - gain), fighterXp: Math.max(0, nowF - xp.breakdown.total) };
+  return { ...xp, state: "saved", goalXp, before };
 }

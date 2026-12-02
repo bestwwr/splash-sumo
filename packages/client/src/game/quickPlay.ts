@@ -46,9 +46,9 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
     xp: () => xp ?? undefined,
     onResult: (r) => {
       if (xpOn) {
-        const before = cachedProgress();
+        const before = cachedProgress(opts.account?.state().userId ?? null);
         const p = previewXp(
-          { mode: "solo", difficulty: profile.difficulty, humans: 1, localId: LOCAL_ID, fighter: profile.equippedFighter, result: r },
+          { mode: "solo", difficulty: profile.difficulty, humans: 1, localId: LOCAL_ID, userId: opts.account?.state().userId ?? null, fighter: profile.equippedFighter, result: r },
           before,
         );
         if (p) xp = { ...p, state: opts.soloQueue ? "saving" : "preview" };

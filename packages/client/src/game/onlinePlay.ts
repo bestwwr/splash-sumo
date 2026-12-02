@@ -18,7 +18,7 @@ import { runMatchView } from "./matchView";
 import type { Account } from "../account/session";
 import { fetchProgress } from "../account/progress";
 import type { XpPanelInput } from "../ui/xpPanel";
-import { cachedProgress, previewXp, primeXpCache, setCachedProgress, xpEnabled } from "./xpPreview";
+import { cachedProgress, previewXp, primeXpCache, setCachedProgress, settleOnlineXp, xpEnabled } from "./xpPreview";
 
 export interface OnlineDeps {
   root: HTMLElement;
@@ -150,8 +150,9 @@ export function createOnlineFlow(deps: OnlineDeps) {
         deps.nudge?.countGuestMatch();
         if (!xpOn) return;
         const fighter = deps.getProfile().equippedFighter;
-        const before = cachedProgress();
-        const p = previewXp({ mode: "online", difficulty, humans, localId: you, fighter, result: r }, before);
+        const uid = deps.account?.state().userId ?? null;
+        const before = cachedProgress(uid);
+        const p = previewXp({ mode: "online", difficulty, humans, localId: you, userId: uid, fighter, result: r }, before);
         if (p) xp = p;
       },
       afterResults: () => {
@@ -159,13 +160,14 @@ export function createOnlineFlow(deps: OnlineDeps) {
         if (!xpOn || !xp || !deps.account) return;
         const account = deps.account;
         // The server records online matches; look once, after it has had a moment to.
+        const uid = account.state().userId;
+        const was = cachedProgress(uid);
         window.setTimeout(() => {
           if (!live() || !xp) return;
-          const was = cachedProgress();
           void fetchProgress(account).then((now) => {
-            if (!live() || !xp || !now || !was || now.totalXp === was.totalXp) return;
-            setCachedProgress(now);
-            xp = { ...xp, state: "saved" };
+            if (!live() || !xp || account.state().userId !== uid) return;
+            xp = settleOnlineXp(xp, was, now);
+            if (now) setCachedProgress(uid, now);
             hud.updateXp(xp);
           });
         }, 2000);
