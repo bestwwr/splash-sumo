@@ -82,3 +82,87 @@ describe("progression tables", () => {
     expect(r.rows).toEqual([]);
   });
 });
+
+describe("XP in the match path", () => {
+  const solo = (uid: string, o: { key?: string; place?: number; shoves?: number; difficulty?: string; fighter?: string } = {}) =>
+    asUser(db, uid, (d) =>
+      d.query<{ r: any }>("select record_solo_match($1,$2,$3,$4,4,'survived',$5,30000,false,null)::jsonb as r", [
+        o.key ?? crypto.randomUUID(), o.fighter ?? "monkey", o.difficulty ?? "medium", o.place ?? 1, o.shoves ?? 0,
+      ]),
+    ).then((r) => r.rows[0]!.r);
+  const online = (key: string, rows: object[]) =>
+    asService(db, (d) => d.query("select record_online_match($1,$2::jsonb)", [key, JSON.stringify(rows)]));
+  const orow = (user_id: string, o: Record<string, unknown> = {}) => ({
+    user_id, fighter: "elephant", place: 1, players: 4, cause: "survived", shoves_dealt: 0, duration_ms: 20000, draw: false,
+    humans: 1, difficulty: "easy", local_date: null, connected_at_end: true, ...o,
+  });
+  const total = async (u: string) =>
+    (await asService(db, (d) => d.query<{ t: number }>("select total_xp t from player_progress where user_id=$1", [u]))).rows[0]!.t;
+  const setDaily = (u: string, expr: string) =>
+    asService(db, (d) => d.query(`update player_progress set daily_date = ${expr}, daily_first_win_used = true where user_id=$1`, [u]));
+
+  it("first solo win doubles and updates player and fighter progress", async () => {
+    const u = await createUser(db);
+    const r = await solo(u, { shoves: 2 });
+    expect(r.recorded).toBe(true);
+    expect(r.xp.breakdown).toMatchObject({ total: 140, firstWinDoubled: true });
+    expect(r.xp).toMatchObject({ goalXp: 0, goalsCompleted: [] });
+    expect(await total(u)).toBe(140);
+    const f = await asService(db, (d) => d.query("select total_xp, matches from fighter_progress where user_id=$1 and fighter='monkey'", [u]));
+    expect(f.rows).toEqual([{ total_xp: 140, matches: 1 }]);
+    const h = await asService(db, (d) => d.query<{ x: any }>("select xp_gained x from match_history where user_id=$1", [u]));
+    expect(h.rows[0]!.x.total).toBe(140);
+  });
+
+  it("second win same date is not doubled; next date doubles again", async () => {
+    const u = await createUser(db);
+    await solo(u, { shoves: 2 });
+    await solo(u, { shoves: 2 });
+    expect(await total(u)).toBe(210);
+    await setDaily(u, "daily_date - 1");
+    await solo(u, { shoves: 2 });
+    expect(await total(u)).toBe(350);
+  });
+
+  it("the same key twice replays the stored result", async () => {
+    const u = await createUser(db);
+    const a = await solo(u, { key: "k1", shoves: 2 });
+    const b = await solo(u, { key: "k1", shoves: 2 });
+    expect(b.recorded).toBe(false);
+    expect(b.xp).toEqual(a.xp);
+    expect(await total(u)).toBe(140);
+  });
+
+  it("an older-dated result gets no first win and leaves daily state alone", async () => {
+    const u = await createUser(db);
+    await solo(u);
+    await asService(db, (d) => d.query("update player_progress set daily_date = daily_date + 1 where user_id=$1", [u]));
+    const before = (await asService(db, (d) => d.query<{ d: string }>("select daily_date::text d from player_progress where user_id=$1", [u]))).rows[0]!.d;
+    const r = await solo(u);
+    expect(r.xp.breakdown).toMatchObject({ firstWinDoubled: false, total: 50 });
+    const after = (await asService(db, (d) => d.query<{ d: string; used: boolean }>("select daily_date::text d, daily_first_win_used used from player_progress where user_id=$1", [u]))).rows[0]!;
+    expect(after.d).toBe(before);
+    expect(after.used).toBe(true);
+  });
+
+  it("online solo-human row on easy uses multiplier 0.5", async () => {
+    const u = await createUser(db);
+    await online("r1", [orow(u, { place: 2 })]);
+    const r = await asService(db, (d) => d.query<{ b: any }>("select breakdown b from match_xp where user_id=$1 and match_key='r1'", [u]));
+    expect(r.rows[0]!.b.multiplier).toBe(0.5);
+  });
+
+  it("a disconnected online row gets the flat 20 base and keeps the first win", async () => {
+    const u = await createUser(db);
+    await online("r2", [orow(u, { humans: 3, difficulty: "medium", connected_at_end: false })]);
+    expect(await total(u)).toBe(30);
+    await online("r3", [orow(u, { humans: 3, difficulty: "medium" })]);
+    const r = await asService(db, (d) => d.query<{ b: any }>("select breakdown b from match_xp where user_id=$1 and match_key='r3'", [u]));
+    expect(r.rows[0]!.b.firstWinDoubled).toBe(true);
+  });
+
+  it("online rows without a difficulty are rejected", async () => {
+    const u = await createUser(db);
+    await expect(online("r4", [orow(u, { difficulty: null })])).rejects.toThrow(/BAD_INPUT/);
+  });
+});

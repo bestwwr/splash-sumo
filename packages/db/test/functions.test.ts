@@ -15,7 +15,7 @@ type Solo = { key?: string; fighter?: string; difficulty?: string; place?: numbe
 
 const solo = (uid: string, o: Solo = {}) =>
   asUser(db, uid, (d) =>
-    d.query<{ r: boolean }>("select record_solo_match($1,$2,$3,$4,$5,$6,$7,$8,$9) as r", [
+    d.query<{ r: string }>("select record_solo_match($1,$2,$3,$4,$5,$6,$7,$8,$9,null)::jsonb ->> 'recorded' as r", [
       o.key ?? crypto.randomUUID(), o.fighter ?? "monkey", o.difficulty ?? "hard", o.place ?? 1,
       o.players ?? 4, o.cause ?? "survived", o.shoves ?? 0, o.ms ?? 30000, o.draw ?? false,
     ]),
@@ -31,12 +31,13 @@ const online = (key: string, rows: object[]) =>
   asService(db, (d) => d.query<{ n: number }>("select record_online_match($1,$2::jsonb) as n", [key, JSON.stringify(rows)]));
 
 const orow = (user_id: string, o: Record<string, unknown> = {}) => ({
-  user_id, fighter: "elephant", place: 2, players: 4, cause: "shove", shoves_dealt: 1, duration_ms: 20000, draw: false, ...o,
+  user_id, fighter: "elephant", place: 2, players: 4, cause: "shove", shoves_dealt: 1, duration_ms: 20000, draw: false,
+  humans: 2, difficulty: "medium", local_date: null, connected_at_end: true, ...o,
 });
 
 describe("record_solo_match", () => {
   it("a solo win updates every counter", async () => {
-    expect((await solo(a, { shoves: 2 })).rows[0]!.r).toBe(true);
+    expect((await solo(a, { shoves: 2 })).rows[0]!.r).toBe("true");
     const s = await stats(a);
     expect(s).toMatchObject({
       matches: 1, wins: 1, solo_matches: 1, solo_wins: 1, wins_hard: 1, wins_easy: 0,
@@ -59,8 +60,8 @@ describe("record_solo_match", () => {
   });
 
   it("the same match key is counted once", async () => {
-    expect((await solo(a, { key: "m1" })).rows[0]!.r).toBe(true);
-    expect((await solo(a, { key: "m1" })).rows[0]!.r).toBe(false);
+    expect((await solo(a, { key: "m1" })).rows[0]!.r).toBe("true");
+    expect((await solo(a, { key: "m1" })).rows[0]!.r).toBe("false");
     expect((await stats(a)).matches).toBe(1);
     expect(await count("match_history", a)).toBe(1);
   });
@@ -74,7 +75,7 @@ describe("record_solo_match", () => {
 
   it("requires a signed-in user", async () => {
     await expect(
-      asService(db, (d) => d.query("select record_solo_match('k','monkey','easy',1,4,'survived',0,1000,false)")),
+      asService(db, (d) => d.query("select record_solo_match('k','monkey','easy',1,4,'survived',0,1000,false,null)")),
     ).rejects.toThrow(/permission denied/);
   });
 
@@ -93,7 +94,7 @@ describe("function privileges", () => {
       "select record_online_match('k','[]')",
       `select merge_guest_into('${a}','${b}')`,
       "select keepalive()",
-      "select apply_match_result(auth.uid(),'solo','monkey','easy',1,4,'survived',0,1000,false)",
+      "select apply_match_result(auth.uid(),'solo','monkey','easy',1,4,'survived',0,1000,false,1,null,true,'k')",
     ];
     for (const q of calls) await expect(asUser(db, a, (d) => d.query(q))).rejects.toThrow(/permission denied/);
   });
