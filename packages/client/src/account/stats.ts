@@ -44,7 +44,7 @@ function readyPort(account: Account) {
 export async function recordSolo(
   account: Account,
   line: StatLine,
-  ctx: { fighter: CharacterId; difficulty: BotDifficulty; matchKey: string },
+  ctx: { fighter: CharacterId; difficulty: BotDifficulty; matchKey: string; localDate?: string },
 ): Promise<SoloRecordResult | null> {
   const port = readyPort(account);
   if (!port) return null;
@@ -59,7 +59,7 @@ export async function recordSolo(
       p_shoves_dealt: line.shovesDealt,
       p_duration_ms: line.durationMs,
       p_draw: line.draw,
-      p_local_date: localDate(),
+      p_local_date: ctx.localDate ?? localDate(),
     });
     if (!r || typeof r.recorded !== "boolean") return null;
     return { recorded: r.recorded, xp: r.xp ?? null };

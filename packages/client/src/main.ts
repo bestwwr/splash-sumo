@@ -11,7 +11,9 @@ import { createInventoryScreen } from "./ui/screens/inventory";
 import { createSetupScreen } from "./ui/screens/setup";
 import { createProfileScreen } from "./ui/screens/profile";
 import { createOnlineFlow } from "./game/onlinePlay";
-import { mountEnvBadge } from "./ui/toast";
+import { mountEnvBadge, toast } from "./ui/toast";
+import { createSoloQueue } from "./account/soloQueue";
+import { notifyProgressChanged } from "./account/progress";
 import { normalizeRoomCode } from "@splash-sumo/shared";
 import { migrateStorageKeys } from "./meta/storageKeys";
 import { accountConfig } from "./account/env";
@@ -19,7 +21,7 @@ import { createAccount } from "./account/session";
 import { createProfileSync } from "./account/sync";
 import { startLogin, type LoginOutcome } from "./account/login";
 import { resumeWhenSettled } from "./account/resume";
-import { fetchHistory, fetchStats } from "./account/stats";
+import { fetchHistory, fetchStats, recordSolo } from "./account/stats";
 import { createNudge } from "./account/nudge";
 import { deleteAccount } from "./account/deleteAccount";
 import { beginAppleDelete, hasAppleIdentity } from "./account/appleDelete";
@@ -91,6 +93,7 @@ function startMatch() {
   startQuickPlay(gs, controls, hud, {
     profile,
     account,
+    soloQueue,
     nudge,
     onHome: () => {
       idleActive = true;
@@ -141,9 +144,27 @@ const account = createAccount(() =>
   accountCfg ? import("./account/supabasePort").then((m) => m.createSupabasePort(accountCfg)) : null,
 );
 const sync = createProfileSync(account, { getProfile: () => profile, setProfile: applyLocalProfile });
-account.onChange((s) => {
-  if (s.status === "ready") void sync.onReady();
+const soloQueue = createSoloQueue({
+  storage: (() => {
+    try {
+      return localStorage;
+    } catch {
+      return null;
+    }
+  })(),
+  record: (p) => recordSolo(account, p.line, p),
+  onSaved: (r) => {
+    if (r.xp) toast(ui, `+${r.xp.breakdown.total + r.xp.goalXp} XP saved`);
+    notifyProgressChanged();
+  },
 });
+account.onChange((s) => {
+  if (s.status === "ready") {
+    void sync.onReady();
+    void soloQueue.flush();
+  }
+});
+void soloQueue.flush();
 
 // Profile: reachable from Home, from the results nudge and from a login return (?profile=1).
 const clearProfileParam = (u: string): string => {
