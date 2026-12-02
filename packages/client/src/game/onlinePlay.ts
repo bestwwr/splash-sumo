@@ -15,6 +15,10 @@ import { createFriendsScreen } from "../ui/screens/friends";
 import { createLobbyScreen } from "../ui/screens/lobby";
 import { toast } from "../ui/toast";
 import { runMatchView } from "./matchView";
+import type { Account } from "../account/session";
+import { fetchProgress } from "../account/progress";
+import type { XpPanelInput } from "../ui/xpPanel";
+import { cachedProgress, previewXp, primeXpCache, setCachedProgress, xpEnabled } from "./xpPreview";
 
 export interface OnlineDeps {
   root: HTMLElement;
@@ -31,6 +35,8 @@ export interface OnlineDeps {
   accessToken?(): Promise<string | null>;
   /** Guest login nudge: counts online matches that reach results and shows the one-time prompt. */
   nudge?: Nudge;
+  /** XP on the results screen (omitted/off: no XP card). */
+  account?: Account;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
 }
@@ -64,6 +70,9 @@ export function createOnlineFlow(deps: OnlineDeps) {
   let view: { stop(): void } | null = null;
   let net: NetSource | null = null;
   let hadLobby = false;
+  /** Latest lobby facts, used for the XP preview (online rows are recorded by the server). */
+  let lobbyHumans = 1;
+  let lobbyDifficulty: "easy" | "medium" | "hard" = "medium";
 
   const send = (m: ClientMsg) => conn?.send(m);
 
@@ -127,10 +136,40 @@ export function createOnlineFlow(deps: OnlineDeps) {
     deps.setIdle(false);
     const source = api.makeSource(s, you, send);
     net = source;
+    const xpOn = xpEnabled(deps.account);
+    let xp: XpPanelInput | null = null;
+    const humans = lobbyHumans;
+    const difficulty = lobbyDifficulty;
+    /** True until this match's view is stopped (a new match or leaving replaces `net`). */
+    const live = () => net === source;
+    primeXpCache(deps.account);
     view = api.runMatchView(gs, controls, hud, source, {
       subtitle: () => "Online match",
-      onResult: () => deps.nudge?.countGuestMatch(),
-      afterResults: () => deps.nudge?.maybeShow(),
+      xp: () => xp ?? undefined,
+      onResult: (r) => {
+        deps.nudge?.countGuestMatch();
+        if (!xpOn) return;
+        const fighter = deps.getProfile().equippedFighter;
+        const before = cachedProgress();
+        const p = previewXp({ mode: "online", difficulty, humans, localId: you, fighter, result: r }, before);
+        if (p) xp = p;
+      },
+      afterResults: () => {
+        deps.nudge?.maybeShow();
+        if (!xpOn || !xp || !deps.account) return;
+        const account = deps.account;
+        // The server records online matches; look once, after it has had a moment to.
+        window.setTimeout(() => {
+          if (!live() || !xp) return;
+          const was = cachedProgress();
+          void fetchProgress(account).then((now) => {
+            if (!live() || !xp || !now || !was || now.totalXp === was.totalXp) return;
+            setCachedProgress(now);
+            xp = { ...xp, state: "saved" };
+            hud.updateXp(xp);
+          });
+        }, 2000);
+      },
       actions: [
         { id: "again", label: "Play again", onClick: () => send({ t: "again" }) },
         { id: "leave", label: "Leave", onClick: () => leave() },
@@ -145,6 +184,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
         code = m.code;
         break;
       case "lobby":
+        lobbyHumans = Math.max(1, m.members.length);
+        lobbyDifficulty = m.difficulty;
         if (m.phase === Phase.LOBBY) {
           if (view || !hadLobby) {
             // First lobby, or back from results.

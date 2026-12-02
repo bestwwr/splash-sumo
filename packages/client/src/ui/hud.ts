@@ -1,6 +1,7 @@
 import { CONFIG, type MatchResult, type Player } from "@splash-sumo/shared";
 import { causeText } from "./resultsText";
 import { SLOT_COLORS } from "../render/players";
+import { renderXpPanel, type XpPanelInput } from "./xpPanel";
 
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th"];
 
@@ -23,7 +24,10 @@ export interface Hud {
     localId: string,
     actions: ResultAction[],
     subtitle: string,
+    xp?: XpPanelInput,
   ): void;
+  /** Re-render the XP card on the results screen (no-op when there is none). */
+  updateXp(input: XpPanelInput): void;
   hideResults(): void;
   /** A one-line dismissible prompt on the results screen (no-op when results are not showing). */
   showNudge(text: string, onOpen: () => void): void;
@@ -95,7 +99,7 @@ export function createHud(root: HTMLElement): Hud {
       clearTimeout(bannerTimer);
       bannerTimer = window.setTimeout(() => bannerEl.classList.remove("show"), ms);
     },
-    showResults(result, players, localId, actions, subtitle) {
+    showResults(result, players, localId, actions, subtitle, xp) {
       const byId = new Map(players.map((p) => [p.id, p]));
       const mine = result.placements.find((p) => p.playerId === localId);
       const title = result.draw && mine?.place === 1
@@ -121,7 +125,10 @@ export function createHud(root: HTMLElement): Hud {
           <p class="sub">${esc(subtitle)}</p>
           <ol>${rows}</ol>
           <div class="actions"></div>
-        </div>`;
+        </div>
+        ${xp ? '<div class="card xp-card"></div>' : ""}`;
+      const xpCard = results.querySelector<HTMLElement>(".xp-card");
+      if (xp && xpCard) renderXpPanel(xpCard, xp);
       results.classList.remove("hidden", "has-nudge");
       const bar = results.querySelector<HTMLDivElement>(".actions")!;
       actions.forEach((a, i) => {
@@ -132,6 +139,10 @@ export function createHud(root: HTMLElement): Hud {
         bar.appendChild(btn);
       });
       bar.querySelector<HTMLButtonElement>("button")?.focus();
+    },
+    updateXp(input) {
+      const card = results.querySelector<HTMLElement>(".xp-card");
+      if (card) renderXpPanel(card, input);
     },
     hideResults() {
       results.classList.add("hidden");

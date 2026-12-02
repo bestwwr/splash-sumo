@@ -10,6 +10,7 @@ import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
 import { SKILL_INFO } from "../meta/catalog";
 import type { MatchSource } from "./matchSource";
+import type { XpPanelInput } from "../ui/xpPanel";
 
 export interface MatchViewOptions {
   subtitle: (r: MatchResult) => string;
@@ -17,6 +18,8 @@ export interface MatchViewOptions {
   onResult?: (r: MatchResult) => void;
   /** Called right after the results screen is shown. */
   afterResults?: () => void;
+  /** The XP card to show with the results (read when they appear, so late updates are not lost). */
+  xp?: () => XpPanelInput | undefined;
   actions: Array<{ id: string; label: string; onClick: () => void }>;
 }
 
@@ -55,7 +58,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     controls.setEnabled(false);
     window.setTimeout(() => {
       if (!running) return;
-      hud.showResults(result, st.players, localId, opts.actions, opts.subtitle(result));
+      hud.showResults(result, st.players, localId, opts.actions, opts.subtitle(result), opts.xp?.());
       opts.afterResults?.();
     }, delayMs);
   }

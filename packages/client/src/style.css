@@ -337,6 +337,27 @@ html, body {
 .results .swatch { font-size: 11px; font-weight: 900; padding: 2px 6px; border-radius: 6px; background: var(--slot); color: #1a0d0a; text-align: center; }
 .results .rname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .results .cause { font-size: 12px; color: var(--ink-dim); text-align: right; }
+.results { grid-auto-flow: column; justify-content: center; gap: 16px; align-content: center; }
+.results .xp-card { width: min(360px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.results .xp-head { display: flex; justify-content: space-between; align-items: baseline; }
+.results .xp-head h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.results .xp-total { font-size: 26px; font-weight: 900; color: var(--lava-hot); }
+.results .xp-lines { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--ink-dim); }
+.results .xp-line { display: flex; justify-content: space-between; gap: 8px; }
+.results .xp-val { font-weight: 800; }
+.results .xp-bonus { color: var(--lava-hot); }
+.results .xp-goal { color: #9be29b; }
+.results .xp-bar { display: flex; flex-direction: column; gap: 4px; }
+.results .xp-bar:first-of-type { margin-top: 4px; }
+.results .xp-bar-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; }
+.results .xp-up { color: var(--lava-hot); }
+.results .xp-readout { color: var(--muted); }
+.results .xp-track { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.results .xp-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--lava), var(--lava-hot)); transition: width 0.6s ease-out; }
+.results .xp-status { margin: 2px 0 0; font-size: 11px; color: var(--muted); min-height: 1em; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .results { grid-auto-flow: row; align-content: start; overflow: auto; }
+}
 .results .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 @media (max-height: 460px) {
   .results .card { padding: 12px 16px; }

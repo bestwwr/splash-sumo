@@ -254,6 +254,7 @@ function resumeLoginOnce(returnUrl: URL) {
 
 const online = createOnlineFlow({
   accessToken: () => account.accessToken(),
+  account,
   nudge,
   root: ui,
   gs,

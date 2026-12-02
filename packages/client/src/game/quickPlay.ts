@@ -14,6 +14,8 @@ import type { SoloQueue } from "../account/soloQueue";
 import { localDate } from "../meta/localDate";
 import { LocalSource, LOCAL_ID } from "./localSource";
 import { runMatchView } from "./matchView";
+import type { XpPanelInput } from "../ui/xpPanel";
+import { cachedProgress, previewXp, primeXpCache, xpEnabled } from "./xpPreview";
 
 export interface QuickPlayOptions {
   profile: Profile;
@@ -30,14 +32,38 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
   const matchKey = `solo:${seed}:${Date.now()}`;
   /** Settles once this match has been recorded (and counted toward the guest nudge). */
   let recorded: Promise<void> = Promise.resolve();
+  const xpOn = xpEnabled(opts.account);
+  /** The XP card's current content; null when XP is off. Late server answers update it and the HUD. */
+  let xp: XpPanelInput | null = null;
+  let live = true;
+  const setXp = (next: XpPanelInput) => {
+    if (!live) return;
+    xp = next;
+    hud.updateXp(next);
+  };
+  primeXpCache(opts.account);
   const view = runMatchView(gs, controls, hud, new LocalSource(profile, seed), {
+    xp: () => xp ?? undefined,
     onResult: (r) => {
+      if (xpOn) {
+        const before = cachedProgress();
+        const p = previewXp(
+          { mode: "solo", difficulty: profile.difficulty, humans: 1, localId: LOCAL_ID, fighter: profile.equippedFighter, result: r },
+          before,
+        );
+        if (p) xp = { ...p, state: opts.soloQueue ? "saving" : "preview" };
+      }
       const line = statLines(r).find((l) => l.playerId === LOCAL_ID);
       if (line && opts.soloQueue) {
         const pending = { matchKey, line, fighter: profile.equippedFighter, difficulty: profile.difficulty, localDate: localDate() };
         recorded = opts.soloQueue.submit(pending).then(
           (res) => {
             if (res?.recorded) opts.nudge?.countGuestMatch();
+            if (!xp) return;
+            if (!res) setXp({ ...xp, state: "offline" });
+            else if (res.xp) {
+              setXp({ ...xp, state: "saved", breakdown: res.xp.breakdown, goalXp: res.xp.goalXp, goalsCompleted: res.xp.goalsCompleted });
+            } else setXp({ ...xp, state: "saved" });
           },
         );
       }
@@ -45,10 +71,10 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
     afterResults: () => void recorded.then(() => opts.nudge?.maybeShow()),
     subtitle: (r) => resultsSubtitle(profile.difficulty, r.durationMs),
     actions: [
-      { id: "again", label: "Play again", onClick: () => { view.stop(); startQuickPlay(gs, controls, hud, opts); } },
-      { id: "change", label: "Change fighter", onClick: () => { view.stop(); opts.onChangeFighter(); } },
-      { id: "home", label: "Home", onClick: () => { view.stop(); opts.onHome(); } },
+      { id: "again", label: "Play again", onClick: () => { live = false; view.stop(); startQuickPlay(gs, controls, hud, opts); } },
+      { id: "change", label: "Change fighter", onClick: () => { live = false; view.stop(); opts.onChangeFighter(); } },
+      { id: "home", label: "Home", onClick: () => { live = false; view.stop(); opts.onHome(); } },
     ],
   });
-  return { stop: view.stop };
+  return { stop: () => { live = false; view.stop(); } };
 }
