@@ -98,45 +98,59 @@ describe("XP in the match path", () => {
   });
   const total = async (u: string) =>
     (await asService(db, (d) => d.query<{ t: number }>("select total_xp t from player_progress where user_id=$1", [u]))).rows[0]!.t;
+  // Pin today's goals to online_2 (no solo match can advance them) so XP totals are deterministic.
+  const pinGoals = async (u: string) => {
+    await asService(db, async (d) => {
+      await d.query("select ensure_daily_goals($1, (now() at time zone 'utc')::date)", [u]);
+      await d.query(
+        `update daily_goals set template_id='online_2', fighter=null, target=2, xp=100, progress=0, completed_at=null
+         where user_id=$1 and date=(now() at time zone 'utc')::date`, [u]);
+    });
+  };
   const setDaily = (u: string, expr: string) =>
     asService(db, (d) => d.query(`update player_progress set daily_date = ${expr}, daily_first_win_used = true where user_id=$1`, [u]));
 
   it("first solo win doubles and updates player and fighter progress", async () => {
     const u = await createUser(db);
+    await pinGoals(u);
     const r = await solo(u, { shoves: 2 });
     expect(r.recorded).toBe(true);
     expect(r.xp.breakdown).toMatchObject({ total: 140, firstWinDoubled: true });
-    expect(await total(u)).toBe(140 + r.xp.goalXp);
-    const f = await asService(db, (d) => d.query<{ total_xp: number; matches: number }>("select total_xp, matches from fighter_progress where user_id=$1 and fighter='monkey'", [u]));
-    expect(f.rows).toHaveLength(1);
-    expect(f.rows[0]!.matches).toBe(1);
-    expect(f.rows[0]!.total_xp).toBeGreaterThanOrEqual(140);
+    expect(r.xp).toMatchObject({ goalXp: 0, goalsCompleted: [] });
+    expect(await total(u)).toBe(140);
+    const f = await asService(db, (d) => d.query("select total_xp, matches from fighter_progress where user_id=$1 and fighter='monkey'", [u]));
+    expect(f.rows).toEqual([{ total_xp: 140, matches: 1 }]);
     const h = await asService(db, (d) => d.query<{ x: any }>("select xp_gained x from match_history where user_id=$1", [u]));
     expect(h.rows[0]!.x.total).toBe(140);
   });
 
   it("second win same date is not doubled; next date doubles again", async () => {
     const u = await createUser(db);
-    const a = await solo(u, { shoves: 2 });
+    await pinGoals(u);
+    await solo(u, { shoves: 2 });
     const b = await solo(u, { shoves: 2 });
     expect(b.xp.breakdown).toMatchObject({ total: 70, firstWinDoubled: false });
-    expect(await total(u)).toBe(140 + 70 + a.xp.goalXp + b.xp.goalXp);
+    expect(await total(u)).toBe(210);
     await setDaily(u, "daily_date - 1");
     const c = await solo(u, { shoves: 2 });
     expect(c.xp.breakdown).toMatchObject({ total: 140, firstWinDoubled: true });
+    expect(c.xp.goalXp).toBe(0);
+    expect(await total(u)).toBe(350);
   });
 
   it("the same key twice replays the stored result", async () => {
     const u = await createUser(db);
+    await pinGoals(u);
     const a = await solo(u, { key: "k1", shoves: 2 });
     const b = await solo(u, { key: "k1", shoves: 2 });
     expect(b.recorded).toBe(false);
     expect(b.xp).toEqual(a.xp);
-    expect(await total(u)).toBe(140 + a.xp.goalXp);
+    expect(await total(u)).toBe(140);
   });
 
   it("an older-dated result gets no first win and leaves daily state alone", async () => {
     const u = await createUser(db);
+    await pinGoals(u);
     await solo(u);
     await asService(db, (d) => d.query("update player_progress set daily_date = daily_date + 1 where user_id=$1", [u]));
     const before = (await asService(db, (d) => d.query<{ d: string }>("select daily_date::text d from player_progress where user_id=$1", [u]))).rows[0]!.d;
@@ -297,9 +311,27 @@ describe("daily goals", () => {
   it("goals 8 days old are deleted by ensure_daily_goals", async () => {
     const u = await createUser(db);
     await daily(u);
-    await asService(db, (d) => d.query(`update daily_goals set date = date - 8 where user_id=$1`, [u]));
+    await asService(db, async (d) => {
+      await d.query(`update daily_goals set date = date - 8 where user_id=$1 and slot=0`, [u]);
+      await d.query(`update daily_goals set date = date - 7 where user_id=$1 and slot=1`, [u]);
+    });
     await asService(db, (d) => d.query(`select ensure_daily_goals($1, ${today})`, [u]));
-    const r = await asService(db, (d) => d.query<{ n: number }>(`select count(*)::int n from daily_goals where user_id=$1 and date < ${today} - 7`, [u]));
-    expect(r.rows[0]!.n).toBe(0);
+    const cnt = async (n: number) =>
+      (await asService(db, (d) => d.query<{ n: number }>(`select count(*)::int n from daily_goals where user_id=$1 and date = ${today} - ${n}`, [u]))).rows[0]!.n;
+    expect(await cnt(8)).toBe(0);
+    expect(await cnt(7)).toBe(1);
+  });
+
+  it("a past-day result does not advance today's goals", async () => {
+    const u = await createUser(db);
+    await onlyGoal(u, "win_1");
+    await asService(db, (d) =>
+      d.query(`insert into player_progress (user_id, daily_date, daily_first_win_used) values ($1, ${today} + 1, true)`, [u]));
+    const r = await solo(u, { place: 1 });
+    expect(r.xp.goalXp).toBe(0);
+    expect(r.xp.goalsCompleted).toEqual([]);
+    const g = await goalRow(u);
+    expect(g.progress).toBe(0);
+    expect(g.completed_at).toBeNull();
   });
 });
