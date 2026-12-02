@@ -46,6 +46,10 @@ export interface OnlineStatRow {
   shoves_dealt: number;
   duration_ms: number;
   draw: boolean;
+  humans: number;
+  difficulty: BotDifficulty;
+  local_date: string | null;
+  connected_at_end: boolean;
 }
 
 const MAX_TOKEN_LEN = 64;
@@ -78,6 +82,8 @@ interface Member {
   bot: BotController | null;
   /** Supabase user id from a verified access token; only ever set via setUserIdForConn. */
   userId: string | null;
+  /** Client-reported local calendar date (YYYY-MM-DD) from its join; null if not sent. */
+  localDate: string | null;
 }
 
 interface ConnState {
@@ -108,6 +114,8 @@ export class RoomLogic {
   private pendingEvents: SimEvent[] = [];
   /** When the current match's countdown began (ms); with the room code it keys the match. */
   private matchStartedAt = 0;
+  /** Human members seated when the current match started. */
+  private humansAtStart = 0;
   private finished: { matchKey: string; rows: OnlineStatRow[] } | null = null;
 
   constructor(
@@ -192,7 +200,7 @@ export class RoomLogic {
     const msg = parseClientMsg(raw);
     if (!msg) return [];
     const m = cs.member;
-    if (msg.t === "join") return m ? [] : this.join(conn, cs, msg.token, msg.nickname, msg.character, nowMs);
+    if (msg.t === "join") return m ? [] : this.join(conn, cs, msg.token, msg.nickname, msg.character, nowMs, msg.localDate);
     if (!m) return [];
     const isHost = this.hostId() === m.id;
 
@@ -311,6 +319,7 @@ export class RoomLogic {
     this.acc = 0;
     this.phase = Phase.COUNTDOWN;
     this.matchStartedAt = nowMs;
+    this.humansAtStart = this.members.length;
     this.finished = null;
     this.countdownEndsAt = nowMs + CONFIG.NET_COUNTDOWN_MS;
     this.startInfo = { seed, setups };
@@ -335,6 +344,10 @@ export class RoomLogic {
         shoves_dealt: line.shovesDealt,
         duration_ms: line.durationMs,
         draw: line.draw,
+        humans: this.humansAtStart,
+        difficulty: this.difficulty,
+        local_date: m.localDate,
+        connected_at_end: m.conn !== null,
       });
     }
     return { matchKey: `online:${this.code}:${this.matchStartedAt}`, rows };
@@ -361,6 +374,7 @@ export class RoomLogic {
     rawNick: string,
     character: CharacterId,
     nowMs: number,
+    localDate?: string,
   ): Outgoing[] {
     if (token.length === 0 || token.length > MAX_TOKEN_LEN) return [];
     const out: Outgoing[] = [];
@@ -410,9 +424,11 @@ export class RoomLogic {
         lastMsgAt: nowMs,
         bot: null,
         userId: null,
+        localDate: null,
       };
       this.members.push(m);
     }
+    if (localDate !== undefined) m.localDate = localDate;
     cs.member = m;
     this.emptySince = null;
     out.push({ to: conn, msg: { t: "welcome", you: m.id, code: this.code } }, this.lobbyMsg());

@@ -12,9 +12,9 @@ function makeRoom() {
     log.push(...out);
     return out;
   };
-  const join = (conn: string, token: string, nickname = "Nick"): Outgoing[] => {
+  const join = (conn: string, token: string, nickname = "Nick", localDate?: string): Outgoing[] => {
     room.connect(conn, now);
-    return send(conn, { t: "join", token, nickname, character: "elephant" });
+    return send(conn, { t: "join", token, nickname, character: "elephant", ...(localDate ? { localDate } : {}) });
   };
   /** Advance the fake clock by ms, ticking every TICK_MS; returns everything emitted. */
   const run = (ms: number): Outgoing[] => {
@@ -415,6 +415,39 @@ describe("finished match stats", () => {
       expect(["survived", "shove", "floor", "eruption", "lava_rock"]).toContain(r.cause);
     }
     expect(h.room.takeFinishedMatch()).toBeNull();
+  });
+
+  it("rows carry humans, room difficulty, local_date and connected_at_end", () => {
+    const h = makeRoom();
+    h.join("c1", "tok1", "A", "2026-11-30");
+    h.join("c2", "tok2", "B");
+    h.send("c1", { t: "diff", difficulty: "hard" });
+    h.send("c1", { t: "start" });
+    h.room.setUserIdForConn("c1", "tok1", "user-1");
+    h.room.setUserIdForConn("c2", "tok2", "user-2");
+    h.run(CONFIG.NET_COUNTDOWN_MS + 100);
+    h.room.disconnect("c2", h.now()); // drops mid-match, never returns
+    finish(h as unknown as ReturnType<typeof startedRoom>);
+    const rows = h.room.takeFinishedMatch()!.rows;
+    const r1 = rows.find((r) => r.user_id === "user-1")!;
+    const r2 = rows.find((r) => r.user_id === "user-2")!;
+    for (const r of rows) {
+      expect(r.humans).toBe(2);
+      expect(r.difficulty).toBe("hard");
+    }
+    expect(r1.local_date).toBe("2026-11-30");
+    expect(r2.local_date).toBeNull();
+    expect(r1.connected_at_end).toBe(true);
+    expect(r2.connected_at_end).toBe(false);
+  });
+
+  it("a member who dropped and reconnected counts as connected at end", () => {
+    const h = startedRoom(1);
+    h.room.setUserIdForConn("c1", "tok1", "user-1");
+    h.room.disconnect("c1", h.now());
+    h.join("c1b", "tok1");
+    finish(h);
+    expect(h.room.takeFinishedMatch()!.rows[0]!.connected_at_end).toBe(true);
   });
 
   it("a reconnecting member keeps its userId", () => {

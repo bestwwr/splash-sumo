@@ -4,7 +4,7 @@ import type { SupabaseAdmin } from "../src/supabaseAdmin";
 
 const row = {
   user_id: "u1", fighter: "elephant" as const, place: 1, players: 4,
-  cause: "survived" as const, shoves_dealt: 0, duration_ms: 1000, draw: false,
+  cause: "survived" as const, shoves_dealt: 0, duration_ms: 1000, draw: false, humans: 1, difficulty: "medium" as const, local_date: null, connected_at_end: true,
 };
 
 describe("runKeepAlive", () => {

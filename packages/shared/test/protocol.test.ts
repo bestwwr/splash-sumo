@@ -61,6 +61,12 @@ describe("parseClientMsg", () => {
     expect(parseClientMsg({ ...base, accessToken: 5 })).toBeNull();
     expect(parseClientMsg({ ...base, accessToken: "x".repeat(4096) })).not.toBeNull();
     expect(parseClientMsg({ ...base, accessToken: "x".repeat(4097) })).toBeNull();
+    expect(parseClientMsg({ ...base, localDate: "2026-11-30" })).toEqual({ ...base, localDate: "2026-11-30" });
+    expect(parseClientMsg({ ...base, accessToken: "jwt", localDate: "2026-11-30" })).toEqual({
+      ...base, accessToken: "jwt", localDate: "2026-11-30",
+    });
+    expect(parseClientMsg({ ...base, localDate: "30/11/2026" })).toBeNull();
+    expect(parseClientMsg({ ...base, localDate: 20261130 })).toBeNull();
   });
 });
 

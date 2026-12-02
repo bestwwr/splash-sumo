@@ -7,7 +7,7 @@ import type { BotDifficulty, Phase } from "./types";
 
 /** Upper bound on the optional Supabase access token carried by `join`. */
 export const MAX_ACCESS_TOKEN_LENGTH = 4096;
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 4;
@@ -30,7 +30,7 @@ export function generateRoomCode(rand: () => number): string {
 }
 
 export type ClientMsg =
-  | { t: "join"; token: string; nickname: string; character: CharacterId; accessToken?: string }
+  | { t: "join"; token: string; nickname: string; character: CharacterId; accessToken?: string; localDate?: string }
   | { t: "in"; seq: number; dirX: number; dirZ: number; skill: boolean }
   | { t: "pick"; character: CharacterId }
   | { t: "diff"; difficulty: BotDifficulty }
@@ -68,6 +68,7 @@ export type ServerMsg =
   | ({ t: "snap" } & Snap)
   | { t: "error"; code: ErrorCode };
 
+const LOCAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DIFFICULTIES: readonly BotDifficulty[] = ["easy", "medium", "hard"];
 
 function isCharacter(v: unknown): v is CharacterId {
@@ -80,9 +81,16 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
   switch (m.t) {
     case "join":
       if (typeof m.token !== "string" || typeof m.nickname !== "string" || !isCharacter(m.character)) return null;
-      if (m.accessToken === undefined) return { t: "join", token: m.token, nickname: m.nickname, character: m.character };
-      if (typeof m.accessToken !== "string" || m.accessToken.length > MAX_ACCESS_TOKEN_LENGTH) return null;
-      return { t: "join", token: m.token, nickname: m.nickname, character: m.character, accessToken: m.accessToken };
+      if (m.accessToken !== undefined && (typeof m.accessToken !== "string" || m.accessToken.length > MAX_ACCESS_TOKEN_LENGTH)) return null;
+      if (m.localDate !== undefined && (typeof m.localDate !== "string" || !LOCAL_DATE_RE.test(m.localDate))) return null;
+      return {
+        t: "join",
+        token: m.token,
+        nickname: m.nickname,
+        character: m.character,
+        ...(m.accessToken !== undefined ? { accessToken: m.accessToken as string } : {}),
+        ...(m.localDate !== undefined ? { localDate: m.localDate as string } : {}),
+      };
     case "in": {
       if (typeof m.seq !== "number" || !Number.isFinite(m.seq) || typeof m.skill !== "boolean") return null;
       if (typeof m.dirX !== "number" || typeof m.dirZ !== "number") return null;
