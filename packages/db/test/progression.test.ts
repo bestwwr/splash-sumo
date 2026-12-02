@@ -106,22 +106,24 @@ describe("XP in the match path", () => {
     const r = await solo(u, { shoves: 2 });
     expect(r.recorded).toBe(true);
     expect(r.xp.breakdown).toMatchObject({ total: 140, firstWinDoubled: true });
-    expect(r.xp).toMatchObject({ goalXp: 0, goalsCompleted: [] });
-    expect(await total(u)).toBe(140);
-    const f = await asService(db, (d) => d.query("select total_xp, matches from fighter_progress where user_id=$1 and fighter='monkey'", [u]));
-    expect(f.rows).toEqual([{ total_xp: 140, matches: 1 }]);
+    expect(await total(u)).toBe(140 + r.xp.goalXp);
+    const f = await asService(db, (d) => d.query<{ total_xp: number; matches: number }>("select total_xp, matches from fighter_progress where user_id=$1 and fighter='monkey'", [u]));
+    expect(f.rows).toHaveLength(1);
+    expect(f.rows[0]!.matches).toBe(1);
+    expect(f.rows[0]!.total_xp).toBeGreaterThanOrEqual(140);
     const h = await asService(db, (d) => d.query<{ x: any }>("select xp_gained x from match_history where user_id=$1", [u]));
     expect(h.rows[0]!.x.total).toBe(140);
   });
 
   it("second win same date is not doubled; next date doubles again", async () => {
     const u = await createUser(db);
-    await solo(u, { shoves: 2 });
-    await solo(u, { shoves: 2 });
-    expect(await total(u)).toBe(210);
+    const a = await solo(u, { shoves: 2 });
+    const b = await solo(u, { shoves: 2 });
+    expect(b.xp.breakdown).toMatchObject({ total: 70, firstWinDoubled: false });
+    expect(await total(u)).toBe(140 + 70 + a.xp.goalXp + b.xp.goalXp);
     await setDaily(u, "daily_date - 1");
-    await solo(u, { shoves: 2 });
-    expect(await total(u)).toBe(350);
+    const c = await solo(u, { shoves: 2 });
+    expect(c.xp.breakdown).toMatchObject({ total: 140, firstWinDoubled: true });
   });
 
   it("the same key twice replays the stored result", async () => {
@@ -130,7 +132,7 @@ describe("XP in the match path", () => {
     const b = await solo(u, { key: "k1", shoves: 2 });
     expect(b.recorded).toBe(false);
     expect(b.xp).toEqual(a.xp);
-    expect(await total(u)).toBe(140);
+    expect(await total(u)).toBe(140 + a.xp.goalXp);
   });
 
   it("an older-dated result gets no first win and leaves daily state alone", async () => {
@@ -178,5 +180,126 @@ describe("record_solo_match named args", () => {
     );
     expect(r.rows[0]!.r.recorded).toBe(true);
     expect(r.rows[0]!.r.xp.breakdown.total).toBe(100);
+  });
+});
+
+describe("daily goals", () => {
+  const today = "(now() at time zone 'utc')::date";
+  const daily = (u: string) =>
+    asUser(db, u, (d) => d.query<{ r: any }>(`select get_daily(${today})::jsonb as r`)).then((r) => r.rows[0]!.r);
+  const solo = (uid: string, o: { key?: string; place?: number; fighter?: string } = {}) =>
+    asUser(db, uid, (d) =>
+      d.query<{ r: any }>("select record_solo_match($1,$2,'medium',$3,4,'survived',0,30000,false,null)::jsonb as r", [
+        o.key ?? crypto.randomUUID(), o.fighter ?? "monkey", o.place ?? 1,
+      ]),
+    ).then((r) => r.rows[0]!.r);
+  const online = (key: string, rows: object[]) =>
+    asService(db, (d) => d.query("select record_online_match($1,$2::jsonb)", [key, JSON.stringify(rows)]));
+  const orow = (user_id: string, o: Record<string, unknown> = {}) => ({
+    user_id, fighter: "elephant", place: 1, players: 4, cause: "survived", shoves_dealt: 0, duration_ms: 20000, draw: false,
+    humans: 1, difficulty: "easy", local_date: null, connected_at_end: true, ...o,
+  });
+  // Replace today's goals with exactly one chosen goal in slot 1.
+  const onlyGoal = async (u: string, template: string, fighter: string | null = null) => {
+    await daily(u);
+    await asService(db, async (d) => {
+      await d.query(`delete from daily_goals where user_id=$1 and date=${today} and slot <> 1`, [u]);
+      await d.query(
+        `update daily_goals g set template_id=t.id, target=t.target, xp=t.xp, fighter=$3, progress=0, completed_at=null
+         from goal_templates t where g.user_id=$1 and g.date=${today} and g.slot=1 and t.id=$2`,
+        [u, template, fighter],
+      );
+    });
+  };
+  const goalRow = async (u: string) =>
+    (await asService(db, (d) => d.query<any>(`select progress, completed_at from daily_goals where user_id=$1 and date=${today} and slot=1`, [u]))).rows[0]!;
+  const total = async (u: string) =>
+    (await asService(db, (d) => d.query<{ t: number }>("select total_xp t from player_progress where user_id=$1", [u]))).rows[0]!.t;
+
+  it("get_daily is stable and slot 0 names a fighter", async () => {
+    const u = await createUser(db);
+    const a = await daily(u);
+    const b = await daily(u);
+    expect(b).toEqual(a);
+    expect(a.firstWinAvailable).toBe(true);
+    expect(a.goals).toHaveLength(3);
+    expect(a.goals[0].fighter).not.toBeNull();
+    expect(a.goals[1].fighter).toBeNull();
+    expect(a.goals[2].fighter).toBeNull();
+    expect(a.goals[1].templateId).not.toBe(a.goals[2].templateId);
+  });
+
+  it("slot 0 targets a least-played fighter", async () => {
+    const u = await createUser(db);
+    await solo(u, { fighter: "elephant" });
+    await asService(db, (d) => d.query(`delete from daily_goals where user_id=$1`, [u]));
+    const a = await daily(u);
+    expect(a.goals[0].fighter).not.toBe("elephant");
+  });
+
+  it("play_3 completes exactly once and adds 40", async () => {
+    const u = await createUser(db);
+    await onlyGoal(u, "play_3");
+    const r1 = await solo(u, { place: 3 });
+    const r2 = await solo(u, { place: 3 });
+    expect(r1.xp.goalsCompleted).toEqual([]);
+    const before = await total(u);
+    const r3 = await solo(u, { place: 3 });
+    expect(r3.xp.goalXp).toBe(40);
+    expect(r3.xp.goalsCompleted).toHaveLength(1);
+    expect(r2.xp.goalXp).toBe(0);
+    expect(await total(u)).toBe(before + r3.xp.breakdown.total + 40);
+    const r4 = await solo(u, { place: 3 });
+    expect(r4.xp.goalXp).toBe(0);
+    const g = await goalRow(u);
+    expect(g.progress).toBe(3);
+    expect(g.completed_at).not.toBeNull();
+  });
+
+  it("replaying a key returns the original goalXp and goalsCompleted", async () => {
+    const u = await createUser(db);
+    await onlyGoal(u, "win_1");
+    const a = await solo(u, { key: "g1" });
+    expect(a.xp.goalXp).toBe(40);
+    expect(a.xp.goalsCompleted).toHaveLength(1);
+    const b = await solo(u, { key: "g1" });
+    expect(b.recorded).toBe(false);
+    expect(b.xp).toEqual(a.xp);
+  });
+
+  it("goal XP also credits the goal's fighter without counting a match", async () => {
+    const u = await createUser(db);
+    await onlyGoal(u, "with_win_1", "monkey");
+    await solo(u, { fighter: "elephant", place: 1 });
+    expect((await goalRow(u)).progress).toBe(0);
+    const r = await solo(u, { fighter: "monkey", place: 1 });
+    expect(r.xp.goalXp).toBe(70);
+    const f = await asService(db, (d) => d.query("select total_xp, matches from fighter_progress where user_id=$1 and fighter='monkey'", [u]));
+    expect(f.rows).toEqual([{ total_xp: r.xp.breakdown.total + 70, matches: 1 }]);
+  });
+
+  it("online_2 ignores a humans=1 online row but counts humans>=2", async () => {
+    const u = await createUser(db);
+    await onlyGoal(u, "online_2");
+    await online("o1", [orow(u)]);
+    expect((await goalRow(u)).progress).toBe(0);
+    await online("o2", [orow(u, { humans: 2 })]);
+    expect((await goalRow(u)).progress).toBe(1);
+  });
+
+  it("a disconnected row advances nothing", async () => {
+    const u = await createUser(db);
+    await onlyGoal(u, "play_3");
+    await online("d1", [orow(u, { humans: 3, connected_at_end: false })]);
+    expect((await goalRow(u)).progress).toBe(0);
+  });
+
+  it("goals 8 days old are deleted by ensure_daily_goals", async () => {
+    const u = await createUser(db);
+    await daily(u);
+    await asService(db, (d) => d.query(`update daily_goals set date = date - 8 where user_id=$1`, [u]));
+    await asService(db, (d) => d.query(`select ensure_daily_goals($1, ${today})`, [u]));
+    const r = await asService(db, (d) => d.query<{ n: number }>(`select count(*)::int n from daily_goals where user_id=$1 and date < ${today} - 7`, [u]));
+    expect(r.rows[0]!.n).toBe(0);
   });
 });
