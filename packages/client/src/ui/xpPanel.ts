@@ -72,7 +72,7 @@ function bar(name: string, beforeXp: number, gain: number, cap: number): string 
   const label = up && !now.capped ? `${esc(name)} · <span class="xp-up">Level up! ${lvl}</span>` : `${esc(name)} · ${lvl}`;
   const pct = now.capped ? 100 : Math.round((now.intoLevel / now.toNext) * 100);
   const readout = now.capped ? "" : `${now.intoLevel} / ${now.toNext}`;
-  return `<div class="xp-bar"><div class="xp-bar-head"><span>${label}</span><span class="xp-readout">${readout}</span></div>
+  return `<div class="xp-bar"><div class="xp-bar-head"><span class="xp-label">${label}</span><span class="xp-readout">${readout}</span></div>
     <div class="xp-track"><div class="xp-fill" style="width:${pct}%"></div></div></div>`;
 }
 

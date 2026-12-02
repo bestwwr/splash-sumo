@@ -35,6 +35,18 @@ describe("renderXpPanel", () => {
     expect(t).toContain("Lv 30 · Max");
   });
 
+  it("bar label and readout are separate elements so they cannot run together", () => {
+    const el = render(input({ before: { playerXp: 0, fighterXp: 25 }, fighter: "turtle" }));
+    const head = el.querySelectorAll(".xp-bar-head")[1]!;
+    const kids = Array.from(head.children);
+    expect(kids.length).toBe(2);
+    expect(kids[0]!.classList.contains("xp-label")).toBe(true);
+    expect(kids[1]!.classList.contains("xp-readout")).toBe(true);
+    expect(kids[0]!.textContent).toMatch(/Lv 1$/);
+    expect(kids[1]!.textContent).toBe("95 / 100");
+    expect(head.childNodes.length).toBe(2);
+  });
+
   it("renders the breakdown lines and the headline total", () => {
     const t = render(input()).textContent!;
     expect(t).toContain("Played +20");

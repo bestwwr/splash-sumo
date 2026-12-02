@@ -348,9 +348,10 @@ html, body {
 .results .xp-bonus { color: var(--lava-hot); }
 .results .xp-goal { color: #9be29b; }
 .results .xp-bar { display: flex; flex-direction: column; gap: 4px; }
-.results .xp-bar-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; }
+.results .xp-bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 800; }
+.results .xp-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .results .xp-up { color: var(--lava-hot); }
-.results .xp-readout { color: var(--muted); }
+.results .xp-readout { color: var(--muted); flex-shrink: 0; white-space: nowrap; }
 .results .xp-track { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .results .xp-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--lava), var(--lava-hot)); transition: width 0.6s ease-out; }
 .results .xp-status { margin: 2px 0 0; font-size: 11px; color: var(--muted); min-height: 1em; }
@@ -741,7 +742,7 @@ img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border
 .inv-herox { display: grid; grid-template-columns: calc(74 * var(--u)) 1fr auto; align-items: center; gap: calc(8 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 700; }
 .inv-herox b { font-size: calc(12 * var(--u)); color: var(--ink-dim); text-align: right; }
 .pf-xp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
-.pf-xp b { font-size: 12px; color: var(--ink-dim); }
+.pf-xp b { font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
 .pf-xpbar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .pf-xpbar i { display: block; height: 100%; background: var(--lava-hot); }
 .pf-lv { margin-left: 6px; vertical-align: middle; }
