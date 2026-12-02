@@ -1,0 +1,212 @@
+[
+  {
+    "name": "solo medium 1st 2 shoves",
+    "input": {
+      "mode": "solo",
+      "difficulty": "medium",
+      "humans": 1,
+      "place": 1,
+      "draw": false,
+      "shovesDealt": 2,
+      "connectedAtEnd": true,
+      "firstWinAvailable": false
+    },
+    "expected": {
+      "base": 20,
+      "place": 30,
+      "shoves": 20,
+      "multiplier": 1,
+      "firstWinDoubled": false,
+      "total": 70
+    }
+  },
+  {
+    "name": "solo easy 1st",
+    "input": {
+      "mode": "solo",
+      "difficulty": "easy",
+      "humans": 1,
+      "place": 1,
+      "draw": false,
+      "shovesDealt": 0,
+      "connectedAtEnd": true,
+      "firstWinAvailable": false
+    },
+    "expected": {
+      "base": 20,
+      "place": 30,
+      "shoves": 0,
+      "multiplier": 0.5,
+      "firstWinDoubled": false,
+      "total": 25
+    }
+  },
+  {
+    "name": "solo hard 3rd 0 shoves",
+    "input": {
+      "mode": "solo",
+      "difficulty": "hard",
+      "humans": 1,
+      "place": 3,
+      "draw": false,
+      "shovesDealt": 0,
+      "connectedAtEnd": true,
+      "firstWinAvailable": false
+    },
+    "expected": {
+      "base": 20,
+      "place": 5,
+      "shoves": 0,
+      "multiplier": 1.25,
+      "firstWinDoubled": false,
+      "total": 31
+    }
+  },
+  {
+    "name": "online 2 humans 1st 3 shoves first win",
+    "input": {
+      "mode": "online",
+      "difficulty": "medium",
+      "humans": 2,
+      "place": 1,
+      "draw": false,
+      "shovesDealt": 3,
+      "connectedAtEnd": true,
+      "firstWinAvailable": true
+    },
+    "expected": {
+      "base": 20,
+      "place": 30,
+      "shoves": 30,
+      "multiplier": 1.5,
+      "firstWinDoubled": true,
+      "total": 240
+    }
+  },
+  {
+    "name": "online 2 humans 1st first win not available",
+    "input": {
+      "mode": "online",
+      "difficulty": "medium",
+      "humans": 2,
+      "place": 1,
+      "draw": false,
+      "shovesDealt": 3,
+      "connectedAtEnd": true,
+      "firstWinAvailable": false
+    },
+    "expected": {
+      "base": 20,
+      "place": 30,
+      "shoves": 30,
+      "multiplier": 1.5,
+      "firstWinDoubled": false,
+      "total": 120
+    }
+  },
+  {
+    "name": "online 1 human easy 1st",
+    "input": {
+      "mode": "online",
+      "difficulty": "easy",
+      "humans": 1,
+      "place": 1,
+      "draw": false,
+      "shovesDealt": 0,
+      "connectedAtEnd": true,
+      "firstWinAvailable": false
+    },
+    "expected": {
+      "base": 20,
+      "place": 30,
+      "shoves": 0,
+      "multiplier": 0.5,
+      "firstWinDoubled": false,
+      "total": 25
+    }
+  },
+  {
+    "name": "draw place 1 no doubling",
+    "input": {
+      "mode": "solo",
+      "difficulty": "medium",
+      "humans": 1,
+      "place": 1,
+      "draw": true,
+      "shovesDealt": 0,
+      "connectedAtEnd": true,
+      "firstWinAvailable": true
+    },
+    "expected": {
+      "base": 20,
+      "place": 15,
+      "shoves": 0,
+      "multiplier": 1,
+      "firstWinDoubled": false,
+      "total": 35
+    }
+  },
+  {
+    "name": "not connected at end",
+    "input": {
+      "mode": "online",
+      "difficulty": "medium",
+      "humans": 3,
+      "place": 1,
+      "draw": false,
+      "shovesDealt": 3,
+      "connectedAtEnd": false,
+      "firstWinAvailable": true
+    },
+    "expected": {
+      "base": 20,
+      "place": 0,
+      "shoves": 0,
+      "multiplier": 1.5,
+      "firstWinDoubled": false,
+      "total": 30
+    }
+  },
+  {
+    "name": "shoves capped at 5",
+    "input": {
+      "mode": "solo",
+      "difficulty": "medium",
+      "humans": 1,
+      "place": 4,
+      "draw": false,
+      "shovesDealt": 9,
+      "connectedAtEnd": true,
+      "firstWinAvailable": false
+    },
+    "expected": {
+      "base": 20,
+      "place": 0,
+      "shoves": 50,
+      "multiplier": 1,
+      "firstWinDoubled": false,
+      "total": 70
+    }
+  },
+  {
+    "name": "solo 1st first win doubles",
+    "input": {
+      "mode": "solo",
+      "difficulty": "hard",
+      "humans": 1,
+      "place": 1,
+      "draw": false,
+      "shovesDealt": 0,
+      "connectedAtEnd": true,
+      "firstWinAvailable": true
+    },
+    "expected": {
+      "base": 20,
+      "place": 30,
+      "shoves": 0,
+      "multiplier": 1.25,
+      "firstWinDoubled": true,
+      "total": 126
+    }
+  }
+]

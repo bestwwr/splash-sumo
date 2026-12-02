@@ -16,3 +16,4 @@ export * from "./nickname";
 export * from "./protocol";
 export * from "./snapshot";
 export * from "./matchStats";
+export * from "./xp";
