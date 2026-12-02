@@ -105,4 +105,33 @@ describe("soloQueue", () => {
     await Promise.all([q.flush(), q.flush()]);
     expect(record).toHaveBeenCalledTimes(1);
   });
+  it("a later successful submit also flushes older queued items", async () => {
+    let n = 0;
+    const record = vi.fn(async () => (n++ === 0 ? null : ok()));
+    const onSaved = vi.fn();
+    const q = createSoloQueue({ storage: mem(), record, onSaved });
+    await q.submit(pend(1));
+    expect(q.size()).toBe(1);
+    await q.submit(pend(2));
+    await q.flush();
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onSaved).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ matchKey: "k1" }));
+    expect(q.size()).toBe(0);
+  });
+  it("two tabs sharing storage do not overwrite each other", async () => {
+    const storage = mem();
+    let fail = true;
+    const sentA: string[] = [];
+    const mk = (sent: string[]) =>
+      createSoloQueue({ storage, record: async (p) => (fail ? null : (sent.push(p.matchKey), ok())), onSaved: () => {} });
+    const a = mk(sentA);
+    const b = mk([]);
+    await a.submit(pend(1));
+    await b.submit(pend(2));
+    expect((JSON.parse(storage.getItem(KEY)!) as PendingSolo[]).map((p) => p.matchKey).sort()).toEqual(["k1", "k2"]);
+    fail = false;
+    await a.flush();
+    expect(sentA.sort()).toEqual(["k1", "k2"]);
+    expect(storage.getItem(KEY)).toBe("[]");
+  });
 });

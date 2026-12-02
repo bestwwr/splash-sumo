@@ -24,6 +24,8 @@ export interface SoloQueueDeps {
 export function createSoloQueue(deps: SoloQueueDeps) {
   const { storage } = deps;
   let items: PendingSolo[] = load();
+  /** Keys this tab has sent; never resurrected by merging another tab's stored copy. */
+  const removed = new Set<string>();
   const inFlight = new Set<string>();
   let flushing: Promise<void> | null = null;
 
@@ -37,6 +39,12 @@ export function createSoloQueue(deps: SoloQueueDeps) {
       return [];
     }
   }
+  /** Pull in items other tabs stored that this tab does not know about. */
+  function reload(): void {
+    const known = new Set(items.map((p) => p.matchKey));
+    const extra = load().filter((p) => !known.has(p.matchKey) && !removed.has(p.matchKey));
+    if (extra.length) items = [...extra, ...items].slice(-MAX);
+  }
   function persist(): void {
     try {
       storage?.setItem(SOLO_QUEUE_KEY, JSON.stringify(items));
@@ -45,6 +53,8 @@ export function createSoloQueue(deps: SoloQueueDeps) {
     }
   }
   function remove(key: string): void {
+    reload();
+    removed.add(key);
     items = items.filter((p) => p.matchKey !== key);
     persist();
   }
@@ -57,12 +67,17 @@ export function createSoloQueue(deps: SoloQueueDeps) {
   }
 
   async function submit(p: PendingSolo): Promise<SoloRecordResult | null> {
+    reload();
+    removed.delete(p.matchKey);
     items = [...items.filter((x) => x.matchKey !== p.matchKey), p].slice(-MAX);
     persist();
     inFlight.add(p.matchKey);
     try {
       const res = await attempt(p);
-      if (res) remove(p.matchKey);
+      if (res) {
+        remove(p.matchKey);
+        void flush(); // the server is reachable: retry older queued results too
+      }
       return res;
     } finally {
       inFlight.delete(p.matchKey);
@@ -72,6 +87,7 @@ export function createSoloQueue(deps: SoloQueueDeps) {
   function flush(): Promise<void> {
     if (flushing) return flushing;
     flushing = (async () => {
+      reload();
       for (const p of [...items]) {
         if (inFlight.has(p.matchKey)) continue;
         const res = await attempt(p);
