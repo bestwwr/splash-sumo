@@ -29,7 +29,7 @@ describe("lobby screen", () => {
     const slots = t.root.querySelectorAll(".lobby-slot");
     expect(slots.length).toBe(4);
     expect(slots[0]!.textContent).toContain("Ann");
-    expect(slots[0]!.textContent).toContain("👑");
+    expect(slots[0]!.textContent).toContain("Host");
     expect(slots[1]!.classList.contains("dim")).toBe(true);
     expect(slots[2]!.textContent).toContain("Bot");
     expect(slots[3]!.textContent).toContain("Bot");

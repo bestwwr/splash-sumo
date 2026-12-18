@@ -28,7 +28,6 @@ export const SKILL_INFO: Record<SkillId, { name: string; blurb: string }> = {
 export interface ArenaInfo {
   id: string;
   name: string;
-  emoji: string;
   blurb: string;
   available: boolean;
   order: number;
@@ -40,7 +39,6 @@ export const ARENAS: readonly ArenaInfo[] = [
   {
     id: DEFAULT_ARENA,
     name: "Volcano",
-    emoji: "🌋",
     blurb: "The floor crumbles into lava. Don't be the one who splashes.",
     available: true,
     order: 0,
@@ -54,18 +52,8 @@ export function arenasForPicker(minCells = 3): Array<ArenaInfo | null> {
   return cells;
 }
 
-export const FIGHTER_EMOJI: Record<CharacterId, string> = { elephant: "🐘", monkey: "🐒", turtle: "🐢" };
+export const FIGHTER_ART: Record<CharacterId, string> = { elephant: elephantArt, monkey: monkeyArt, turtle: turtleArt };
 
-/** Portrait art per fighter (square). Fighters without art fall back to their emoji. */
-export const FIGHTER_ART: Partial<Record<CharacterId, string>> = { elephant: elephantArt, monkey: monkeyArt, turtle: turtleArt };
-
-/**
- * The fighter's picture for a card: its portrait if it has one, else the emoji.
- * alt is empty because the fighter's name is always printed next to it. If the image fails to load, the emoji shows instead.
- */
 export function fighterFaceHtml(id: CharacterId, cls: string): string {
-  const art = FIGHTER_ART[id];
-  const emoji = FIGHTER_EMOJI[id];
-  if (!art) return `<span class="${cls}">${emoji}</span>`;
-  return `<img class="${cls} face-art" src="${art}" alt="" draggable="false" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${emoji}</span>'">`;
+  return `<img class="${cls} face-art" src="${FIGHTER_ART[id]}" alt="" draggable="false">`;
 }

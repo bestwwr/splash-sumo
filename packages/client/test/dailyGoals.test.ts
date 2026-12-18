@@ -6,7 +6,7 @@ import { createHomeScreen, type HomeDeps } from "../src/ui/screens/home";
 import { createInventoryScreen } from "../src/ui/screens/inventory";
 import { loadProfile } from "../src/meta/profile";
 
-vi.mock("../src/render/fighters", () => ({ buildFighter: () => ({ setPose() {} }) }));
+vi.mock("../src/render/fighters", () => ({ buildFighter: () => ({ root: { rotation: { y: 0 } }, setPose() {} }) }));
 
 const daily = (o: Partial<Daily> = {}): Daily => ({
   date: "2026-12-01",
@@ -106,6 +106,16 @@ describe("home levels", () => {
     home.show();
     return { root, home, deps };
   }
+
+  it("rotates the fighter in both directions and wraps at 360 degrees", () => {
+    const { root } = makeHome();
+    const slider = root.querySelector(".turntable")!;
+    const press = (key: string) => slider.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    press("ArrowLeft");
+    expect(slider.getAttribute("aria-valuenow")).toBe("345");
+    press("ArrowRight");
+    expect(slider.getAttribute("aria-valuenow")).toBe("0");
+  });
 
   it("hides every level element and the goals button when progress is null", () => {
     const { root, home } = makeHome();

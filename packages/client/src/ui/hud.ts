@@ -105,7 +105,7 @@ export function createHud(root: HTMLElement): Hud {
       const title = result.draw && mine?.place === 1
         ? "Draw!"
         : result.winnerId === localId
-          ? "You win! 🏆"
+          ? "You win!"
           : `${ORDINAL[mine?.place ?? 4]} place`;
       const rows = result.placements
         .map((pl) => {

@@ -388,7 +388,7 @@ resumeLoginOnce(returnUrl);
 // --- Portrait prompt (A.7) ---
 const rotate = document.createElement("div");
 rotate.className = "rotate";
-rotate.innerHTML = `<div><div class="phone">📱</div><p>Rotate your phone for the best view</p><button class="btn ghost">Play anyway</button></div>`;
+rotate.innerHTML = `<div><div class="phone"></div><p>Rotate your phone for the best view</p><button class="btn ghost">Play anyway</button></div>`;
 ui.appendChild(rotate);
 let rotateDismissed = false;
 rotate.querySelector("button")!.addEventListener("click", () => {

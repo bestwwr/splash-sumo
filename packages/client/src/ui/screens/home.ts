@@ -32,17 +32,19 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   el.className = "home hidden";
   el.innerHTML = `
     <h1 class="home-title">SPLASH <span>SUMO</span></h1>
+    <div class="turntable" role="slider" tabindex="0" aria-label="Rotate fighter" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></div>
     <div class="home-fighter">
+      <span class="turn-hint">Drag to rotate</span>
       <button class="chip nick-chip" type="button"><span class="nick-text"></span></button>
       <input class="nick-input hidden" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nickname" />
-      <button class="chip change-chip" type="button">Tap to change ▸</button>
+      <button class="chip change-chip" type="button">Change fighter</button>
     </div>
     <button class="profile-btn" type="button" aria-label="Open your profile"><span class="pb-initial" aria-hidden="true"></span><span>Profile</span><span class="pb-lv hidden"></span><span class="pb-badge"></span></button>
     <div class="home-menu">
-      <button class="btn primary quick" type="button">⚡ Quick Play</button>
-      <button class="btn ghost goals-btn hidden" type="button">🎯 <span>Daily goals</span> <span class="goals-count"></span><span class="fw-pill hidden">First win ×2</span></button>
-      <button class="btn ghost inv" type="button">🎒 Inventory</button>
-      <button class="btn ghost friends" type="button">👥 Play with friends</button>
+      <button class="btn primary quick" type="button">Quick Play</button>
+      <button class="btn ghost goals-btn hidden" type="button"><span>Daily goals</span> <span class="goals-count"></span><span class="fw-pill hidden">First win ×2</span></button>
+      <button class="btn ghost inv" type="button">Inventory</button>
+      <button class="btn ghost friends" type="button">Play with friends</button>
     </div>`;
   root.appendChild(el);
 
@@ -75,6 +77,35 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   let model: FighterModel | null = null;
   let shownFighter = "";
 
+  const turntable = q(".turntable");
+  let pointer: number | null = null;
+  let lastX = 0;
+  function turn(degrees: number) {
+    if (!model) return;
+    model.root.rotation.y += degrees * Math.PI / 180;
+    const angle = Math.round(model.root.rotation.y * 180 / Math.PI);
+    turntable.setAttribute("aria-valuenow", String(((angle % 360) + 360) % 360));
+  }
+  turntable.addEventListener("pointerdown", (e) => {
+    if (pointer !== null || e.button !== 0) return;
+    turntable.setPointerCapture(e.pointerId);
+    pointer = e.pointerId;
+    lastX = e.clientX;
+  });
+  turntable.addEventListener("pointermove", (e) => {
+    if (pointer !== e.pointerId) return;
+    turn((e.clientX - lastX) * 360 / Math.min(440, turntable.clientWidth));
+    lastX = e.clientX;
+  });
+  turntable.addEventListener("lostpointercapture", (e) => {
+    if (e.pointerId === pointer) pointer = null;
+  });
+  turntable.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    turn(e.key === "ArrowLeft" ? -15 : 15);
+  });
+
   function fighterName(): string {
     const p = deps.getProfile();
     return CATALOG.find((c) => c.kind === "fighter" && c.fighterId === p.equippedFighter)?.name ?? p.equippedFighter;
@@ -93,10 +124,11 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     const badge = deps.accountBadge();
     pbBadge.textContent = badge;
     pbBadge.classList.toggle("hidden", !badge);
-    if (p.equippedFighter !== shownFighter) {
+    if (!el.classList.contains("hidden") && p.equippedFighter !== shownFighter) {
       shownFighter = p.equippedFighter;
       model = buildFighter(p.equippedFighter, 0, { isLocal: true, showcase: true });
       deps.gs.setShowcase(model);
+      turn(0);
     }
   }
 
@@ -138,6 +170,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     hide() {
       commitNick();
       el.classList.add("hidden");
+      pointer = null;
       model = null;
       shownFighter = "";
       deps.gs.setShowcase(null);

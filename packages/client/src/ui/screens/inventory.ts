@@ -17,7 +17,7 @@ export interface InventoryScreen {
 }
 
 const faceOf = (item: CatalogItem, cls: string) =>
-  item.fighterId ? fighterFaceHtml(item.fighterId, cls) : `<span class="${cls}">❔</span>`;
+  item.fighterId ? fighterFaceHtml(item.fighterId, cls) : `<span class="${cls}">?</span>`;
 
 export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): InventoryScreen {
   const el = document.createElement("div");

@@ -72,12 +72,12 @@ export function createLobbyScreen(root: HTMLElement, deps: LobbyDeps): LobbyScre
       d.className = "lobby-slot";
       if (!m) {
         d.classList.add("bot");
-        d.innerHTML = `<span class="lobby-face">🤖</span><span class="lobby-name">Bot</span>`;
+        d.innerHTML = `<span class="lobby-name">Bot</span>`;
       } else {
         if (!m.connected) d.classList.add("dim");
         if (m.id === you) d.classList.add("me");
         d.innerHTML = `${fighterFaceHtml(m.character, "lobby-face")}<span class="lobby-name">${esc(m.nickname)}${
-          m.id === lobby.hostId ? " 👑" : ""
+          m.id === lobby.hostId ? " · Host" : ""
         }</span>`;
       }
       slots.appendChild(d);

@@ -85,7 +85,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
           gs.shake(0.15);
           if (p.id === localId) {
             navigator.vibrate?.([60, 40, 90]);
-            hud.banner("You fell in the lava! 🔥", 2200);
+            hud.banner("You fell in the lava!", 2200);
           } else hud.banner(`${p.nickname} is out!`, 1400);
           break;
         }
@@ -93,11 +93,11 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
           gs.shake(0.06);
           break;
         case "eruptionIncoming":
-          hud.banner("ERUPTION! 🌋 Get out of the circles!", 2200);
+          hud.banner("ERUPTION! Get out of the circles!", 2200);
           gs.shake(0.1);
           break;
         case "suddenDeath":
-          hud.banner("SUDDEN DEATH! 🌋", 2200);
+          hud.banner("SUDDEN DEATH!", 2200);
           gs.shake(0.3);
           break;
         case "matchEnd":

@@ -74,16 +74,33 @@ html, body {
 }
 .home > * { pointer-events: auto; position: absolute; }
 .home-title { top: calc(12px + var(--safe-t)); left: calc(16px + var(--safe-l)); font-size: clamp(24px, 4vw, 38px); pointer-events: none !important; }
-/* Fighter is rendered in the canvas at ~35% width; chips sit beneath it. */
+.turntable {
+  inset: 0 36% 0 0;
+  cursor: grab;
+  touch-action: none;
+}
+.turntable:active { cursor: grabbing; }
+.turntable:focus-visible { outline: 2px solid var(--lava-hot); outline-offset: -4px; }
+.turn-hint {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  text-shadow: 0 1px 4px black;
+  pointer-events: none;
+}
 .home-fighter {
   left: var(--showcase-x, 35%);
-  top: calc(var(--showcase-y, 70%) + 10px);
+  top: calc(var(--showcase-y, 70%) + 5vh);
   transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  width: max-content;
+  max-width: 60vw;
   gap: 8px;
 }
+.nick-chip { overflow: hidden; text-overflow: ellipsis; }
 .chip {
   font: inherit;
   font-weight: 800;
@@ -377,7 +394,7 @@ html, body {
   z-index: 10;
 }
 .rotate.show { display: grid; }
-.rotate .phone { font-size: 56px; animation: tilt 1.6s ease-in-out infinite; }
+.rotate .phone { width: 30px; height: 54px; margin: auto; border: 3px solid; border-radius: 7px; animation: tilt 1.6s ease-in-out infinite; }
 .rotate p { font-weight: 800; font-size: 18px; }
 @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 
@@ -505,7 +522,7 @@ html, body {
 .setup-card.locked { opacity: 0.5; border-style: dashed; cursor: default; }
 .setup-card:focus-visible, .setup-diff:focus-visible { outline: 3px solid var(--lava-hot); outline-offset: 2px; }
 .setup-face { font-size: calc(30 * var(--u)); line-height: 1; }
-/* Fighter portrait art (replaces the emoji where a fighter has art). */
+/* Fighter portraits */
 img.face-art { display: block; object-fit: cover; border-radius: calc(10 * var(--u)); background: #2a1712; flex: none; }
 img.inv-face { width: calc(92 * var(--u)); height: calc(92 * var(--u)); border-radius: calc(14 * var(--u)); }
 img.inv-big { width: calc(72 * var(--u)); height: calc(72 * var(--u)); border-radius: calc(14 * var(--u)); }
@@ -769,3 +786,27 @@ img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border
 .dg-bar i { display: block; height: 100%; background: #ff6a1a; }
 .dg-row.done .dg-bar i { background: #5bd85b; }
 .dg-note { margin: 0; color: var(--ink-dim); font-weight: 700; text-align: center; }
+
+@media (max-height: 480px) {
+  .home-fighter { gap: 4px; }
+  .home .chip { font-size: 13px; padding: 0 10px; }
+  .home-menu { top: 56%; }
+  .home-menu .btn { min-height: 42px; padding: 7px; font-size: 14px; }
+}
+@media (aspect-ratio < 1/1) {
+  .home-title { font-size: clamp(18px, 5vw, 30px); top: calc(23px + var(--safe-t)); }
+  .home .profile-btn { gap: 4px; padding-right: 8px; }
+  .profile-btn .pb-badge { display: none; }
+  .turntable { inset: 0 0 38%; }
+  .home-fighter { top: calc(var(--showcase-y) + 3vh); }
+  .home-fighter { max-width: 94vw; }
+  .home .chip { font-size: 13px; padding: 0 10px; }
+  .home-menu { top: auto; bottom: calc(16px + var(--safe-b)); right: 6%; width: 88%; transform: none; gap: 8px; }
+  .home-menu .btn { min-height: 44px; padding: 8px; }
+  .home-menu .btn.primary { min-height: 54px; }
+}
+@media (aspect-ratio < 1/1) and (max-height: 740px) {
+  .home-menu { display: grid; grid-template-columns: 1fr 1fr; }
+  .home-menu .btn { font-size: 14px; }
+  .home-menu .quick, .home-menu .goals-btn { grid-column: 1 / -1; }
+}

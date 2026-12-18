@@ -23,8 +23,8 @@ export interface GameScene {
 /** Half-width (m) of the play area the camera must always fit. */
 const FIT_RADIUS = 6.7;
 /** Showcase camera: distance multiplier and how far (fraction of width) the view shifts so the fighter sits at ~35%. */
-const SHOWCASE_DIST = 9.5;
-const SHOWCASE_PITCH = THREE.MathUtils.degToRad(24);
+const SHOWCASE_DIST = 5.8;
+const SHOWCASE_PITCH = THREE.MathUtils.degToRad(18);
 const SHOWCASE_YAW = 0.5; // 3/4 view
 const SHOWCASE_SHIFT = 0.15;
 const CAMERA_PITCH = THREE.MathUtils.degToRad(58); // elevation angle above the floor
@@ -86,11 +86,15 @@ export function createScene(canvas: HTMLCanvasElement, tileCount: number): GameS
     // (portrait) screen pushes the camera further out, or the whole arena sinks into the fog.
     fog.near = Math.max(FOG_NEAR, dist + FOG_NEAR - LANDSCAPE_DIST);
     fog.far = Math.max(FOG_FAR, dist + FOG_FAR - LANDSCAPE_DIST);
-    if (showcase) base.set(0, Math.sin(SHOWCASE_PITCH) * SHOWCASE_DIST, Math.cos(SHOWCASE_PITCH) * SHOWCASE_DIST);
+    const portrait = w < h;
+    if (showcase) {
+      const distance = portrait ? Math.max(7, 3.8 / camera.aspect) : SHOWCASE_DIST;
+      base.set(0, 0.76 + Math.sin(SHOWCASE_PITCH) * distance, Math.cos(SHOWCASE_PITCH) * distance);
+    }
     else base.set(0, Math.sin(CAMERA_PITCH) * dist, Math.cos(CAMERA_PITCH) * dist);
     camera.position.copy(base);
-    camera.lookAt(0, showcase ? 0.9 : -0.3, showcase ? 0 : 0.4);
-    if (showcase) camera.setViewOffset(w, h, w * SHOWCASE_SHIFT, 0, w, h);
+    camera.lookAt(0, showcase ? 0.76 : -0.3, showcase ? 0 : 0.4);
+    if (showcase) camera.setViewOffset(w, h, portrait ? 0 : w * SHOWCASE_SHIFT, h * (portrait ? 0.17 : 0.05), w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     if (showcase) {

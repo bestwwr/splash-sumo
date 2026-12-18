@@ -16,8 +16,12 @@ export interface FighterModel {
 }
 
 const R = CONFIG.PLAYER_RADIUS;
-/** GLB fighter height in player radii (primitive elephant is ~2.4R; GLB reads smaller since it hunches, so go taller). */
-const MODEL_HEIGHT_R = 3.4;
+/** Visual standing heights in player radii. All fighters keep the same collision radius. */
+const MODEL_HEIGHT_R: Record<CharacterId, number> = {
+  elephant: 3.4,
+  turtle: 3.05,
+  monkey: 2.7,
+};
 
 // Shared geometries/materials (created once at module load, reused by every fighter).
 const geo = {
@@ -136,7 +140,7 @@ export function buildFighter(character: CharacterId, slot: number, opts: { isLoc
   if (hasModel(character)) {
     void loadModel(character).then((loaded) => {
       if (!loaded) return;
-      model = instantiate(loaded, R * MODEL_HEIGHT_R);
+      model = instantiate(loaded, R * MODEL_HEIGHT_R[character]);
       for (const child of rig.children) child.visible = false;
       rig.add(model.object);
       // No belt on the model itself; in matches the slot color moves to a ring on the ground.
@@ -162,7 +166,7 @@ export function buildFighter(character: CharacterId, slot: number, opts: { isLoc
         rig.rotation.z = Math.sin(t * 14) * 0.06;
         break;
       case "idle":
-        rig.scale.y = 1 + Math.sin(t * 2.5) * 0.02;
+        if (!model) rig.scale.y = 1 + Math.sin(t * 2.5) * 0.02;
         break;
       case "windup": {
         const k = Math.min(1, Math.max(0, t));

@@ -55,13 +55,13 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
         b.classList.add("locked");
         b.setAttribute("aria-disabled", "true");
         b.tabIndex = -1;
-        b.innerHTML = `<span class="setup-face">🔒</span><span class="setup-name">Coming soon</span>`;
+        b.innerHTML = `<span class="setup-name">Coming soon</span>`;
       } else {
         const sel = a.id === p.arena;
         b.dataset.arena = a.id;
         b.classList.toggle("selected", sel);
         b.setAttribute("aria-pressed", String(sel));
-        b.innerHTML = `<span class="setup-face">${a.emoji}</span><span class="setup-name">${a.name}</span>${
+        b.innerHTML = `<svg class="setup-face" width="1.4em" height="1em" viewBox="0 0 42 30" aria-hidden="true"><path fill="#ff853c" d="M1 29 15 9h12l14 20H1ZM16 1l4 5h-4l-4-5Zm11 0h5l-6 5h-4Z"/><path fill="#622514" d="m9 25 8-12 4 6 4-6 8 12Z"/></svg><span class="setup-name">${a.name}</span>${
           sel ? '<span class="setup-check" aria-hidden="true">✓</span>' : ""
         }`;
       }

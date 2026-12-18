@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { CharacterId } from "@splash-sumo/shared";
+import monkeyUrl from "../assets/models/monkey.glb?url";
 import elephantUrl from "../assets/models/elephant.glb?url";
+import turtleUrl from "../assets/models/turtle.glb?url";
 
 /**
  * Rigged GLB fighters (Meshy export, Mixamo skeleton, textures shrunk to 1K WebP).
@@ -17,8 +19,9 @@ interface ModelSpec {
 }
 
 const SPECS: Partial<Record<CharacterId, ModelSpec>> = {
-  // TODO: add idleClip: "Idle" once the PO re-exports with an idle animation.
-  elephant: { url: elephantUrl, walkClip: "Walking" },
+  monkey: { url: monkeyUrl, walkClip: "Walking", idleClip: "Idle" },
+  turtle: { url: turtleUrl, walkClip: "Walking", idleClip: "Idle" },
+  elephant: { url: elephantUrl, walkClip: "Walking", idleClip: "Idle" },
 };
 
 export interface LoadedModel {
@@ -47,6 +50,10 @@ export function loadModel(character: CharacterId): Promise<LoadedModel | null> {
         const walk = gltf.animations.find((a) => a.name === spec.walkClip);
         if (!walk) throw new Error(`clip "${spec.walkClip}" missing`);
         const idle = spec.idleClip ? (gltf.animations.find((a) => a.name === spec.idleClip) ?? null) : null;
+        if (idle) {
+          softenIdle(idle);
+          if (character === "elephant") plantElephantFeet(idle, gltf.scene);
+        }
         brighten(gltf.scene);
         return { scene: gltf.scene, walk, idle };
       })
@@ -57,6 +64,48 @@ export function loadModel(character: CharacterId): Promise<LoadedModel | null> {
     cache.set(character, p);
   }
   return p;
+}
+
+// The elephant's bind pose has a wide sumo stance. Meshy's staggered idle
+// crosses its feet, so lock the lower body and recenter the torso over the hips.
+function plantElephantFeet(clip: THREE.AnimationClip, scene: THREE.Group) {
+  for (const track of clip.tracks) {
+    const [name, property] = track.name.split(".");
+    if (!name) continue;
+    const bone = scene.getObjectByName(name);
+    if (!bone) continue;
+    const lower = /^mixamorig(Hips|(Left|Right)(UpLeg|Leg|Foot|Toe.*))$/.test(name);
+    if (lower) {
+      if (property === "position") bone.position.toArray(track.values);
+      if (property === "quaternion") bone.quaternion.toArray(track.values);
+      track.values = track.values.slice(0, track.getValueSize());
+      track.times = track.times.slice(0, 1);
+    } else if (property === "quaternion" && /^mixamorig(Spine.*|Neck|Head)$/.test(name)) {
+      const values = track.values;
+      const offset = new THREE.Quaternion().fromArray(values).invert().premultiply(bone.quaternion);
+      const key = new THREE.Quaternion();
+      for (let i = 0; i < values.length; i += 4) {
+        key.fromArray(values, i).premultiply(offset).toArray(values, i);
+      }
+    }
+  }
+}
+
+// Meshy's Idle looks far over both shoulders. Keep a small weight shift around
+// its starting stance so the character still faces the chosen direction.
+function softenIdle(clip: THREE.AnimationClip) {
+  for (const track of clip.tracks) {
+    const v = track.values;
+    if (track.name.endsWith(".quaternion")) {
+      const stance = new THREE.Quaternion().fromArray(v);
+      const key = new THREE.Quaternion();
+      for (let i = 4; i < v.length; i += 4) {
+        key.fromArray(v, i).slerp(stance, 0.87).toArray(v, i);
+      }
+    } else if (track.name.endsWith(".position")) {
+      for (let i = 3; i < v.length; i++) v[i] = THREE.MathUtils.lerp(v[i % 3]!, v[i]!, 0.13);
+    }
+  }
 }
 
 /** Emissive lift (0..1) from the model's own base-color texture; keeps it readable on dark tiles. */
@@ -93,10 +142,27 @@ export interface ModelInstance {
   pose(moving: boolean, t: number): void;
 }
 
+// Measure each rig once in its actual standing pose. The bind pose makes
+// crouched fighters appear shorter and places some feet below the floor.
+const standingBounds = new WeakMap<LoadedModel, THREE.Box3>();
+
+function measureStanding(model: LoadedModel, obj: THREE.Object3D): THREE.Box3 {
+  const cached = standingBounds.get(model);
+  if (cached) return cached;
+  const mixer = new THREE.AnimationMixer(obj);
+  mixer.clipAction(model.idle ?? model.walk).play();
+  mixer.update(0);
+  obj.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(obj, true);
+  mixer.stopAllAction();
+  standingBounds.set(model, bounds);
+  return bounds;
+}
+
 /** Clone a loaded model, scaled so it stands `height` tall with its feet at y=0, facing +Z. */
 export function instantiate(model: LoadedModel, height: number): ModelInstance {
   const obj = cloneSkinned(model.scene);
-  const box = new THREE.Box3().setFromObject(obj);
+  const box = measureStanding(model, obj);
   const size = box.getSize(new THREE.Vector3());
   const k = size.y > 0 ? height / size.y : 1;
   obj.scale.setScalar(k);
@@ -111,21 +177,23 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
   const idle = model.idle ? mixer.clipAction(model.idle) : null;
   walk.play();
   idle?.play();
-  let last: boolean | null = null;
+  let previousTime = -1;
+  let walkWeight = 0;
 
   return {
     object: obj,
     height,
     pose(moving, t) {
-      if (moving !== last) {
-        walk.setEffectiveWeight(moving || !idle ? 1 : 0);
-        idle?.setEffectiveWeight(moving ? 0 : 1);
-        last = moving;
+      // Crossfade over 150 ms, snapping on first display or a reset of the pose clock.
+      const step = previousTime < 0 || t < previousTime ? 1 : (t - previousTime) / 0.15;
+      previousTime = t;
+      walkWeight = moving ? Math.min(1, walkWeight + step) : Math.max(0, walkWeight - step);
+      walk.setEffectiveWeight(idle ? walkWeight : 1);
+      walk.time = moving || idle ? t % model.walk.duration : 0;
+      if (idle) {
+        idle.setEffectiveWeight(1 - walkWeight);
+        idle.time = t % idle.getClip().duration;
       }
-      // Drive time directly from the caller's clock (setPose is stateless about dt).
-      if (moving) walk.time = t % model.walk.duration;
-      else if (idle) idle.time = t % model.idle!.duration;
-      else walk.time = 0;
       mixer.update(0);
     },
   };
