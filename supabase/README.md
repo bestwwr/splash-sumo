@@ -32,16 +32,20 @@ Supabase's `auth` schema (`packages/db/test/authStub.sql`), then tests RLS and t
 ## Project settings these migrations rely on
 
 - Authentication: **anonymous sign-ins ON**, **manual linking ON**, Google provider enabled.
-- JWT signing keys: **asymmetric (ECC P-256)** current key, so the Worker verifies tokens through JWKS. Keep the
-  previous HS256 legacy key **un-revoked** while the Worker uses the legacy `service_role` key (it sends the key as a
-  Bearer token, which the new `sb_secret_` keys don't support yet).
+- JWT signing keys: **asymmetric (ECC P-256)** current key, so the Worker verifies tokens through JWKS. If the Worker
+  still uses a legacy `service_role` key (staging), keep the previous HS256 key **un-revoked** until it is switched to
+  an `sb_secret_` key.
 - URL configuration: redirect URLs for `http://localhost:5173`, the staging Worker URL, and the prod Pages URL.
 - Data API ON; "grant API access / enable RLS on new tables automatically" OFF (migrations grant and enable RLS
   themselves, matching the tests).
 
 ## Keys
 
+New Supabase projects only have publishable (`sb_publishable_…`) and secret (`sb_secret_…`) keys. The variable names
+below keep their old names: the publishable key goes in the `ANON_KEY` ones, the secret key in `SUPABASE_SERVICE_KEY`.
+
 - Client (public, protected by RLS): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, from
-  `packages/client/.env.staging.local` (git-ignored) for staging, repo variables for prod.
+  `packages/client/.env.staging.local` (git-ignored) for staging, repo variables
+  `SUPABASE_URL` and `SUPABASE_ANON_KEY` for prod.
 - Worker (secret): `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` via `wrangler secret put … --env staging`. Never in the
   client, chat or git.
