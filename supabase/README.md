@@ -5,7 +5,7 @@ Database schema, security rules and server-side functions for accounts, inventor
 | Project | Ref | Used by |
 |---|---|---|
 | `Splash Sumo Staging` (West US, Oregon) | `hvkyaputrmagapcxnpqc` | staging Worker + `pnpm deploy:staging` |
-| prod | not created yet | prod Worker + GitHub Pages |
+| `Splash Sumo` | `bdlqybmywrtndphgvzxy` | prod Worker + GitHub Pages |
 
 ## Applying migrations
 

@@ -186,6 +186,12 @@ export function buildFighter(character: CharacterId, slot: number, opts: { isLoc
         rig.rotation.z = Math.sin(t * 30) * 0.3;
         break;
     }
+    // Leaning and squashing pivot at the floor and would push the toes through it, so stand the posed
+    // model back on its lowest sole. The walk clip has its own bounce; the hop above is for primitives.
+    if (model && pose !== "fall") {
+      rig.position.y = 0;
+      rig.position.y = -model.soleY(body);
+    }
   }
   return { root, body, setPose };
 }
