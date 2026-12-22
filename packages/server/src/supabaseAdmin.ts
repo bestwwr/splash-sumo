@@ -10,7 +10,10 @@ export function createSupabaseAdmin(opts: {
 }): SupabaseAdmin {
   const base = opts.url.replace(/\/+$/, "");
   const doFetch = opts.fetch ?? fetch;
-  const auth = { apikey: opts.serviceKey, Authorization: `Bearer ${opts.serviceKey}` };
+  // New secret keys (sb_secret_…) are not JWTs and go on `apikey` only; the legacy service_role JWT needs both headers.
+  const auth: Record<string, string> = opts.serviceKey.startsWith("sb_secret_")
+    ? { apikey: opts.serviceKey }
+    : { apikey: opts.serviceKey, Authorization: `Bearer ${opts.serviceKey}` };
 
   return {
     async rpc<T>(fn: string, args: object): Promise<T> {

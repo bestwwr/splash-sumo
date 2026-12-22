@@ -13,6 +13,19 @@ describe("createSupabaseAdmin", () => {
     expect(init.body).toBe(JSON.stringify({ a: 1 }));
   });
 
+  it("sends a new-style secret key on apikey only, never as a Bearer token", async () => {
+    const f = vi.fn(async () => new Response("", { status: 200 }));
+    const admin = createSupabaseAdmin({ url: "https://x.supabase.co", serviceKey: "sb_secret_abc", fetch: f as unknown as typeof fetch });
+    await admin.rpc("keepalive", {});
+    await admin.deleteUser("u1");
+    expect(f).toHaveBeenCalledTimes(2);
+    for (const [, init] of f.mock.calls as unknown as [string, RequestInit][]) {
+      const headers = new Headers(init.headers);
+      expect(headers.get("apikey")).toBe("sb_secret_abc");
+      expect(headers.has("Authorization")).toBe(false);
+    }
+  });
+
   it("rpc throws on non-2xx", async () => {
     const f = vi.fn(async () => new Response("boom", { status: 500 }));
     const admin = createSupabaseAdmin({ url: "https://x.supabase.co", serviceKey: "svc", fetch: f as unknown as typeof fetch });
