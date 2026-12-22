@@ -10,6 +10,7 @@ describe("catalog", () => {
 
   it("describes every skill", () => {
     expect(Object.keys(SKILL_INFO).sort()).toEqual(["dash", "shell", "slam"]);
+    expect(SKILL_INFO.dash.blurb).toContain("3.5 m");
   });
 
   it("arenasForPicker pads the single volcano arena with 2 nulls", () => {
