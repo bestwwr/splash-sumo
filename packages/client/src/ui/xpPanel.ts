@@ -60,20 +60,67 @@ function lines(i: XpPanelInput): string {
   const rest = i.goalXp - i.goalsCompleted.reduce((n, g) => n + g.xp, 0);
   if (rest > 0) rows.push(["Daily goals", `+${rest}`, "xp-goal"]);
   return rows
-    .map(([l, v, c]) => `<div class="xp-line ${c}"><span>${esc(l)}</span> <span class="xp-val">${esc(v)}</span></div>`)
+    .map(([l, v, c], n) => `<div class="xp-line ${c}" style="--i:${n}"><span>${esc(l)}</span> <span class="xp-val">${esc(v)}</span></div>`)
     .join("");
 }
 
-function bar(name: string, beforeXp: number, gain: number, cap: number): string {
+/** XP gained by the player and by the fighter; the motion counts these up from zero. */
+export interface XpGains {
+  player: number;
+  fighter: number;
+}
+
+export function xpGains(i: XpPanelInput): XpGains {
+  const fighterGoalXp = i.goalsCompleted.filter((g) => g.fighter === i.fighter).reduce((s, g) => s + g.xp, 0);
+  return { player: i.breakdown.total + i.goalXp, fighter: i.breakdown.total + fighterGoalXp };
+}
+
+export interface BarView {
+  level: number;
+  capped: boolean;
+  leveledUp: boolean;
+  pct: number;
+  readout: string;
+}
+
+function barView(beforeXp: number, gain: number, cap: number): BarView {
+  const xp = beforeXp + gain;
   const was = levelFromXp(beforeXp, cap);
-  const now = levelFromXp(beforeXp + gain, cap);
-  const up = now.level > was.level;
-  const lvl = now.capped ? `Lv ${now.level} · Max` : `Lv ${now.level}`;
-  const label = up && !now.capped ? `${esc(name)} · <span class="xp-up">Level up! ${lvl}</span>` : `${esc(name)} · ${lvl}`;
-  const pct = now.capped ? 100 : Math.round((now.intoLevel / now.toNext) * 100);
-  const readout = now.capped ? "" : `${now.intoLevel} / ${now.toNext}`;
-  return `<div class="xp-bar"><div class="xp-bar-head"><span class="xp-label">${label}</span><span class="xp-readout">${readout}</span></div>
-    <div class="xp-track"><div class="xp-fill" style="width:${pct}%"></div></div></div>`;
+  const now = levelFromXp(xp, cap);
+  // levelFromXp floors; add the fraction back so the fill moves smoothly between whole points.
+  const into = now.intoLevel + (xp - Math.floor(xp));
+  return {
+    level: now.level,
+    capped: now.capped,
+    leveledUp: now.level > was.level,
+    pct: now.capped ? 100 : Math.round((into / now.toNext) * 1000) / 10,
+    readout: now.capped ? "" : `${now.intoLevel} / ${now.toNext}`,
+  };
+}
+
+export function playerBar(i: XpPanelInput, gain: number): BarView | null {
+  return i.before && barView(i.before.playerXp, gain, PLAYER_LEVEL_CAP);
+}
+
+const BAR = `<div class="xp-bar"><div class="xp-bar-head"><span class="xp-label"></span><span class="xp-readout"></span></div>
+    <div class="xp-track"><div class="xp-fill"></div></div></div>`;
+
+function paintBar(el: Element, name: string, v: BarView): void {
+  const lvl = v.capped ? `Lv ${v.level} · Max` : `Lv ${v.level}`;
+  const label = v.leveledUp && !v.capped ? `${esc(name)} · <span class="xp-up">Level up! ${lvl}</span>` : `${esc(name)} · ${lvl}`;
+  const labelEl = el.querySelector(".xp-label")!;
+  if (labelEl.innerHTML !== label) labelEl.innerHTML = label;
+  el.querySelector(".xp-readout")!.textContent = v.readout;
+  el.querySelector<HTMLElement>(".xp-fill")!.style.width = `${v.pct}%`;
+}
+
+/** Updates only the numbers and bars of a rendered panel, for the given gains so far. */
+export function paintXpPanel(el: HTMLElement, i: XpPanelInput, shown: XpGains): void {
+  el.querySelector(".xp-total")!.textContent = `+${Math.floor(shown.player)}`;
+  const [player, fighter] = el.querySelectorAll(".xp-bar");
+  if (!i.before || !player || !fighter) return;
+  paintBar(player, "Player", playerBar(i, shown.player)!);
+  paintBar(fighter, fighterName(i.fighter), barView(i.before.fighterXp, shown.fighter, HERO_LEVEL_CAP));
 }
 
 function status(state: XpPanelInput["state"]): string {
@@ -84,17 +131,10 @@ function status(state: XpPanelInput["state"]): string {
 }
 
 export function renderXpPanel(el: HTMLElement, i: XpPanelInput): void {
-  const total = i.breakdown.total + i.goalXp;
-  let bars = "";
-  if (i.before) {
-    const fighterGoalXp = i.goalsCompleted.filter((g) => g.fighter === i.fighter).reduce((s, g) => s + g.xp, 0);
-    bars =
-      bar("Player", i.before.playerXp, total, PLAYER_LEVEL_CAP) +
-      bar(fighterName(i.fighter), i.before.fighterXp, i.breakdown.total + fighterGoalXp, HERO_LEVEL_CAP);
-  }
   el.innerHTML = `
-    <div class="xp-head"><h3>XP gained</h3><span class="xp-total">+${total}</span></div>
+    <div class="xp-head"><h3>XP gained</h3><span class="xp-total"></span></div>
     <div class="xp-lines">${lines(i)}</div>
-    ${bars}
+    ${i.before ? BAR + BAR : ""}
     <p class="xp-status">${esc(status(i.state))}</p>`;
+  paintXpPanel(el, i, xpGains(i));
 }

@@ -140,6 +140,8 @@ export interface ModelInstance {
   height: number;
   /** t in seconds; moving=true plays the walk loop, false holds idle. */
   pose(moving: boolean, t: number): void;
+  /** Lowest sole height of the current pose, measured in `space` (an ancestor of `object`). */
+  soleY(space: THREE.Object3D): number;
 }
 
 // Measure each rig once in its actual standing pose. The bind pose makes
@@ -157,6 +159,38 @@ function measureStanding(model: LoadedModel, obj: THREE.Object3D): THREE.Box3 {
   mixer.stopAllAction();
   standingBounds.set(model, bounds);
   return bounds;
+}
+
+/** Share of the standing height, from the ground up, whose vertices can touch the floor in any pose. */
+const SOLE_BAND = 0.16;
+/** Sampled vertices per model: enough to follow heel and toe, cheap enough to skin on the CPU each frame. */
+const SOLE_SAMPLES = 120;
+
+interface SolePoints {
+  mesh: THREE.SkinnedMesh;
+  indices: number[];
+}
+
+/** Picks the vertices near the floor of the posed, fitted model (the feet), spread over the band. */
+function findSoles(obj: THREE.Object3D, height: number): SolePoints[] {
+  obj.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const soles: SolePoints[] = [];
+  obj.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const near: Array<{ i: number; y: number }> = [];
+    for (let i = 0; i < mesh.geometry.getAttribute("position").count; i++) {
+      const y = mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).y;
+      if (y < height * SOLE_BAND) near.push({ i, y });
+    }
+    // Lowest first, thinning out upwards: the sole matters most, the sides only when the body leans.
+    near.sort((a, b) => a.y - b.y);
+    const n = Math.min(SOLE_SAMPLES, near.length);
+    const indices = Array.from({ length: n }, (_, k) => near[Math.floor((k / n) ** 1.5 * near.length)]!.i);
+    if (n > 0) soles.push({ mesh, indices: [...new Set(indices)] });
+  });
+  return soles;
 }
 
 /** Clone a loaded model, scaled so it stands `height` tall with its feet at y=0, facing +Z. */
@@ -179,6 +213,10 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
   idle?.play();
   let previousTime = -1;
   let walkWeight = 0;
+  mixer.update(0);
+  const soles = findSoles(obj, height);
+  const toSpace = new THREE.Matrix4();
+  const point = new THREE.Vector3();
 
   return {
     object: obj,
@@ -195,6 +233,20 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
         idle.time = t % idle.getClip().duration;
       }
       mixer.update(0);
+    },
+    soleY(space) {
+      // updateMatrixWorld on the way down: only it refreshes a SkinnedMesh's bind matrix.
+      space.updateWorldMatrix(true, false);
+      space.updateMatrixWorld(true);
+      toSpace.copy(space.matrixWorld).invert();
+      let min = Infinity;
+      for (const { mesh, indices } of soles) {
+        for (const i of indices) {
+          const y = mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld).applyMatrix4(toSpace).y;
+          if (y < min) min = y;
+        }
+      }
+      return min === Infinity ? 0 : min;
     },
   };
 }

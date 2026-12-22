@@ -24,6 +24,25 @@ interface PlayerMesh {
   ring: THREE.Mesh | null;
   squashT: number;
   squashDir: THREE.Vector2;
+  /** Smoothed floor height under the fighter; null until first placed. */
+  floorY: number | null;
+}
+
+/** Neighbor tiles stand at slightly different heights; feet reach this far (m) from the fighter's center. */
+const FOOT_REACH = CONFIG.PLAYER_RADIUS * 0.85;
+/** Tiles further apart than this (m) are sinking or gone, not part of the same floor. */
+const STEP_MAX = 0.1;
+const FOOT_DIRS = Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * FOOT_REACH, Math.sin((i * Math.PI) / 3) * FOOT_REACH] as const);
+
+/** Height to stand at: the highest tile under the feet, so a taller neighbor never covers a foot. */
+export function standingHeight(groundY: (x: number, z: number) => number, x: number, z: number): number {
+  const center = groundY(x, z);
+  let top = center;
+  for (const [dx, dz] of FOOT_DIRS) {
+    const y = groundY(x + dx, z + dz);
+    if (y > top && y - center <= STEP_MAX) top = y;
+  }
+  return top;
 }
 
 // Shared by every player mesh and every match; never disposed (tiny, reused).
@@ -59,7 +78,7 @@ function buildPlayerMesh(character: CharacterId, slot: number, isLocal: boolean)
     ring.position.y = 0.03;
     root.add(ring);
   }
-  return { fighter, root, body, shadow, ring, squashT: 0, squashDir: new THREE.Vector2() };
+  return { fighter, root, body, shadow, ring, squashT: 0, squashDir: new THREE.Vector2(), floorY: null };
 }
 
 export interface PlayersView {
@@ -116,7 +135,11 @@ export function createPlayers(players: Player[], localId: string): PlayersView {
       }
       m.root.visible = true;
       m.shadow.visible = true;
-      m.root.position.y = ground;
+      // Step up at once (feet must clear the tile), settle down softly, and drop with a sinking tile.
+      const floor = standingHeight(groundY, x, z);
+      const drop = m.floorY === null ? 0 : m.floorY - floor;
+      m.floorY = drop > 0 && drop <= STEP_MAX ? floor + drop * Math.exp(-dtSec * 14) : floor;
+      m.root.position.y = m.floorY;
       m.body.rotation.z = 0;
 
       // Waddle while moving.

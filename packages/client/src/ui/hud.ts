@@ -1,7 +1,8 @@
 import { CONFIG, type MatchResult, type Player } from "@splash-sumo/shared";
 import { causeText } from "./resultsText";
 import { SLOT_COLORS } from "../render/players";
-import { renderXpPanel, type XpPanelInput } from "./xpPanel";
+import { startResultsMotion, type ResultsMotion } from "./resultsMotion";
+import type { XpPanelInput } from "./xpPanel";
 
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th"];
 
@@ -58,6 +59,7 @@ export function createHud(root: HTMLElement): Hud {
   const bannerEl = el.querySelector<HTMLDivElement>(".banner")!;
   const results = el.querySelector<HTMLDivElement>(".results")!;
   let bannerTimer = 0;
+  let motion: ResultsMotion | null = null;
   const portraitEls = new Map<string, HTMLDivElement>();
 
   return {
@@ -108,43 +110,56 @@ export function createHud(root: HTMLElement): Hud {
           ? "You win!"
           : `${ORDINAL[mine?.place ?? 4]} place`;
       const rows = result.placements
-        .map((pl) => {
+        .map((pl, i) => {
           const p = byId.get(pl.playerId)!;
           const by = pl.byId ? byId.get(pl.byId) : null;
           const cause = esc(causeText(pl.cause, by ? (by.id === localId ? "you" : by.nickname) : null));
-          return `<li class="${pl.playerId === localId ? "me" : ""}" style="--slot:${SLOT_COLORS[p.slot % 4]}">
+          return `<li class="${pl.playerId === localId ? "me" : ""}" style="--slot:${SLOT_COLORS[p.slot % 4]};--i:${result.placements.length - 1 - i}">
             <span class="place">${ORDINAL[pl.place]}</span>
             <span class="swatch">P${p.slot + 1}</span>
             <span class="rname">${esc(p.id === localId ? `${p.nickname} (you)` : p.nickname)}</span>
             <span class="cause">${cause}</span></li>`;
         })
         .join("");
+      const won = result.winnerId === localId && !result.draw;
+      const embers = won ? `<span class="embers" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360) / 14}deg;--d:${70 + ((i * 37) % 60)}px"></i>`).join("")}</span>` : "";
+      motion?.stop();
       results.innerHTML = `
-        <div class="card">
-          <h2>${title}</h2>
+        <div class="card rank-card">
+          <h2>${title}${embers}</h2>
           <p class="sub">${esc(subtitle)}</p>
           <ol>${rows}</ol>
-          <div class="actions"></div>
         </div>
-        ${xp ? '<div class="card xp-card"></div>' : ""}`;
-      const xpCard = results.querySelector<HTMLElement>(".xp-card");
-      if (xp && xpCard) renderXpPanel(xpCard, xp);
+        ${xp ? '<div class="card xp-card"></div>' : ""}
+        <div class="actions"></div>`;
       results.classList.remove("hidden", "has-nudge");
+      results.classList.toggle("with-xp", !!xp);
       const bar = results.querySelector<HTMLDivElement>(".actions")!;
       actions.forEach((a, i) => {
         const btn = document.createElement("button");
         btn.className = `btn ${i === 0 ? "primary" : "ghost"} act-${a.id}`;
-        btn.textContent = a.label;
+        if (i === 0) {
+          // The player's XP bar lives inside the main button and becomes it once full.
+          btn.classList.add("cta");
+          btn.setAttribute("aria-label", a.label);
+          btn.innerHTML = `<span class="cta-fill"></span><span class="cta-xp" aria-hidden="true"><span class="cta-name"></span><span class="cta-read"></span></span><span class="cta-label">${esc(a.label)}</span>`;
+        } else btn.textContent = a.label;
         btn.onclick = a.onClick;
         bar.appendChild(btn);
       });
-      bar.querySelector<HTMLButtonElement>("button")?.focus();
+      motion = startResultsMotion({
+        results,
+        xpCard: results.querySelector<HTMLElement>(".xp-card"),
+        xp,
+        cta: bar.querySelector<HTMLButtonElement>(".cta"),
+      });
     },
     updateXp(input) {
-      const card = results.querySelector<HTMLElement>(".xp-card");
-      if (card) renderXpPanel(card, input);
+      if (results.querySelector(".xp-card")) motion?.update(input);
     },
     hideResults() {
+      motion?.stop();
+      motion = null;
       results.classList.add("hidden");
       results.classList.remove("has-nudge");
     },
