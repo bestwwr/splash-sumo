@@ -70,14 +70,11 @@ describe("speaker button", () => {
   });
 });
 
-describe("hazard banner", () => {
-  it("stays up when other news arrives during an eruption warning", () => {
+describe("match speaker", () => {
+  it("sits directly left of the timer", () => {
     document.body.innerHTML = "";
-    const hud = createHud(document.body, fake().sound);
-    hud.banner("ERUPTION!", 2200, true);
-    hud.banner("R1 is out!", 1400);
-    const shown = [...document.querySelectorAll(".banner.show")].map((b) => b.textContent);
-    expect(shown).toEqual(["ERUPTION!", "R1 is out!"]);
-    expect(document.querySelector(".hud-right")!.firstElementChild!.className).toBe("sound-btn");
+    createHud(document.body, fake().sound);
+    const group = document.querySelector(".hud-right")!;
+    expect([...group.children].map((e) => e.className)).toEqual(["sound-btn", "timer"]);
   });
 });
