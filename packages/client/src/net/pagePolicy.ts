@@ -2,7 +2,7 @@
  * Build-time (vite.config.ts): writes the page's content security policy, a list of what the page may load and
  * talk to, into index.html. The dev server has none, because its live reload needs more.
  */
-const POSTHOG = "https://eu.i.posthog.com";
+const POSTHOG = "https://eu.i.posthog.com"; // analytics, unless VITE_POSTHOG_HOST names another address
 
 export async function pagePolicy(html: string, env: Record<string, string | undefined>): Promise<string> {
   const scripts = await Promise.all(inlineScripts(html).map(sha256));
@@ -11,7 +11,12 @@ export async function pagePolicy(html: string, env: Record<string, string | unde
     ["script-src 'self'", ...scripts].join(" "),
     "style-src 'self' 'unsafe-inline'", // the loading screen's inline <style>
     "img-src 'self' data: blob:", // blob: textures unpacked from the 3D models
-    ["connect-src 'self' data: blob:", ...serverSources(env.VITE_SERVER_URL?.trim()), ...origin(env.VITE_SUPABASE_URL), POSTHOG].join(" "),
+    [
+      "connect-src 'self' data: blob:",
+      ...serverSources(env.VITE_SERVER_URL?.trim()),
+      ...origin(env.VITE_SUPABASE_URL),
+      ...origin(env.VITE_POSTHOG_HOST?.trim() || POSTHOG),
+    ].join(" "),
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
