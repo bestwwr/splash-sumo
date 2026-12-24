@@ -57,4 +57,9 @@ describe("lobby screen", () => {
     t.root.querySelector<HTMLButtonElement>(".lobby-leave")!.click();
     expect(t.deps.onLeave).toHaveBeenCalled();
   });
+
+  it("every button has a look of its own, not the browser's light grey under light text", () => {
+    const t = make();
+    for (const b of t.root.querySelectorAll(".btn")) expect(b.matches(".primary, .ghost"), b.textContent!).toBe(true);
+  });
 });

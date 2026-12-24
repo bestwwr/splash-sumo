@@ -42,4 +42,9 @@ describe("friends screen", () => {
     t.screen.setMessage("Room not available", true);
     expect(t.root.querySelector(".friends-msg")!.textContent).toBe("Room not available");
   });
+
+  it("every button has a look of its own, not the browser's light grey under light text", () => {
+    const t = make();
+    for (const b of t.root.querySelectorAll(".btn")) expect(b.matches(".primary, .ghost"), b.textContent!).toBe(true);
+  });
 });
