@@ -75,10 +75,12 @@ const BASE = {
   SLAM_COOLDOWN_MS: 8000,
   /** Base outward speed of slam knockback, before power/endurance multipliers. */
   SLAM_KNOCK_SPEED: 4.5,
-  DASH_DISTANCE: 4,
+  /** SPEC A.5 originally 4 m, with a ×1.5 hit; lowered to rein in Ember Dash — see DECISIONS.md D-SQP-4. */
+  DASH_DISTANCE: 3.5,
   DASH_DURATION_MS: 250,
   DASH_COOLDOWN_MS: 10_000,
-  DASH_KNOCK_MULT: 1.5,
+  /** Extra shove on a dash hit. 1 = none: the dash's own speed is what makes it hit hard. */
+  DASH_KNOCK_MULT: 1.0,
   SHELL_DURATION_MS: 1500,
   SHELL_COOLDOWN_MS: 10_000,
   /** Multiplier on the full-force reflection a shelled turtle gives attackers. */
@@ -210,6 +212,10 @@ const BASE = {
   NET_RECONNECT_MS: 15_000,
   NET_EMPTY_ROOM_MS: 30_000,
   NET_MAX_HUMANS: 4,
+  /** Connections per room that have not joined (yet); one more closes the longest-waiting of them. */
+  NET_MAX_UNJOINED_CONNS: 8,
+  /** A connection that has not joined for this long is closed (the client just reconnects). */
+  NET_JOIN_TIMEOUT_MS: 15_000,
   NET_INPUT_MAX_PER_SEC: 15,
   NET_INPUT_KEEPALIVE_MS: 1000,
   NET_ABUSE_KICK_MS: 5000,
