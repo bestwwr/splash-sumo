@@ -5,6 +5,7 @@ import type { Progress } from "../src/account/progress";
 import type { Account } from "../src/account/session";
 import type { RoomHandlers } from "../src/net/roomClient";
 import type { XpPanelInput } from "../src/ui/xpPanel";
+import { fakePreview } from "./fakePreview";
 
 const progress = vi.hoisted(() => ({ queue: [] as Array<Progress | null>, calls: 0 }));
 vi.mock("../src/account/progress", () => ({
@@ -46,7 +47,7 @@ function setup() {
     port: () => null,
   } as unknown as Account;
   const flow = createOnlineFlow({
-    root, gs: {} as never, controls: {} as never, hud: hud as never,
+    root, gs: {} as never, controls: {} as never, hud: hud as never, preview: fakePreview(),
     getProfile: () => loadProfile(null, () => "Rando"), setProfile: () => {}, setIdle: () => {}, onHome: () => {},
     accessToken: async () => "tok",
     account,

@@ -5,6 +5,7 @@
 import type { CharacterId, ClientMsg, ServerMsg, StartMsg } from "@splash-sumo/shared";
 import { Phase } from "@splash-sumo/shared";
 import type { GameScene } from "../render/scene";
+import type { FighterPreview } from "../render/fighterPreview";
 import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
 import type { Nudge } from "../account/nudge";
@@ -25,6 +26,8 @@ export interface OnlineDeps {
   gs: GameScene;
   controls: Controls;
   hud: Hud;
+  /** The live fighter for the lobby portrait. */
+  preview: FighterPreview;
   getProfile(): Profile;
   setProfile(p: Profile): void;
   /** Idle arena animates behind menu screens; false while a match view is running. */
@@ -94,6 +97,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     onLeave: () => leave(),
     onPick: (c: CharacterId) => deps.setProfile({ ...deps.getProfile(), equippedFighter: c }),
     onNotice: (t) => toast(root, t),
+    preview: deps.preview,
   });
 
   function stopView() {
@@ -311,5 +315,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
       showFriends(null, false);
       void join(c);
     },
+    /** Animates the lobby's fighter preview; call each frame before the main scene renders. */
+    tick: lobby.tick,
   };
 }

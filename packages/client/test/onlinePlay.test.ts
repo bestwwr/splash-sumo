@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Phase, type ClientMsg, type ServerMsg, type StartMsg } from "@splash-sumo/shared";
+import { fakePreview } from "./fakePreview";
 import { createOnlineFlow } from "../src/game/onlinePlay";
 import { loadProfile } from "../src/meta/profile";
 import type { RoomHandlers } from "../src/net/roomClient";
@@ -49,6 +50,7 @@ function setup(over: { check?: string } = {}) {
     gs: {} as never,
     controls: {} as never,
     hud: {} as never,
+    preview: fakePreview(),
     getProfile: () => profile,
     setProfile: (p) => (profile = p),
     setIdle: vi.fn(),

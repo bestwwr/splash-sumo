@@ -1,5 +1,6 @@
 import { CHARACTER_IDS, Phase, type BotDifficulty, type CharacterId, type ClientMsg, type ServerMsg } from "@splash-sumo/shared";
 import { CATALOG, fighterFaceHtml } from "../../meta/catalog";
+import type { FighterPreview } from "../../render/fighterPreview";
 
 type LobbyMsg = Extract<ServerMsg, { t: "lobby" }>;
 
@@ -10,11 +11,15 @@ export interface LobbyDeps {
   onPick?(c: CharacterId): void;
   /** Called with a short status ("Link copied"). */
   onNotice?(text: string): void;
+  /** The live fighter shown over the local player's portrait after a pick. */
+  preview: FighterPreview;
 }
 export interface LobbyScreen {
   show(): void;
   hide(): void;
   update(lobby: LobbyMsg, you: string, code: string): void;
+  /** Animates the previewed fighter; call each frame before the main scene renders. */
+  tick(t: number): void;
 }
 
 const DIFFS: ReadonlyArray<{ id: BotDifficulty; label: string }> = [
@@ -22,6 +27,8 @@ const DIFFS: ReadonlyArray<{ id: BotDifficulty; label: string }> = [
   { id: "medium", label: "Medium" },
   { id: "hard", label: "Hard" },
 ];
+/** How long a pick is shown before the room must have confirmed it (ms); after that the confirmed fighter shows. */
+const CONFIRM_MS = 2000;
 const FINISHING = "Match finishing…";
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -53,10 +60,37 @@ export function createLobbyScreen(root: HTMLElement, deps: LobbyDeps): LobbyScre
   const wait = q<HTMLParagraphElement>(".lobby-wait");
   const note = q<HTMLParagraphElement>(".lobby-note");
   let code = "";
+  let room: { lobby: LobbyMsg; you: string } | null = null;
+  /** The local player's latest pick, shown at once while the room confirms it. */
+  let picked: CharacterId | null = null;
+  let pickTimer = 0;
+  /** The fighter in the live preview; null while the portrait shows. */
+  let live: CharacterId | null = null;
+
+  const myFighter = () => picked ?? room?.lobby.members.find((m) => m.id === room?.you)?.character;
+
+  function endPick() {
+    window.clearTimeout(pickTimer);
+    picked = null;
+  }
+
+  function endPreview() {
+    if (live) deps.preview.hide();
+    live = null;
+  }
 
   function update(lobby: LobbyMsg, you: string, c: string) {
     code = c;
+    room = { lobby, you };
     q(".lobby-code").textContent = c;
+    render();
+  }
+
+  function render() {
+    if (!room) return;
+    const { lobby, you } = room;
+    const mine = myFighter();
+    if (live !== mine) endPreview();
     // A match is still wrapping up (we joined during RESULTS): no controls until the lobby phase.
     const finishing = lobby.phase !== Phase.LOBBY;
     const isHost = lobby.hostId === you && !finishing;
@@ -76,14 +110,16 @@ export function createLobbyScreen(root: HTMLElement, deps: LobbyDeps): LobbyScre
       } else {
         if (!m.connected) d.classList.add("dim");
         if (m.id === you) d.classList.add("me");
-        d.innerHTML = `${fighterFaceHtml(m.character, "lobby-face")}<span class="lobby-name">${esc(m.nickname)}${
+        const fighter = m.id === you ? mine! : m.character;
+        d.innerHTML = `<div class="lobby-portrait">${fighterFaceHtml(fighter, "lobby-face")}</div><span class="lobby-name">${esc(m.nickname)}${
           m.id === lobby.hostId ? " · Host" : ""
         }</span>`;
+        // Same canvas every time: room updates redraw the slots without touching a running move.
+        if (m.id === you && live) d.querySelector(".lobby-portrait")!.append(deps.preview.canvas);
       }
       slots.appendChild(d);
     }
 
-    const mine = lobby.members.find((m) => m.id === you)?.character;
     fighters.innerHTML = "";
     for (const id of CHARACTER_IDS) {
       const b = document.createElement("button");
@@ -129,8 +165,24 @@ export function createLobbyScreen(root: HTMLElement, deps: LobbyDeps): LobbyScre
   fighters.addEventListener("click", (e) => {
     const id = (e.target as HTMLElement).closest<HTMLButtonElement>("button")?.dataset.fighter as CharacterId | undefined;
     if (!id) return;
+    const changed = id !== myFighter();
     deps.send({ t: "pick", character: id });
     deps.onPick?.(id);
+    // The room takes picks only while it is in the lobby phase.
+    if (room?.lobby.phase !== Phase.LOBBY) return;
+    if (!changed) {
+      if (live) deps.preview.stop();
+      return;
+    }
+    endPick();
+    picked = id;
+    pickTimer = window.setTimeout(() => {
+      endPick();
+      render();
+    }, CONFIRM_MS);
+    live = id;
+    deps.preview.show(id, true);
+    render();
   });
   diffs.addEventListener("click", (e) => {
     const id = (e.target as HTMLElement).closest<HTMLButtonElement>("button")?.dataset.diff as BotDifficulty | undefined;
@@ -146,8 +198,14 @@ export function createLobbyScreen(root: HTMLElement, deps: LobbyDeps): LobbyScre
       el.classList.remove("hidden");
     },
     hide() {
+      endPick();
+      endPreview();
       el.classList.add("hidden");
     },
     update,
+    tick(t) {
+      // Also before the first pick, so the preview's clock is current when a move starts.
+      if (!el.classList.contains("hidden")) deps.preview.tick(t);
+    },
   };
 }
