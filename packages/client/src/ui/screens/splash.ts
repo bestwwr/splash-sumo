@@ -40,7 +40,7 @@ const MARKUP = `
  * The loading screen that becomes "Tap to play". It is normally already painted by index.html before any JS runs;
  * this adopts that element (id="boot"). First click/keydown after ready() calls onContinue once.
  */
-export function createSplashScreen(root: HTMLElement, deps: { onContinue(): void }): SplashScreen {
+export function createSplashScreen(root: HTMLElement, deps: { onContinue(): void; soundButton?: HTMLElement }): SplashScreen {
   let el = document.getElementById("boot");
   if (!el) {
     el = document.createElement("div");
@@ -55,6 +55,15 @@ export function createSplashScreen(root: HTMLElement, deps: { onContinue(): void
   const status = box.querySelector<HTMLElement>(".boot-status");
   const pctText = box.querySelector<HTMLElement>(".boot-pct");
   const tipText = box.querySelector<HTMLElement>(".boot-tip-text");
+
+  // "Tap to play" with the speaker beside it.
+  const tap = box.querySelector<HTMLElement>(".splash-tap");
+  if (tap && deps.soundButton) {
+    const row = document.createElement("div");
+    row.className = "splash-row";
+    tap.before(row);
+    row.append(tap, deps.soundButton);
+  }
 
   let pct = 0;
   let isReady = false;
@@ -83,6 +92,9 @@ export function createSplashScreen(root: HTMLElement, deps: { onContinue(): void
     if (!armed) return;
     if (e instanceof KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Tab") return;
+      // Enter and Space on the speaker button belong to that button.
+      if ((e.key === "Enter" || e.key === " ") && e.target instanceof Element && e.target.closest("button")) return;
       if (e.key === "Shift" || e.key === "Control" || e.key === "Alt" || e.key === "Meta" || e.key === "CapsLock") return;
       if (e.key === "Enter" || e.key === " ") e.preventDefault();
     } else e.preventDefault();

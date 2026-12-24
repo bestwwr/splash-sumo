@@ -144,3 +144,13 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 ### D-ACC-2: match duration rounded for stats (2026-11-30)
 - **Found on staging:** sim time advances in `1000/30` ms ticks, so `durationMs` is fractional and Postgres rejected it for the integer `duration_ms` column (`22P02`), so no solo or online match saved.
 - **Chosen:** `statLines` rounds to whole ms. Regression test in `packages/shared/test/matchStats.test.ts`.
+
+## Audio (2026-12-24)
+
+### D-AUDIO-1: sound is off on the first visit, then remembered
+- **Decision (product owner):** a first visit starts muted, with a clear **Sound off** speaker beside "Tap to play". After that the game restores the player's own choice: the main switch plus separate Music and Effects switches, saved on the device (`splashsumo.sound`). "Tap to play" never unmutes a muted player.
+- **Built as:** plain Web Audio, no library (`packages/client/src/audio/`). `sound.ts` loads and plays; `matchCues.ts` turns match events into sounds; `voices.ts` allows four effects at once and lets warnings push out less important sounds. Files load after the loading screen finishes, and only for the channels that are on.
+- **Never late:** a sound that is blocked, not loaded yet or missed in the background is skipped, not queued.
+- **Never the only signal:** every danger has a visible warning; the game plays the same with sound off.
+- **Files:** AAC in `.m4a`, one format for every current browser. The music file repeats a little of its end and start around the loop, so the repeat is exact even though decoders place the first sample differently.
+- **Cost if wrong:** remove the `sound` option passed to the matches and the speaker buttons; nothing in the game reads anything from sound.

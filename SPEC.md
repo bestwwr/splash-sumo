@@ -465,6 +465,7 @@ Look: chubby low-poly animals wearing sumo belts; player-slot color on belt/outl
 - CC0 low-poly assets (Kenney, Quaternius); AI-assisted concept/UI icons.
 - Cartoony bright palette; scrolling emissive lava with subtle bubbling; bloom on high-end only; blob shadows.
 - SFX: bonk, lava sizzle/poof, rock crack, volcano rumble, lava bomb impact, rock thunk, win jingle. Upbeat tribal-drum music loop.
+- Sound is off on a first visit, then remembered with separate Music and Effects switches (D-AUDIO-1). At most 300 kB, loaded after the game is playable. Sources and licences: `docs/audio-sources.md`. Every danger is also visible: sound is never the only signal.
 
 ### A.9 Repo layout
 ```

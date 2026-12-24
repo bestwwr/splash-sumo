@@ -11,6 +11,8 @@ import type { Hud } from "../ui/hud";
 import { SKILL_INFO } from "../meta/catalog";
 import type { MatchSource } from "./matchSource";
 import type { XpPanelInput } from "../ui/xpPanel";
+import { createMatchCues } from "../audio/matchCues";
+import type { Sound } from "../audio/sound";
 
 export interface MatchViewOptions {
   subtitle: (r: MatchResult) => string;
@@ -21,6 +23,8 @@ export interface MatchViewOptions {
   /** The XP card to show with the results (read when they appear, so late updates are not lost). */
   xp?: () => XpPanelInput | undefined;
   actions: Array<{ id: string; label: string; onClick: () => void }>;
+  /** Sound effects and music (optional: the match never depends on them). */
+  sound?: Sound;
 }
 
 export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source: MatchSource, opts: MatchViewOptions) {
@@ -41,6 +45,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
   };
 
   controls.setEnabled(true);
+  const cues = opts.sound ? createMatchCues(opts.sound, localId) : null;
 
   let last = performance.now();
   let lastShown: number | string | null = null;
@@ -59,6 +64,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     window.setTimeout(() => {
       if (!running) return;
       hud.showResults(result, st.players, localId, opts.actions, opts.subtitle(result), opts.xp?.());
+      cues?.results(result);
       opts.afterResults?.();
     }, delayMs);
   }
@@ -123,6 +129,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     for (const batch of events) {
       for (const ev of batch.events) gs.skillFx.onEvent(ev, batch.state);
       handleEvents(batch.events, batch.state);
+      cues?.events(batch.events, batch.state);
     }
 
     // Rejoined into a finished match: no matchEnd event will ever arrive, so go by the state itself.
@@ -132,8 +139,10 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     const n = source.countdown();
     if (n !== lastShown) {
       hud.countdown(n);
+      cues?.countdown(n);
       lastShown = n;
     }
+    cues?.frame(state);
 
     const t = now / 1000;
     gs.arena.update(state.tiles, f.renderTimeMs, t);
@@ -170,6 +179,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
   /** Tear down this match: loop, scene objects, FX, HUD, results, input. */
   function stop() {
     running = false;
+    cues?.stop();
     cancelAnimationFrame(raf);
     gs.scene.remove(players.group);
     players.dispose();
