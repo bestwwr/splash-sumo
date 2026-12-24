@@ -6,6 +6,8 @@ import { PROTOCOL_VERSION, type ServerMsg } from "@splash-sumo/shared";
 const worker = (exports as unknown as { default: { fetch(r: Request): Promise<Response> } }).default;
 const fetchW = (path: string, init?: RequestInit) => worker.fetch(new Request(`http://example.com${path}`, init));
 
+const LIVE_SITE = "https://bestwwr.github.io";
+
 async function createRoom(): Promise<string> {
   const res = await fetchW("/rooms", { method: "POST" });
   expect(res.status).toBe(200);
@@ -15,7 +17,7 @@ async function createRoom(): Promise<string> {
 }
 
 async function openWs(code: string, v: number) {
-  const res = await fetchW(`/rooms/${code}/ws?v=${v}`, { headers: { Upgrade: "websocket" } });
+  const res = await fetchW(`/rooms/${code}/ws?v=${v}`, { headers: { Upgrade: "websocket", Origin: LIVE_SITE } });
   expect(res.status).toBe(101);
   const ws = res.webSocket!;
   ws.accept();
@@ -60,19 +62,20 @@ describe("worker", () => {
   it("CORS: reflects allowed origins, handles preflight, omits others", async () => {
     const ok = await fetchW("/health", { headers: { Origin: "https://bestwwr.github.io" } });
     expect(ok.headers.get("Access-Control-Allow-Origin")).toBe("https://bestwwr.github.io");
-    const lan = await fetchW("/health", { headers: { Origin: "http://192.168.1.5:5173" } });
-    expect(lan.headers.get("Access-Control-Allow-Origin")).toBe("http://192.168.1.5:5173");
-    const pre = await fetchW("/rooms", { method: "OPTIONS", headers: { Origin: "http://localhost:5173" } });
+    const pre = await fetchW("/rooms", { method: "OPTIONS", headers: { Origin: LIVE_SITE } });
     expect(pre.status).toBe(204);
-    expect(pre.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:5173");
-    const bad = await fetchW("/health", { headers: { Origin: "https://evil.example" } });
-    expect(bad.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(pre.headers.get("Access-Control-Allow-Origin")).toBe(LIVE_SITE);
+    // the deployed settings never allow local pages (only `pnpm dev` does)
+    for (const origin of ["https://evil.example", "http://localhost:5173", "http://192.168.1.5:5173"]) {
+      const bad = await fetchW("/health", { headers: { Origin: origin } });
+      expect(bad.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    }
   });
 
   it("CORS preflight for account endpoints: headers for allowed origins only", async () => {
-    const pre = await fetchW("/account/merge", { method: "OPTIONS", headers: { Origin: "https://splash-sumo-staging.best-ben-studio.workers.dev" } });
+    const pre = await fetchW("/account/merge", { method: "OPTIONS", headers: { Origin: LIVE_SITE } });
     expect(pre.status).toBe(204);
-    expect(pre.headers.get("Access-Control-Allow-Origin")).toBe("https://splash-sumo-staging.best-ben-studio.workers.dev");
+    expect(pre.headers.get("Access-Control-Allow-Origin")).toBe(LIVE_SITE);
     expect(pre.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, OPTIONS");
     expect(pre.headers.get("Access-Control-Allow-Headers")).toBe("Authorization, Content-Type");
     expect(pre.headers.get("Access-Control-Max-Age")).toBe("600");
@@ -96,6 +99,15 @@ describe("worker", () => {
     await waitFor((m) => m.t === "lobby");
     expect(msgs.map((m) => m.t).slice(0, 2)).toEqual(["welcome", "lobby"]);
     ws.close();
+  });
+
+  it("a room connection from another site, or without an Origin, is refused", async () => {
+    const code = await createRoom();
+    for (const headers of [{ Upgrade: "websocket", Origin: "https://evil.example" }, { Upgrade: "websocket" }] as HeadersInit[]) {
+      const res = await fetchW(`/rooms/${code}/ws?v=${PROTOCOL_VERSION}`, { headers });
+      expect(res.status).toBe(403);
+      expect(res.webSocket ?? null).toBeNull();
+    }
   });
 
   it("wrong protocol version -> error UPDATE_REQUIRED", async () => {
