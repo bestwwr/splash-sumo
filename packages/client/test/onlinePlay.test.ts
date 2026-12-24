@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Phase, type ClientMsg, type ServerMsg, type StartMsg } from "@splash-sumo/shared";
 import { createOnlineFlow } from "../src/game/onlinePlay";
 import { loadProfile } from "../src/meta/profile";
-import type { RoomHandlers } from "../src/net/roomClient";
+import { TooManyRequestsError, type RoomHandlers } from "../src/net/roomClient";
 
 const START = { t: "start", seed: 1, setups: [], countdownMs: 3000 } as unknown as StartMsg;
 const lobbyMsg = (phase: Phase): ServerMsg => ({
@@ -143,6 +143,21 @@ describe("online flow", () => {
     t.conns[0]!.handlers.onMsg({ t: "error", code: "IN_PROGRESS" });
     expect(t.el(".friends-msg").textContent).toContain("Room not available");
     expect(t.hidden(".friends-screen")).toBe(false);
+  });
+
+  it("over the request limit: create and join say to wait and stay usable", async () => {
+    const t = setup({ check: "TOO_MANY" });
+    t.api.createRoom.mockRejectedValueOnce(new TooManyRequestsError());
+    t.flow.openFriends();
+    t.el(".friends-create").click();
+    await t.tick();
+    expect(t.root.textContent).toContain("wait a minute");
+    t.flow.openFriends();
+    expect(t.root.textContent).not.toContain("wait a minute");
+    t.typeJoin("ABCD");
+    await t.tick();
+    expect(t.root.textContent).toContain("wait a minute");
+    expect(t.api.connectRoom).not.toHaveBeenCalled();
   });
 
   it("Back during an in-flight create does not connect or show lobby", async () => {

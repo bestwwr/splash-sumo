@@ -42,21 +42,26 @@ async function fetchTimeout(url: string, init: RequestInit = {}): Promise<Respon
   }
 }
 
+/** createRoom failed only because this network sent too many requests; waiting a minute helps. */
+export class TooManyRequestsError extends Error {}
+
 export async function createRoom(): Promise<string> {
   const res = await fetchTimeout(`${serverUrl().http}/rooms`, { method: "POST" });
+  if (res.status === 429) throw new TooManyRequestsError("createRoom 429");
   if (!res.ok) throw new Error(`createRoom ${res.status}`);
   const body = (await res.json()) as { code?: unknown };
   if (typeof body.code !== "string") throw new Error("createRoom: bad body");
   return body.code;
 }
 
-export type RoomCheck = "ok" | "NOT_FOUND" | "FULL" | "IN_PROGRESS" | "DOWN";
+export type RoomCheck = "ok" | "NOT_FOUND" | "FULL" | "IN_PROGRESS" | "TOO_MANY" | "DOWN";
 
 export async function checkRoom(code: string): Promise<RoomCheck> {
   try {
     const res = await fetchTimeout(`${serverUrl().http}/rooms/${encodeURIComponent(code)}`);
     if (res.status === 200) return "ok";
     if (res.status === 404) return "NOT_FOUND";
+    if (res.status === 429) return "TOO_MANY";
     if (res.status === 409) {
       const body = (await res.json().catch(() => ({}))) as { reason?: string };
       return body.reason === "FULL" ? "FULL" : "IN_PROGRESS";

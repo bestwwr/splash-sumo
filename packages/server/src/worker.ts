@@ -5,6 +5,7 @@ import { handleDelete, handleMerge, type AccountDeps } from "./account";
 import { createAppleRevoker } from "./apple";
 import { createJwtVerifier } from "./auth/jwt";
 import { allowedOrigin } from "./origins";
+import { overLimit } from "./requestLimits";
 import { adminFromEnv, runKeepAlive } from "./stats";
 
 export { MatchRoom } from "./matchRoom";
@@ -13,6 +14,9 @@ export interface Env {
   /** "on" only in local development (package.json `dev`): local pages may use the server too. */
   LOCAL_ORIGINS?: string;
   ROOMS: DurableObjectNamespace<MatchRoom>;
+  /** Request limits per network address: creating rooms and account calls / room lookups and connections. */
+  LIMIT_WRITES?: RateLimit;
+  LIMIT_ROOMS?: RateLimit;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_KEY?: string;
   APPLE_TEAM_ID?: string;
@@ -82,12 +86,16 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   if (path === "/account/merge" || path === "/account/delete") {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+    const limited = await overLimit(request, env, "account");
+    if (limited) return limited;
     const deps = accountDeps(env, ctx);
     if (!deps) return json({ error: "ACCOUNTS_OFF" }, 503);
     return path === "/account/merge" ? handleMerge(request, deps) : handleDelete(request, deps);
   }
 
   if (path === "/rooms" && request.method === "POST") {
+    const limited = await overLimit(request, env, "create");
+    if (limited) return limited;
     for (let i = 0; i < MAX_CLAIM_ATTEMPTS; i++) {
       const code = randomCode();
       const res = await env.ROOMS.getByName(code).fetch("http://room/claim", { method: "POST" });
@@ -107,10 +115,12 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       if (request.method !== "GET" || request.headers.get("Upgrade") !== "websocket") {
         return new Response("Expected WebSocket upgrade", { status: 426 });
       }
+      const limited = await overLimit(request, env, "ws");
+      if (limited) return limited;
       const v = url.searchParams.get("v") ?? "";
       return stub.fetch(`http://room/ws?v=${encodeURIComponent(v)}&expected=${PROTOCOL_VERSION}`, request);
     }
-    if (request.method === "GET") return stub.fetch("http://room/status");
+    if (request.method === "GET") return (await overLimit(request, env, "look")) ?? stub.fetch("http://room/status");
   }
 
   return json({ error: "NOT_FOUND" }, 404);
