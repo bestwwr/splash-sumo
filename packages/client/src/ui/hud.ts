@@ -18,7 +18,8 @@ export interface Hud {
   setPlayers(players: Player[], localId: string): void;
   update(players: Player[], timeMs: number, suddenDeath: boolean): void;
   countdown(n: number | "GO!" | null): void;
-  banner(text: string, ms?: number): void;
+  /** `hazard` banners have their own line, so other news never hides a warning. */
+  banner(text: string, ms?: number, hazard?: boolean): void;
   showResults(
     result: MatchResult,
     players: Player[],
@@ -46,7 +47,8 @@ export function createHud(root: HTMLElement): Hud {
     </div>
     <div class="fps"></div>
     <div class="center-text"></div>
-    <div class="banner"></div>
+    <div class="banner hazard"></div>
+    <div class="banner news"></div>
     <div class="results hidden"></div>
   `;
   root.appendChild(el);
@@ -56,9 +58,8 @@ export function createHud(root: HTMLElement): Hud {
   const timer = el.querySelector<HTMLDivElement>(".timer")!;
   const fpsEl = el.querySelector<HTMLDivElement>(".fps")!;
   const center = el.querySelector<HTMLDivElement>(".center-text")!;
-  const bannerEl = el.querySelector<HTMLDivElement>(".banner")!;
+  const banners = [".news", ".hazard"].map((c) => ({ el: el.querySelector<HTMLDivElement>(`.banner${c}`)!, timer: 0 }));
   const results = el.querySelector<HTMLDivElement>(".results")!;
-  let bannerTimer = 0;
   let motion: ResultsMotion | null = null;
   const portraitEls = new Map<string, HTMLDivElement>();
 
@@ -95,11 +96,12 @@ export function createHud(root: HTMLElement): Hud {
       void center.offsetWidth; // restart animation
       if (n !== null) center.classList.add("pop");
     },
-    banner(text, ms = 1800) {
-      bannerEl.textContent = text;
-      bannerEl.classList.add("show");
-      clearTimeout(bannerTimer);
-      bannerTimer = window.setTimeout(() => bannerEl.classList.remove("show"), ms);
+    banner(text, ms = 1800, hazard = false) {
+      const b = banners[hazard ? 1 : 0]!;
+      b.el.textContent = text;
+      b.el.classList.add("show");
+      clearTimeout(b.timer);
+      b.timer = window.setTimeout(() => b.el.classList.remove("show"), ms);
     },
     showResults(result, players, localId, actions, subtitle, xp) {
       const byId = new Map(players.map((p) => [p.id, p]));

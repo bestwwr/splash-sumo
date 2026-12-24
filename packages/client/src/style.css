@@ -315,6 +315,8 @@ html, body {
   white-space: nowrap;
 }
 .banner.show { opacity: 1; transform: translate(-50%, 0); }
+.banner.hazard { border: 2px dashed var(--lava-hot); }
+.banner.hazard.show + .news { top: calc(22% + 56px); } /* other news waits below the warning */
 
 /* ---------- Results ---------- */
 .results {
