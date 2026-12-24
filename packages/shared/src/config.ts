@@ -210,6 +210,10 @@ const BASE = {
   NET_RECONNECT_MS: 15_000,
   NET_EMPTY_ROOM_MS: 30_000,
   NET_MAX_HUMANS: 4,
+  /** Connections per room that have not joined (yet); one more closes the longest-waiting of them. */
+  NET_MAX_UNJOINED_CONNS: 8,
+  /** A connection that has not joined for this long is closed (the client just reconnects). */
+  NET_JOIN_TIMEOUT_MS: 15_000,
   NET_INPUT_MAX_PER_SEC: 15,
   NET_INPUT_KEEPALIVE_MS: 1000,
   NET_ABUSE_KICK_MS: 5000,

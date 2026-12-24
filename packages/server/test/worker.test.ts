@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { PROTOCOL_VERSION, type ServerMsg } from "@splash-sumo/shared";
+import { CONFIG, PROTOCOL_VERSION, type ServerMsg } from "@splash-sumo/shared";
 
 // `exports.default` is the Worker's default export (typed loosely by the plugin).
 const worker = (exports as unknown as { default: { fetch(r: Request): Promise<Response> } }).default;
@@ -136,5 +136,18 @@ describe("worker", () => {
     await waitFor((m) => m.t === "lobby");
     ws.send(JSON.stringify({ t: "in", pad: "x".repeat(2000) }));
     expect(await waitFor((m) => m.t === "error")).toEqual({ t: "error", code: "BAD_MESSAGE" });
+  });
+
+  it("a room keeps a bounded number of unjoined connections and its player stays connected", async () => {
+    const code = await createRoom();
+    const host = await openWs(code, PROTOCOL_VERSION);
+    host.ws.send(JSON.stringify(join));
+    await host.waitFor((m) => m.t === "lobby");
+    const first = await openWs(code, PROTOCOL_VERSION);
+    for (let i = 0; i < CONFIG.NET_MAX_UNJOINED_CONNS; i++) await openWs(code, PROTOCOL_VERSION);
+    expect(await first.waitFor((m) => m.t === "error")).toEqual({ t: "error", code: "BAD_MESSAGE" });
+    host.ws.send(JSON.stringify({ t: "diff", difficulty: "hard" }));
+    await host.waitFor((m) => m.t === "lobby" && m.difficulty === "hard");
+    host.ws.close();
   });
 });
