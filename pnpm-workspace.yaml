@@ -3,3 +3,6 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+# wrangler and the Workers test plugin still pin ws 8.21.0; remove once they use 8.23.0 or later.
+overrides:
+  "miniflare>ws": "^8.23.0"

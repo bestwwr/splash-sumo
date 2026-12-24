@@ -1,4 +1,4 @@
-import type { CharacterId, SkillId } from "@splash-sumo/shared";
+import { CONFIG, type CharacterId, type SkillId } from "@splash-sumo/shared";
 import elephantArt from "../assets/fighters/elephant.jpg";
 import monkeyArt from "../assets/fighters/monkey.jpg";
 import turtleArt from "../assets/fighters/turtle.jpg";
@@ -21,7 +21,7 @@ export const CATALOG: readonly CatalogItem[] = [
 
 export const SKILL_INFO: Record<SkillId, { name: string; blurb: string }> = {
   slam: { name: "Ground Slam", blurb: "Wind up, then blast everyone within 2 m." },
-  dash: { name: "Dash", blurb: "Burst 4 m forward and hop small gaps. Mis-aim and you splash." },
+  dash: { name: "Dash", blurb: `Burst ${CONFIG.DASH_DISTANCE} m forward and hop small gaps. Mis-aim and you splash.` },
   shell: { name: "Shell", blurb: "Hide for 1.5 s. Nothing moves you, and whoever hits you bounces off." },
 };
 
