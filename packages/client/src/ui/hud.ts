@@ -3,6 +3,8 @@ import { causeText } from "./resultsText";
 import { SLOT_COLORS } from "../render/players";
 import { startResultsMotion, type ResultsMotion } from "./resultsMotion";
 import type { XpPanelInput } from "./xpPanel";
+import { createSoundButton, createSoundControls } from "./soundControl";
+import type { Sound } from "../audio/sound";
 
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th"];
 
@@ -18,7 +20,8 @@ export interface Hud {
   setPlayers(players: Player[], localId: string): void;
   update(players: Player[], timeMs: number, suddenDeath: boolean): void;
   countdown(n: number | "GO!" | null): void;
-  banner(text: string, ms?: number): void;
+  /** `hazard` banners have their own line, so other news never hides a warning. */
+  banner(text: string, ms?: number, hazard?: boolean): void;
   showResults(
     result: MatchResult,
     players: Player[],
@@ -36,17 +39,18 @@ export interface Hud {
   setVisible(on: boolean): void;
 }
 
-export function createHud(root: HTMLElement): Hud {
+export function createHud(root: HTMLElement, sound?: Sound): Hud {
   const el = document.createElement("div");
   el.className = "hud hidden";
   el.innerHTML = `
     <div class="hud-top">
       <div class="portraits"></div>
-      <div class="timer"><span class="timer-value">1:30</span><small class="timer-label">to sudden death</small></div>
+      <div class="hud-right"><div class="timer"><span class="timer-value">1:30</span><small class="timer-label">to sudden death</small></div></div>
     </div>
     <div class="fps"></div>
     <div class="center-text"></div>
-    <div class="banner"></div>
+    <div class="banner hazard"></div>
+    <div class="banner news"></div>
     <div class="results hidden"></div>
   `;
   root.appendChild(el);
@@ -56,11 +60,16 @@ export function createHud(root: HTMLElement): Hud {
   const timer = el.querySelector<HTMLDivElement>(".timer")!;
   const fpsEl = el.querySelector<HTMLDivElement>(".fps")!;
   const center = el.querySelector<HTMLDivElement>(".center-text")!;
-  const bannerEl = el.querySelector<HTMLDivElement>(".banner")!;
+  const banners = [".news", ".hazard"].map((c) => ({ el: el.querySelector<HTMLDivElement>(`.banner${c}`)!, timer: 0 }));
   const results = el.querySelector<HTMLDivElement>(".results")!;
-  let bannerTimer = 0;
   let motion: ResultsMotion | null = null;
   const portraitEls = new Map<string, HTMLDivElement>();
+  if (sound) {
+    timer.before(createSoundButton(sound));
+    const corner = createSoundControls(sound);
+    corner.classList.add("results-sound");
+    results.after(corner); // shown together with the results (style.css)
+  }
 
   return {
     setPlayers(players, localId) {
@@ -95,11 +104,12 @@ export function createHud(root: HTMLElement): Hud {
       void center.offsetWidth; // restart animation
       if (n !== null) center.classList.add("pop");
     },
-    banner(text, ms = 1800) {
-      bannerEl.textContent = text;
-      bannerEl.classList.add("show");
-      clearTimeout(bannerTimer);
-      bannerTimer = window.setTimeout(() => bannerEl.classList.remove("show"), ms);
+    banner(text, ms = 1800, hazard = false) {
+      const b = banners[hazard ? 1 : 0]!;
+      b.el.textContent = text;
+      b.el.classList.add("show");
+      clearTimeout(b.timer);
+      b.timer = window.setTimeout(() => b.el.classList.remove("show"), ms);
     },
     showResults(result, players, localId, actions, subtitle, xp) {
       const byId = new Map(players.map((p) => [p.id, p]));

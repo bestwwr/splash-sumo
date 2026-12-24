@@ -2,11 +2,15 @@ import { CHARACTERS, HERO_LEVEL_CAP, SKILL_OF, levelFromXp } from "@splash-sumo/
 import type { Progress } from "../../account/progress";
 import { CATALOG, SKILL_INFO, fighterFaceHtml, type CatalogItem } from "../../meta/catalog";
 import { fightersForGrid, type Profile } from "../../meta/profile";
+import type { FighterPreview } from "../../render/fighterPreview";
 
 export interface InventoryDeps {
   getProfile(): Profile;
   setProfile(p: Profile): void;
-  onBack(): void;
+  /** `missedMove`: a different fighter is now equipped and the player has not seen its move here. */
+  onBack(missedMove: boolean): void;
+  /** The live fighter shown in the detail panel's portrait. */
+  preview: FighterPreview;
 }
 
 export interface InventoryScreen {
@@ -14,6 +18,8 @@ export interface InventoryScreen {
   hide(): void;
   /** Hero levels and XP bars. Null progress hides them. */
   setProgress(p: Progress | null): void;
+  /** Animates the previewed fighter; call each frame before the main scene renders. */
+  tick(t: number): void;
 }
 
 const faceOf = (item: CatalogItem, cls: string) =>
@@ -48,6 +54,9 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
   const skinsPane = q<HTMLDivElement>(".skins-pane");
 
   let selectedId = "";
+  let equippedOnEntry = "";
+  /** Fighters whose move needs no second chance on Home: main pose seen, or ended by the player. */
+  const settled = new Set<string>();
   let progress: Progress | null = null;
 
   const heroLevel = (item: CatalogItem) => levelFromXp(progress?.fighters[item.fighterId!]?.totalXp ?? 0, HERO_LEVEL_CAP);
@@ -116,11 +125,13 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
     const skill = SKILL_INFO[SKILL_OF[item.fighterId]];
     const equipped = deps.getProfile().equippedFighter === item.fighterId;
     panel.innerHTML = `
-      <div class="inv-head">${faceOf(item, "inv-big")}<div><div class="inv-title">${item.name}${progress ? ` <span class="inv-lv-pill">Lv ${heroLevel(item).level}</span>` : ""}</div><div class="inv-role">${item.role ?? ""}</div></div></div>
+      <div class="inv-head"><div class="inv-portrait">${faceOf(item, "inv-big")}</div><div><div class="inv-title">${item.name}${progress ? ` <span class="inv-lv-pill">Lv ${heroLevel(item).level}</span>` : ""}</div><div class="inv-role">${item.role ?? ""}</div></div></div>
       ${heroXpHtml(item)}
       ${bar("Power", ch.stats.power)}${bar("Agility", ch.stats.agility)}${bar("Endurance", ch.stats.endurance)}
       <div class="inv-skill"><b>${skill.name}</b> — ${skill.blurb}</div>
       <button class="btn primary inv-equip" type="button" ${equipped ? "disabled" : ""}>${equipped ? "✓ Equipped" : "Equip"}</button>`;
+    // Same canvas every time: Equip and level updates redraw the panel without touching a running move.
+    panel.querySelector(".inv-portrait")!.append(deps.preview.canvas);
   }
 
   function render() {
@@ -129,6 +140,7 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
   }
 
   function setTab(tab: "fighters" | "skins") {
+    deps.preview.stop();
     const f = tab === "fighters";
     fightersTab.classList.toggle("on", f);
     skinsTab.classList.toggle("on", !f);
@@ -142,8 +154,16 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
   grid.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.inv-cell");
     if (!b?.dataset.id) return;
+    if (b.dataset.id === selectedId) {
+      deps.preview.stop();
+      const current = cellFor(selectedId)?.fighterId;
+      if (current) settled.add(current);
+      return;
+    }
     selectedId = b.dataset.id;
     render();
+    const fighter = cellFor(selectedId)?.fighterId;
+    if (fighter) deps.preview.show(fighter, true, () => settled.add(fighter));
   });
   panel.addEventListener("click", (e) => {
     if (!(e.target as HTMLElement).closest(".inv-equip")) return;
@@ -155,22 +175,32 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
   });
   fightersTab.addEventListener("click", () => setTab("fighters"));
   skinsTab.addEventListener("click", () => setTab("skins"));
-  q<HTMLButtonElement>(".inv-back").addEventListener("click", () => deps.onBack());
+  q<HTMLButtonElement>(".inv-back").addEventListener("click", () => {
+    const { equippedFighter } = deps.getProfile();
+    deps.onBack(equippedFighter !== equippedOnEntry && !settled.has(equippedFighter));
+  });
 
   return {
     show() {
       const p = deps.getProfile();
       selectedId = CATALOG.find((c) => c.kind === "fighter" && c.fighterId === p.equippedFighter)?.id ?? "";
+      equippedOnEntry = p.equippedFighter;
+      settled.clear();
       setTab("fighters");
       render();
+      deps.preview.show(p.equippedFighter, false);
       el.classList.remove("hidden");
     },
     hide() {
+      deps.preview.hide();
       el.classList.add("hidden");
     },
     setProgress(p) {
       progress = p;
       render();
+    },
+    tick(t) {
+      if (!el.classList.contains("hidden")) deps.preview.tick(t);
     },
   };
 }

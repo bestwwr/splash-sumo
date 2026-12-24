@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import { assertProdServerUrl, assertPublicPosthogKey } from "./src/net/buildGuard.ts";
+import { addPagePolicy } from "./src/net/pagePolicy.ts";
 
 export default defineConfig(({ mode }) => {
   // process.env (CI) wins over .env files, matching Vite's own precedence.
@@ -8,6 +9,16 @@ export default defineConfig(({ mode }) => {
   assertPublicPosthogKey(env);
   return {
     base: "./",
+    plugins: [
+      {
+        name: "page-policy",
+        apply: "build",
+        transformIndexHtml: {
+          order: "post",
+          handler: (html) => addPagePolicy(html, env),
+        },
+      },
+    ],
     server: { host: true, port: 5173 },
     // three.js alone is ~500 kB minified (~150 kB gzip); well inside the 5 MB budget (§1.3).
     build: { target: "es2022", sourcemap: true, chunkSizeWarningLimit: 800 },

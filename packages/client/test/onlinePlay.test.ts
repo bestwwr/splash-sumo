@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Phase, type ClientMsg, type ServerMsg, type StartMsg } from "@splash-sumo/shared";
+import { fakePreview } from "./fakePreview";
 import { createOnlineFlow } from "../src/game/onlinePlay";
 import { loadProfile } from "../src/meta/profile";
 import { NO_ANALYTICS, type GameAnalytics } from "../src/analytics/analytics";
-import type { RoomHandlers } from "../src/net/roomClient";
+import { TooManyRequestsError, type RoomHandlers } from "../src/net/roomClient";
 
 const START = { t: "start", seed: 1, setups: [], countdownMs: 3000 } as unknown as StartMsg;
 const lobbyMsg = (phase: Phase): ServerMsg => ({
@@ -50,6 +51,7 @@ function setup(over: { check?: string; analytics?: GameAnalytics } = {}) {
     gs: {} as never,
     controls: {} as never,
     hud: {} as never,
+    preview: fakePreview(),
     getProfile: () => profile,
     setProfile: (p) => (profile = p),
     setIdle: vi.fn(),
@@ -145,6 +147,21 @@ describe("online flow", () => {
     t.conns[0]!.handlers.onMsg({ t: "error", code: "IN_PROGRESS" });
     expect(t.el(".friends-msg").textContent).toContain("Room not available");
     expect(t.hidden(".friends-screen")).toBe(false);
+  });
+
+  it("over the request limit: create and join say to wait and stay usable", async () => {
+    const t = setup({ check: "TOO_MANY" });
+    t.api.createRoom.mockRejectedValueOnce(new TooManyRequestsError());
+    t.flow.openFriends();
+    t.el(".friends-create").click();
+    await t.tick();
+    expect(t.root.textContent).toContain("wait a minute");
+    t.flow.openFriends();
+    expect(t.root.textContent).not.toContain("wait a minute");
+    t.typeJoin("ABCD");
+    await t.tick();
+    expect(t.root.textContent).toContain("wait a minute");
+    expect(t.api.connectRoom).not.toHaveBeenCalled();
   });
 
   it("Back during an in-flight create does not connect or show lobby", async () => {
@@ -266,5 +283,11 @@ describe("online analytics", () => {
     await t2.tick();
     t2.conns[0]!.handlers.onMsg({ t: "error", code: "FULL" });
     expect(late.joinFailed.mock.calls).toEqual([["link", "full"]]);
+
+    const busy = spies();
+    const t3 = setup({ analytics: busy, check: "TOO_MANY" });
+    t3.flow.joinCode("ABCD");
+    await t3.tick();
+    expect(busy.joinFailed.mock.calls).toEqual([["link", "too_many"]]);
   });
 });

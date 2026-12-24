@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIG, MAX_ACCESS_TOKEN_LENGTH } from "@splash-sumo/shared";
-import { checkRoom, connectRoom, createRoom, playerToken, serverUrl } from "../src/net/roomClient";
+import { TooManyRequestsError, checkRoom, connectRoom, createRoom, playerToken, serverUrl } from "../src/net/roomClient";
 
 class FakeWS {
   static instances: FakeWS[] = [];
@@ -52,6 +52,14 @@ describe("checkRoom / createRoom", () => {
   afterEach(() => vi.unstubAllGlobals());
   const fetchWith = (status: number, body: unknown) =>
     vi.stubGlobal("fetch", vi.fn(async () => ({ status, ok: status < 300, json: async () => body })));
+
+  it("429 is reported apart from other failures", async () => {
+    fetchWith(429, { error: "TOO_MANY_REQUESTS" });
+    expect(await checkRoom("ABCD")).toBe("TOO_MANY");
+    await expect(createRoom()).rejects.toBeInstanceOf(TooManyRequestsError);
+    fetchWith(503, {});
+    await expect(createRoom()).rejects.not.toBeInstanceOf(TooManyRequestsError);
+  });
 
   it("maps 200/404/409 and network errors", async () => {
     fetchWith(200, { ok: true });

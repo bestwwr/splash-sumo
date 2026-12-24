@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CONFIG, type CharacterId } from "@splash-sumo/shared";
-import { hasModel, instantiate, loadModel, type ModelInstance } from "./fighterModels";
+import { hasModel, instantiate, loadModel, type JointTurn, type ModelInstance } from "./fighterModels";
 
 /** Slot colors (belt + outline). Paired with slot numbers in the HUD so color is never the only cue. */
 export const SLOT_COLORS = ["#ff4d4d", "#3fa7ff", "#5bd85b", "#ffd23f"] as const;
@@ -11,8 +11,8 @@ export interface FighterModel {
   root: THREE.Group;
   /** Facing/scale target for the renderer; contains the animated rig. */
   body: THREE.Group;
-  /** t: seconds for looping poses (idle/walk), 0..1 progress for windup, ignored otherwise. */
-  setPose(pose: FighterPose, t: number): void;
+  /** t: seconds for looping poses (idle/walk), 0..1 progress for windup, ignored otherwise. `turns` add to the pose (selectionMoves.ts). */
+  setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>): void;
 }
 
 const R = CONFIG.PLAYER_RADIUS;
@@ -153,8 +153,8 @@ export function buildFighter(character: CharacterId, slot: number, opts: { isLoc
     });
   }
 
-  function setPose(pose: FighterPose, t: number) {
-    model?.pose(pose === "walk", t);
+  function setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>) {
+    model?.pose(pose === "walk", t, turns);
     rig.position.set(0, 0, 0);
     rig.rotation.set(0, 0, 0);
     rig.scale.set(1, 1, 1);

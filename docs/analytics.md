@@ -19,7 +19,7 @@ Only when **both** are true: a PostHog project key was given to the build, and t
 | `invite_opened` | The game was opened through an invite link | none |
 | `room_created` | The player made a room | none |
 | `room_joined` | The server let the player into a room | `via` (create/link/code) |
-| `room_join_failed` | They could not get in | `via`, `reason` (full/in_progress/not_found/down) |
+| `room_join_failed` | They could not get in | `via`, `reason` (full/in_progress/not_found/too_many/down) |
 | `match_start` | A match started for this player, solo or online | `mode`, `character`, `bot_difficulty`, `humans_count`, `bots_count`, `match_number`, `is_rematch`, `via_invite` |
 | `match_end` | The player's results appeared | the match facts above without `is_rematch` and `via_invite`, plus `placement`, `draw`, `eliminated_by`, `duration_ms`, `winner_is_bot`, `fps_avg`, `fps_p10`, `skills_used`, `rocks_thrown`, `rocks_hit` |
 | `rematch_clicked` | Play again was tapped | `mode` |

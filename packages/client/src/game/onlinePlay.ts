@@ -5,11 +5,12 @@
 import type { CharacterId, ClientMsg, ServerMsg, StartMsg } from "@splash-sumo/shared";
 import { Phase } from "@splash-sumo/shared";
 import type { GameScene } from "../render/scene";
+import type { FighterPreview } from "../render/fighterPreview";
 import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
 import type { Nudge } from "../account/nudge";
 import type { Profile } from "../meta/profile";
-import { checkRoom, connectRoom, createRoom, playerToken, type RoomConnection } from "../net/roomClient";
+import { checkRoom, connectRoom, createRoom, TooManyRequestsError, playerToken, type RoomConnection } from "../net/roomClient";
 import { NetSource } from "../net/netSource";
 import { createFriendsScreen } from "../ui/screens/friends";
 import { createLobbyScreen } from "../ui/screens/lobby";
@@ -18,6 +19,7 @@ import { runMatchView } from "./matchView";
 import type { Account } from "../account/session";
 import { fetchProgress } from "../account/progress";
 import type { XpPanelInput } from "../ui/xpPanel";
+import type { Sound } from "../audio/sound";
 import type { GameAnalytics, MatchInfo } from "../analytics/analytics";
 import type { JoinFailure, RoomVia } from "../analytics/events";
 import { cachedProgress, previewXp, primeXpCache, setCachedProgress, settleOnlineXp, xpEnabled } from "./xpPreview";
@@ -27,6 +29,8 @@ export interface OnlineDeps {
   gs: GameScene;
   controls: Controls;
   hud: Hud;
+  /** The live fighter for the lobby portrait. */
+  preview: FighterPreview;
   getProfile(): Profile;
   setProfile(p: Profile): void;
   /** Idle arena animates behind menu screens; false while a match view is running. */
@@ -39,6 +43,7 @@ export interface OnlineDeps {
   nudge?: Nudge;
   /** XP on the results screen (omitted/off: no XP card). */
   account?: Account;
+  sound?: Sound;
   analytics?: GameAnalytics;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
@@ -56,8 +61,9 @@ export interface OnlineApi {
 const ONLINE_XP_LOOK_MS = 2000;
 const ONLINE_XP_RETRY_MS = 5000;
 const UNAVAILABLE = "Room not available — create your own room";
-const JOIN_FAILURE = { FULL: "full", IN_PROGRESS: "in_progress", NOT_FOUND: "not_found", DOWN: "down" } as const satisfies Record<string, JoinFailure>;
+const JOIN_FAILURE = { FULL: "full", IN_PROGRESS: "in_progress", NOT_FOUND: "not_found", TOO_MANY: "too_many", DOWN: "down" } as const satisfies Record<string, JoinFailure>;
 const DOWN = "Online play is down or busy — try Quick Play";
+const TOO_MANY = "Too many tries on this network — wait a minute";
 
 export function createOnlineFlow(deps: OnlineDeps) {
   const { root, gs, controls, hud } = deps;
@@ -101,6 +107,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     onLeave: () => leave(),
     onPick: (c: CharacterId) => deps.setProfile({ ...deps.getProfile(), equippedFighter: c }),
     onNotice: (t) => toast(root, t),
+    preview: deps.preview,
   });
 
   function stopView() {
@@ -166,6 +173,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     if (match) deps.analytics?.matchStart(match);
     view = api.runMatchView(gs, controls, hud, source, {
       subtitle: () => "Online match",
+      sound: deps.sound,
       xp: () => xp ?? undefined,
       onResult: (r, perf) => {
         const winnerIsBot = s.setups.find((p) => p.id === r.winnerId)?.isBot === true;
@@ -308,10 +316,10 @@ export function createOnlineFlow(deps: OnlineDeps) {
       deps.analytics?.roomCreated();
       via = "create";
       enter(c);
-    } catch {
+    } catch (e) {
       if (g !== gen) return;
       friends.setBusy(false);
-      friends.setMessage(DOWN, true);
+      friends.setMessage(e instanceof TooManyRequestsError ? TOO_MANY : DOWN, true);
     }
   }
 
@@ -327,7 +335,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     else {
       deps.analytics?.joinFailed(via, JOIN_FAILURE[r]);
       friends.setBusy(false);
-      friends.setMessage(r === "DOWN" ? DOWN : UNAVAILABLE, true);
+      friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : UNAVAILABLE, true);
     }
   }
 
@@ -340,5 +348,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
       showFriends(null, false);
       void join(c, "link");
     },
+    /** Animates the lobby's fighter preview; call each frame before the main scene renders. */
+    tick: lobby.tick,
   };
 }

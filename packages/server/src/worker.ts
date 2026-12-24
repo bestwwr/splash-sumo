@@ -4,12 +4,19 @@ import type { MatchRoom } from "./matchRoom";
 import { handleDelete, handleMerge, type AccountDeps } from "./account";
 import { createAppleRevoker } from "./apple";
 import { createJwtVerifier } from "./auth/jwt";
+import { allowedOrigin } from "./origins";
+import { overLimit } from "./requestLimits";
 import { adminFromEnv, runKeepAlive } from "./stats";
 
 export { MatchRoom } from "./matchRoom";
 
 export interface Env {
+  /** "on" only in local development (package.json `dev`): local pages may use the server too. */
+  LOCAL_ORIGINS?: string;
   ROOMS: DurableObjectNamespace<MatchRoom>;
+  /** Request limits per network address: creating rooms and account calls / room lookups and connections. */
+  LIMIT_WRITES?: RateLimit;
+  LIMIT_ROOMS?: RateLimit;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_KEY?: string;
   APPLE_TEAM_ID?: string;
@@ -25,22 +32,7 @@ export interface Env {
 
 const MAX_CLAIM_ATTEMPTS = 5;
 
-const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
-  /^https:\/\/bestwwr\.github\.io$/,
-  /^https:\/\/splash-sumo-staging\.best-ben-studio\.workers\.dev$/,
-  /^http:\/\/localhost(:\d+)?$/,
-  /^http:\/\/127\.0\.0\.1(:\d+)?$/,
-  /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-  /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-  /^http:\/\/172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-];
-
-function allowedOrigin(origin: string | null): string | null {
-  return origin !== null && ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin)) ? origin : null;
-}
-
-function withCors(res: Response, origin: string | null): Response {
-  const allowed = allowedOrigin(origin);
+function withCors(res: Response, allowed: string | null): Response {
   if (allowed === null || res.status === 101) return res;
   const out = new Response(res.body, res);
   out.headers.set("Access-Control-Allow-Origin", allowed);
@@ -82,6 +74,15 @@ function randomCode(): string {
   });
 }
 
+/** The room code in a URL segment, or null if it is not one (malformed percent codes included). */
+function roomCodeFrom(segment: string): string | null {
+  try {
+    return normalizeRoomCode(decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
+}
+
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -90,12 +91,16 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   if (path === "/account/merge" || path === "/account/delete") {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+    const limited = await overLimit(request, env, "account");
+    if (limited) return limited;
     const deps = accountDeps(env, ctx);
     if (!deps) return json({ error: "ACCOUNTS_OFF" }, 503);
     return path === "/account/merge" ? handleMerge(request, deps) : handleDelete(request, deps);
   }
 
   if (path === "/rooms" && request.method === "POST") {
+    const limited = await overLimit(request, env, "create");
+    if (limited) return limited;
     for (let i = 0; i < MAX_CLAIM_ATTEMPTS; i++) {
       const code = randomCode();
       const res = await env.ROOMS.getByName(code).fetch("http://room/claim", { method: "POST" });
@@ -106,17 +111,21 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   const m = /^\/rooms\/([^/]+)(\/ws)?$/.exec(path);
   if (m) {
-    const code = normalizeRoomCode(decodeURIComponent(m[1]!));
+    const code = roomCodeFrom(m[1]!);
     if (code === null) return json({ error: "NOT_FOUND" }, 404);
     const stub = env.ROOMS.getByName(code);
     if (m[2]) {
+      // Browsers always send Origin with a WebSocket, and CORS does not cover it.
+      if (allowedOrigin(request, env.LOCAL_ORIGINS) === null) return json({ error: "FORBIDDEN" }, 403);
       if (request.method !== "GET" || request.headers.get("Upgrade") !== "websocket") {
         return new Response("Expected WebSocket upgrade", { status: 426 });
       }
+      const limited = await overLimit(request, env, "ws");
+      if (limited) return limited;
       const v = url.searchParams.get("v") ?? "";
       return stub.fetch(`http://room/ws?v=${encodeURIComponent(v)}&expected=${PROTOCOL_VERSION}`, request);
     }
-    if (request.method === "GET") return stub.fetch("http://room/status");
+    if (request.method === "GET") return (await overLimit(request, env, "look")) ?? stub.fetch("http://room/status");
   }
 
   return json({ error: "NOT_FOUND" }, 404);
@@ -124,9 +133,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const origin = request.headers.get("Origin");
+    const allowed = allowedOrigin(request, env.LOCAL_ORIGINS);
     if (request.method === "OPTIONS") {
-      const allowed = allowedOrigin(origin);
       if (allowed === null) return new Response(null, { status: 204 });
       return new Response(null, {
         status: 204,
@@ -139,7 +147,7 @@ export default {
         },
       });
     }
-    return withCors(await route(request, env, ctx), origin);
+    return withCors(await route(request, env, ctx), allowed);
   },
   /** Daily cron (prod): keeps the Supabase project from pausing. */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

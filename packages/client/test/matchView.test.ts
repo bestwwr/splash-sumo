@@ -15,7 +15,8 @@ const setups: PlayerSetup[] = [
 ];
 const RESULT = { winnerId: "p1", placements: [] } as unknown as MatchResult;
 
-function harness(localId: string, state: MatchState, events: Array<{ events: unknown[]; state: MatchState }> = [], onResult?: (r: MatchResult, perf: unknown) => void) {
+/** The source hands over all `events` on the first frame, or one entry per frame with `spread`. */
+function harness(localId: string, state: MatchState, events: Array<{ events: unknown[]; state: MatchState }> = [], spread = false, onResult?: (r: MatchResult, perf: unknown) => void) {
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => (frames.push(cb), frames.length));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
@@ -36,7 +37,7 @@ function harness(localId: string, state: MatchState, events: Array<{ events: unk
   const queue = [...events];
   const source: MatchSource = {
     localId,
-    advance: () => queue.splice(0) as never,
+    advance: () => queue.splice(0, spread ? 1 : queue.length) as never,
     frame: () => ({ prev: state, cur: state, alpha: 1, renderTimeMs: 0 }),
     countdown: () => null,
     dispose: vi.fn(),
@@ -88,6 +89,46 @@ describe("matchView", () => {
     h.view.stop();
   });
 
+  describe("camera and vibration", () => {
+    const hit = (attackerId: string, victimId: string) => ({ type: "hit", attackerId, victimId, strength: 12, dirX: 1, dirZ: 0 });
+    /** Plays one event list per 16 ms frame. */
+    function play(...perFrame: unknown[][]) {
+      const vibrate = vi.fn();
+      vi.stubGlobal("navigator", { vibrate });
+      const st = createMatch(1, setups);
+      const h = harness("p1", st, perFrame.map((events) => ({ events, state: st })), true);
+      perFrame.forEach(() => h.frame());
+      h.view.stop();
+      return { shake: h.gs.shake, bonk: h.gs.fx.bonk, vibrate };
+    }
+
+    it("a bump never moves the camera; the spark still shows it", () => {
+      const r = play([hit("p1", "p2")], [hit("p2", "p1")]);
+      expect(r.shake).not.toHaveBeenCalled();
+      expect(r.bonk).toHaveBeenCalledTimes(2);
+    });
+
+    it("edge shrink, the eruption and another player's fall do not move the camera", () => {
+      const r = play([{ type: "edgeShrink", ring: 5 }], [{ type: "eruptionIncoming", targets: [] }], [{ type: "eliminated", playerId: "p2" }]);
+      expect(r.shake).not.toHaveBeenCalled();
+    });
+
+    it("your own fall and sudden death do", () => {
+      const r = play([{ type: "eliminated", playerId: "p1" }], [{ type: "suddenDeath" }]);
+      expect(r.shake.mock.calls).toEqual([["fall"], ["suddenDeath"]]);
+    });
+
+    it("a run of bumps gives one short pulse about every half second", () => {
+      const r = play(...Array.from({ length: 63 }, () => [hit("p1", "p2")])); // 63 frames: 1 s
+      expect(r.vibrate.mock.calls).toEqual([[25], [25]]);
+    });
+
+    it("bumps between others do not vibrate; your own fall always does", () => {
+      const r = play([hit("p2", "p2")], [hit("p1", "p2")], [{ type: "eliminated", playerId: "p1" }]);
+      expect(r.vibrate.mock.calls).toEqual([[25], [[60, 40, 90]]]);
+    });
+  });
+
   it("hands over the match's frame rate and the local player's skill and rock counts", () => {
     const st: MatchState = { ...createMatch(1, setups), phase: Phase.PLAYING };
     const onResult = vi.fn();
@@ -101,7 +142,7 @@ describe("matchView", () => {
         { type: "rockImpact", fromId: "p1", x: 0, z: 0, hitIds: [] },
         { type: "matchEnd", result: RESULT },
       ],
-    }], onResult);
+    }], false, onResult);
     h.frame();
     expect(onResult).toHaveBeenCalledTimes(1);
     expect(onResult).toHaveBeenCalledWith(RESULT, { fpsAvg: expect.any(Number), fpsP10: expect.any(Number), skillsUsed: 1, rocksThrown: 1, rocksHit: 1 });

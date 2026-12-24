@@ -7,7 +7,7 @@ import type { BotDifficulty, CharacterId, StatCause } from "@splash-sumo/shared"
 export type GameMode = "solo" | "online";
 /** How a player got into a room: made it, followed an invite link, or typed the code. */
 export type RoomVia = "create" | "link" | "code";
-export type JoinFailure = "full" | "in_progress" | "not_found" | "down";
+export type JoinFailure = "full" | "in_progress" | "not_found" | "too_many" | "down";
 
 interface MatchProps {
   mode: GameMode;
