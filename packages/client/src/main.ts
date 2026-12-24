@@ -31,6 +31,8 @@ import { beginAppleDelete, hasAppleIdentity } from "./account/appleDelete";
 import { logOutAndReset, onDeviceReset } from "./account/deviceReset";
 import { serverUrl } from "./net/roomClient";
 import { runBoot } from "./game/boot";
+import { createPageSound } from "./audio/sound";
+import { createSoundButton, createSoundControls } from "./ui/soundControl";
 
 // Must run before anything below reads storage (the game was renamed from Lava Sumo).
 try {
@@ -59,8 +61,6 @@ const tiles = createTiles();
 const gs = createScene(canvas, tiles.length);
 const controls = createControls(ui);
 controls.setEnabled(false);
-const hud = createHud(ui);
-
 // --- Profile (device-only; localStorage may be unavailable) ---
 let profileStore: Storage | null = null;
 try {
@@ -68,6 +68,9 @@ try {
 } catch {
   profileStore = null;
 }
+// Off on the first visit; afterwards whatever the player last chose on this device.
+const sound = createPageSound(profileStore);
+const hud = createHud(ui, sound);
 let profile: Profile = loadProfile(profileStore, defaultRandomNick);
 saveProfile(profileStore, profile);
 /** Device-only apply (used by the server sync itself, so it never echoes back). */
@@ -98,6 +101,7 @@ function startMatch() {
     account,
     soloQueue,
     nudge,
+    sound,
     onHome: () => {
       idleActive = true;
       homeActive = true;
@@ -137,6 +141,7 @@ const home = createHomeScreen(ui, {
     dailyGoals.show(lastDaily);
   },
   onProfile: () => openProfile(backToHome),
+  soundControls: createSoundControls(sound),
   accountBadge: () => {
     const s = account.state();
     if (s.status !== "ready") return "";
@@ -216,6 +221,7 @@ const clearProfileParam = (u: string): string => {
   return `${x.pathname}${x.search}${x.hash}`;
 };
 const profileScreen = createProfileScreen(ui, {
+  soundButton: createSoundButton(sound),
   account,
   storage: profileStore,
   appleLogin: accountCfg?.appleLogin ?? false,
@@ -306,6 +312,7 @@ const online = createOnlineFlow({
   accessToken: () => account.accessToken(),
   account,
   nudge,
+  sound,
   root: ui,
   gs,
   controls,
@@ -365,8 +372,10 @@ if (new URLSearchParams(location.search).has("room")) {
 const openProfileOnBoot = new URLSearchParams(location.search).get("profile") === "1";
 if (openProfileOnBoot) replaceUrl(location.pathname + location.search + location.hash);
 const splash = createSplashScreen(ui, {
+  soundButton: createSoundButton(sound, { text: true }),
   onContinue: () => {
     splash.hide();
+    sound.unlock();
     if (openProfileOnBoot) {
       idleActive = true;
       openProfile(backToHome, loginOutcome);
@@ -385,7 +394,10 @@ mountEnvBadge(document.body);
 splash.show();
 // Captured before supabase-js runs, so the provider's return params are read as they arrived.
 const returnUrl = new URL(location.href);
-void runBoot(gs, splash);
+// Audio waits for the finished loading screen, so it never slows the game down.
+void runBoot(gs, splash).then(() => sound.gameReady());
+// The other menus carry the speaker at the right end of their top bar.
+for (const bar of ui.querySelectorAll(".setup-top, .inv-top, .friends-top, .lobby-top, .dg-top")) bar.append(createSoundButton(sound));
 // Not awaited: the loading screen must never wait on the account service.
 account.start();
 resumeLoginOnce(returnUrl);

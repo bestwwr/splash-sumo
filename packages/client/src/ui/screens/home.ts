@@ -27,6 +27,8 @@ export interface HomeDeps {
   onProfile(): void;
   /** Short account label for the Profile button: "Guest", "Saved", or "" when accounts are unavailable. */
   accountBadge(): string;
+  /** Speaker and sound settings, shown beside the Profile button. */
+  soundControls?: HTMLElement;
 }
 
 export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen {
@@ -41,7 +43,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
       <input class="nick-input hidden" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nickname" />
       <button class="chip change-chip" type="button">Change fighter</button>
     </div>
-    <button class="profile-btn" type="button" aria-label="Open your profile"><span class="pb-initial" aria-hidden="true"></span><span>Profile</span><span class="pb-lv hidden"></span><span class="pb-badge"></span></button>
+    <div class="home-top"><button class="profile-btn" type="button" aria-label="Open your profile"><span class="pb-initial" aria-hidden="true"></span><span>Profile</span><span class="pb-lv hidden"></span><span class="pb-badge"></span></button></div>
     <div class="home-menu">
       <button class="btn primary quick" type="button">Quick Play</button>
       <button class="btn ghost goals-btn hidden" type="button"><span>Daily goals</span> <span class="goals-count"></span><span class="fw-pill hidden">First win ×2</span></button>
@@ -60,6 +62,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   const goalsBtn = q<HTMLButtonElement>(".goals-btn");
   const goalsCount = q<HTMLSpanElement>(".goals-count");
   const fwPill = q<HTMLSpanElement>(".fw-pill");
+  if (deps.soundControls) q(".home-top").prepend(deps.soundControls);
   let progress: Progress | null = null;
   let daily: Daily | null = null;
 

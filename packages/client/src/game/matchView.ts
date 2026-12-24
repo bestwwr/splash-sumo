@@ -11,6 +11,11 @@ import type { Hud } from "../ui/hud";
 import { SKILL_INFO } from "../meta/catalog";
 import type { MatchSource } from "./matchSource";
 import type { XpPanelInput } from "../ui/xpPanel";
+import { createMatchCues } from "../audio/matchCues";
+import type { Sound } from "../audio/sound";
+
+/** Bumps come in quick runs: the phone gives at most one short pulse in this time (ms). */
+const BUMP_PULSE_GAP_MS = 500;
 
 export interface MatchViewOptions {
   subtitle: (r: MatchResult) => string;
@@ -21,6 +26,8 @@ export interface MatchViewOptions {
   /** The XP card to show with the results (read when they appear, so late updates are not lost). */
   xp?: () => XpPanelInput | undefined;
   actions: Array<{ id: string; label: string; onClick: () => void }>;
+  /** Sound effects and music (optional: the match never depends on them). */
+  sound?: Sound;
 }
 
 export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source: MatchSource, opts: MatchViewOptions) {
@@ -41,8 +48,10 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
   };
 
   controls.setEnabled(true);
+  const cues = opts.sound ? createMatchCues(opts.sound, localId) : null;
 
   let last = performance.now();
+  let lastPulse = -Infinity;
   let lastShown: number | string | null = null;
   let running = true;
   let raf = 0;
@@ -59,6 +68,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     window.setTimeout(() => {
       if (!running) return;
       hud.showResults(result, st.players, localId, opts.actions, opts.subtitle(result), opts.xp?.());
+      cues?.results(result);
       opts.afterResults?.();
     }, delayMs);
   }
@@ -73,8 +83,8 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
           gs.fx.bonk(mid, e.strength);
           players.squash(a.id, v.x - a.x, v.z - a.z);
           players.squash(v.id, a.x - v.x, a.z - v.z);
-          if (a.id === localId || v.id === localId) {
-            gs.shake(0.12 + Math.min(0.25, e.strength * 0.02));
+          if ((a.id === localId || v.id === localId) && last - lastPulse >= BUMP_PULSE_GAP_MS) {
+            lastPulse = last;
             navigator.vibrate?.(25);
           }
           break;
@@ -82,27 +92,24 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
         case "eliminated": {
           const p = state.players.find((q) => q.id === e.playerId)!;
           gs.fx.poof(new THREE.Vector3(p.x, 0, p.z));
-          gs.shake(0.15);
           if (p.id === localId) {
+            gs.shake("fall");
             navigator.vibrate?.([60, 40, 90]);
             hud.banner("You fell in the lava!", 2200);
           } else hud.banner(`${p.nickname} is out!`, 1400);
           break;
         }
-        case "edgeShrink":
-          gs.shake(0.06);
-          break;
         case "eruptionIncoming":
-          hud.banner("ERUPTION! Get out of the circles!", 2200);
-          gs.shake(0.1);
+          hud.banner("ERUPTION! Get out of the circles!", 2200, true);
           break;
         case "suddenDeath":
           hud.banner("SUDDEN DEATH!", 2200);
-          gs.shake(0.3);
+          gs.shake("suddenDeath");
           break;
         case "matchEnd":
           scheduleResults(e.result, state, CONFIG.RESULTS_DELAY_MS);
           break;
+        case "edgeShrink":
         case "fall":
           break;
       }
@@ -123,6 +130,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     for (const batch of events) {
       for (const ev of batch.events) gs.skillFx.onEvent(ev, batch.state);
       handleEvents(batch.events, batch.state);
+      cues?.events(batch.events, batch.state);
     }
 
     // Rejoined into a finished match: no matchEnd event will ever arrive, so go by the state itself.
@@ -132,8 +140,10 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     const n = source.countdown();
     if (n !== lastShown) {
       hud.countdown(n);
+      cues?.countdown(n);
       lastShown = n;
     }
+    cues?.frame(state);
 
     const t = now / 1000;
     gs.arena.update(state.tiles, f.renderTimeMs, t);
@@ -170,6 +180,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
   /** Tear down this match: loop, scene objects, FX, HUD, results, input. */
   function stop() {
     running = false;
+    cues?.stop();
     cancelAnimationFrame(raf);
     gs.scene.remove(players.group);
     players.dispose();

@@ -91,6 +91,8 @@ interface ConnState {
   windowStart: number;
   windowCount: number;
   overSince: number | null;
+  /** When this connection opened or its player left; only meaningful while `member` is null. */
+  unseatedSince: number;
 }
 
 export class RoomLogic {
@@ -100,7 +102,7 @@ export class RoomLogic {
   private readonly conns = new Map<ConnId, ConnState>();
   /** Starts at construction (a never-joined room dies too); cleared on join, restarted when the last human leaves. */
   private emptySince: number | null;
-  /** Last message from any connection; bounds the life of idle LOBBY/RESULTS rooms. */
+  /** Last message from a seated player; bounds the life of idle LOBBY/RESULTS rooms. */
   private lastActivityAt: number;
 
   private state: MatchState | null = null;
@@ -175,9 +177,25 @@ export class RoomLogic {
 
   // ---- connection lifecycle ----
 
-  connect(conn: ConnId, _nowMs: number): Outgoing[] {
-    this.conns.set(conn, { member: null, windowStart: 0, windowCount: 0, overSince: null });
-    return [];
+  /** Seated players (and their reconnects) are never refused: only the oldest unjoined connection gives way. */
+  connect(conn: ConnId, nowMs: number): Outgoing[] {
+    this.conns.set(conn, { member: null, windowStart: 0, windowCount: 0, overSince: null, unseatedSince: nowMs });
+    const unjoined = [...this.conns].filter(([, cs]) => cs.member === null);
+    if (unjoined.length <= CONFIG.NET_MAX_UNJOINED_CONNS) return [];
+    const [oldest] = unjoined.reduce((a, b) => (b[1].unseatedSince < a[1].unseatedSince ? b : a));
+    this.conns.delete(oldest);
+    return [{ close: oldest, code: "BAD_MESSAGE" }]; // not final for the client: it reconnects
+  }
+
+  /** Close connections that still have not joined after NET_JOIN_TIMEOUT_MS. The adapter calls this regularly. */
+  dropUnjoined(nowMs: number): Outgoing[] {
+    const out: Outgoing[] = [];
+    for (const [conn, cs] of this.conns) {
+      if (cs.member !== null || nowMs - cs.unseatedSince < CONFIG.NET_JOIN_TIMEOUT_MS) continue;
+      this.conns.delete(conn);
+      out.push({ close: conn, code: "BAD_MESSAGE" });
+    }
+    return out;
   }
 
   disconnect(conn: ConnId, nowMs: number): Outgoing[] {
@@ -191,8 +209,10 @@ export class RoomLogic {
   message(conn: ConnId, raw: unknown, nowMs: number): Outgoing[] {
     const cs = this.conns.get(conn);
     if (!cs) return [];
-    this.lastActivityAt = nowMs;
-    if (cs.member) cs.member.lastMsgAt = nowMs;
+    if (cs.member) {
+      this.lastActivityAt = nowMs;
+      cs.member.lastMsgAt = nowMs;
+    }
     // Rate limit every message (pre-join and invalid included); over-limit ones are dropped unprocessed.
     const verdict = this.allowMessage(cs, nowMs);
     if (verdict === "kick") return [{ close: conn, code: "KICKED" }, ...this.disconnect(conn, nowMs)];
@@ -431,6 +451,7 @@ export class RoomLogic {
     if (localDate !== undefined) m.localDate = localDate;
     cs.member = m;
     this.emptySince = null;
+    this.lastActivityAt = nowMs;
     out.push({ to: conn, msg: { t: "welcome", you: m.id, code: this.code } }, this.lobbyMsg());
     const inMatch = this.startInfo?.setups.some((s) => s.id === m!.id) === true;
     if (rejoined && inMatch && this.state && this.startInfo && this.phase !== Phase.LOBBY) {
@@ -451,7 +472,10 @@ export class RoomLogic {
   private dropMember(m: Member, nowMs: number, forever: boolean): Outgoing[] {
     if (m.conn !== null) {
       const cs = this.conns.get(m.conn);
-      if (cs) cs.member = null;
+      if (cs) {
+        cs.member = null;
+        cs.unseatedSince = nowMs;
+      }
     }
     m.conn = null;
     if (this.phase === Phase.LOBBY) {

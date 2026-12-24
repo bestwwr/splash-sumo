@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#1a0d0a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -102,7 +103,8 @@
     <canvas id="game"></canvas>
     <div id="ui">
       <div id="boot" class="splash boot">
-        <img class="boot-bg" src="/src/assets/boot/key-art.jpg" alt="" fetchpriority="high" onload="this.classList.add('in')" />
+        <img class="boot-bg" src="/src/assets/boot/key-art.jpg" alt="" fetchpriority="high" />
+        <script>{ const art = document.querySelector(".boot-bg"), show = () => art.classList.add("in"); if (art.complete) show(); else art.onload = show; }</script>
         <div class="boot-logo">
           <h1 class="splash-title" aria-label="Splash Sumo"><span class="boot-l1">SPLASH</span><span class="boot-l2">SUMO</span></h1>
           <p class="boot-tag">Shove your rivals into the lava!</p>

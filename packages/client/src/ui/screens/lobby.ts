@@ -39,7 +39,7 @@ export function createLobbyScreen(root: HTMLElement, deps: LobbyDeps): LobbyScre
     <div class="lobby-top">
       <button class="btn ghost lobby-leave" type="button">◂ Leave</button>
       <div class="lobby-codebox"><span class="lobby-label">ROOM CODE</span><span class="lobby-code"></span></div>
-      <button class="btn lobby-share" type="button">Share</button>
+      <button class="btn ghost lobby-share" type="button">Share</button>
     </div>
     <div class="lobby-slots"></div>
     <div class="lobby-row"><span class="lobby-label">FIGHTER</span><div class="lobby-fighters"></div></div>
