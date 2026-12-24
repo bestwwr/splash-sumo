@@ -134,12 +134,18 @@ function brighten(root: THREE.Object3D): void {
   });
 }
 
+/** Turns one joint, and what hangs from it, around the model's own axes. */
+export interface JointTurn {
+  joint: string;
+  turn: THREE.Quaternion;
+}
+
 export interface ModelInstance {
   object: THREE.Object3D;
   /** Model height after fitting, for placing the slot belt. */
   height: number;
-  /** t in seconds; moving=true plays the walk loop, false holds idle. */
-  pose(moving: boolean, t: number): void;
+  /** t in seconds; moving=true plays the walk loop, false holds idle. `turns` are joint turns added on top (selectionMoves.ts). */
+  pose(moving: boolean, t: number, turns?: ReadonlyArray<JointTurn>): void;
   /** Lowest sole height of the current pose, measured in `space` (an ancestor of `object`). */
   soleY(space: THREE.Object3D): number;
 }
@@ -217,11 +223,26 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
   const soles = findSoles(obj, height);
   const toSpace = new THREE.Matrix4();
   const point = new THREE.Vector3();
+  /** Joints turned by the last pose, with their animated rotation: the mixer rewrites only what its clips change. */
+  const turned = new Map<THREE.Object3D, THREE.Quaternion>();
+  const above = new THREE.Quaternion();
+
+  function addTurn({ joint, turn }: JointTurn) {
+    const bone = obj.getObjectByName(`mixamorig${joint}`);
+    if (!bone) return;
+    turned.set(bone, bone.quaternion.clone());
+    above.identity();
+    for (let o = bone.parent; o && o !== obj; o = o.parent) above.premultiply(o.quaternion);
+    // The turn is in model axes, the bone's rotation in its parent's: go there and back.
+    bone.quaternion.premultiply(above).premultiply(turn).premultiply(above.invert());
+  }
 
   return {
     object: obj,
     height,
-    pose(moving, t) {
+    pose(moving, t, turns = []) {
+      for (const [bone, rotation] of turned) bone.quaternion.copy(rotation);
+      turned.clear();
       // Crossfade over 150 ms, snapping on first display or a reset of the pose clock.
       const step = previousTime < 0 || t < previousTime ? 1 : (t - previousTime) / 0.15;
       previousTime = t;
@@ -233,6 +254,7 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
         idle.time = t % idle.getClip().duration;
       }
       mixer.update(0);
+      turns.forEach(addTurn);
     },
     soleY(space) {
       // updateMatrixWorld on the way down: only it refreshes a SkinnedMesh's bind matrix.

@@ -537,6 +537,9 @@ html, body {
 }
 .inv-head { display: flex; align-items: center; gap: calc(10 * var(--u)); }
 .inv-big { font-size: calc(40 * var(--u)); line-height: 1; }
+.inv-portrait { position: relative; flex: none; }
+.fighter-preview { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: calc(14 * var(--u)); pointer-events: none; }
+.fighter-preview[hidden] { display: none; }
 .inv-title { font-size: calc(20 * var(--u)); font-weight: 900; }
 .inv-role { font-size: calc(12 * var(--u)); color: var(--ink-dim); }
 .inv-stat { display: grid; grid-template-columns: calc(74 * var(--u)) 1fr calc(30 * var(--u)); align-items: center; gap: calc(8 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 700; }
@@ -589,7 +592,8 @@ html, body {
 /* Fighter portraits */
 img.face-art { display: block; object-fit: cover; border-radius: calc(10 * var(--u)); background: #2a1712; flex: none; }
 img.inv-face { width: calc(92 * var(--u)); height: calc(92 * var(--u)); border-radius: calc(14 * var(--u)); }
-img.inv-big { width: calc(72 * var(--u)); height: calc(72 * var(--u)); border-radius: calc(14 * var(--u)); }
+/* Shrinks on short phones so Equip stays on screen. */
+img.inv-big { width: clamp(72 * var(--u), 100vh - 283 * var(--u), 112 * var(--u)); height: clamp(72 * var(--u), 100vh - 283 * var(--u), 112 * var(--u)); border-radius: calc(14 * var(--u)); }
 img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
 .setup-info { display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
 .setup-name { font-size: calc(15 * var(--u)); font-weight: 800; }

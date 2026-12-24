@@ -5,6 +5,7 @@ import { createDailyGoalsScreen } from "../src/ui/screens/dailyGoals";
 import { createHomeScreen, type HomeDeps } from "../src/ui/screens/home";
 import { createInventoryScreen } from "../src/ui/screens/inventory";
 import { loadProfile } from "../src/meta/profile";
+import { fakePreview } from "./fakePreview";
 
 vi.mock("../src/render/fighters", () => ({ buildFighter: () => ({ root: { rotation: { y: 0 } }, setPose() {} }) }));
 
@@ -172,7 +173,7 @@ describe("inventory levels", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const profile = { ...loadProfile(null, () => "Rando42"), equippedFighter: "elephant" as const };
-    const inv = createInventoryScreen(root, { getProfile: () => profile, setProfile() {}, onBack() {} });
+    const inv = createInventoryScreen(root, { getProfile: () => profile, setProfile() {}, onBack() {}, preview: fakePreview() });
     inv.show();
     return { root, inv };
   }

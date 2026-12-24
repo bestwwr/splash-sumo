@@ -1,6 +1,7 @@
 import "./style.css";
 import { createTiles } from "@splash-sumo/shared";
 import { createScene } from "./render/scene";
+import { createFighterPreview } from "./render/fighterPreview";
 import { createControls } from "./input/input";
 import { createHud } from "./ui/hud";
 import { startQuickPlay } from "./game/quickPlay";
@@ -333,6 +334,7 @@ const dailyGoals = createDailyGoalsScreen(ui, {
   },
 });
 const inventory = createInventoryScreen(ui, {
+  preview: createFighterPreview(gs.renderer),
   getProfile: () => profile,
   setProfile: commitProfile,
   onBack: () => {
@@ -419,6 +421,7 @@ function idle(now: number) {
   if (!idleActive) return;
   const t = now / 1000;
   if (homeActive) home.tick(t);
+  inventory.tick(t);
   gs.arena.update(tiles, 0, t);
   gs.updateLava(t);
   gs.render(1 / 60);
