@@ -1,0 +1,21 @@
+/**
+ * Tuning numbers of the payload mode only. How fighters move, shove and use skills stays in ../config.ts.
+ * Units: meters, milliseconds.
+ */
+export const PAYLOAD = {
+  // --- The path. Its floor is drawn in map.ts: change both together. ---
+  /** The tub is home after this many meters. */
+  PATH_LENGTH: 20,
+  /** The finish is this far to the right of the start. With the two bends, the way there is PATH_LENGTH long. */
+  FINISH_X: 18,
+  /** How far each bend swings to the side. */
+  PATH_BEND: 2,
+
+  // --- Tiles beside the path. Warning and sinking take as long as in today's game. ---
+  CRACK_FIRST_MS: 4000,
+  CRACK_INTERVAL_MS: 1000,
+  /** Only tiles this close to the tub crack (middle to middle). */
+  CRACK_RADIUS: 6,
+  /** A sunk tile comes back after this long, or later when a fighter is in the way. */
+  TILE_RETURN_MS: 8000,
+} as const;

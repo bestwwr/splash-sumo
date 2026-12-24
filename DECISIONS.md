@@ -207,3 +207,9 @@ A second mode, three against three, built in small steps next to today's game.
 - **Decision:** eight matches of today's game are saved in `packages/shared/test/recorded`. `pnpm test` plays them again, and every event, position and tile must be the same.
 - **Own maths, only in this test:** `Math.sin`, `cos`, `exp`, `atan2` and `hypot` round their last decimal differently on each kind of processor, and a match grows that into another fight: 9 of the same 36 bot matches had another winner on an Intel chip than on an Apple one. The recordings use the versions in `test/portableMath.ts`. The game keeps the built-in ones; online, only the server decides.
 - **Cost if wrong:** every wanted change to today's rules needs new recordings. One command makes them (first comment in `test/recordedMatches.test.ts`).
+
+### D-PL-2: the payload mode has its own folder and a map drawn by hand
+- **Own folder:** its rules and numbers live in `packages/shared/src/payload`. They are not exported from the main `index.ts`, so today's game loads exactly the same files as before. Movement, shoves, skills and tiles are reused, not copied.
+- **Map:** the floor is a small drawing in `payload/map.ts`, one mark per tile, and the tub follows a line over it. A floor calculated from that line left corners where the tub or a returning fighter stood on a tile that can sink. In the drawing, those corners are path.
+- **Same on every device:** the line is made without `Math.sin`, which rounds differently on each kind of processor (see D-PL-1).
+- **Cost if wrong:** a longer path means a new drawing. The map tests say what no longer fits.
