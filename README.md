@@ -31,6 +31,10 @@ Everyone plays as a **guest** right away: the game makes a private account in th
 
 Backend: Supabase (Postgres + Auth). Schema and functions are in `supabase/migrations/`; see [`supabase/README.md`](supabase/README.md). Without Supabase configured (or reachable) the game is fully playable, just without saved stats.
 
+## Analytics
+
+Anonymous play counts go to PostHog, only when a project key is set. No key, a blocked request or no connection never affects the game. What is counted, how the launch targets are calculated and how to switch it on: [`docs/analytics.md`](docs/analytics.md).
+
 ## Run it
 
 ```bash

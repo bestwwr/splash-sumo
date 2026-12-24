@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertProdServerUrl } from "../src/net/buildGuard";
+import { assertProdServerUrl, assertPublicPosthogKey } from "../src/net/buildGuard";
 
 describe("assertProdServerUrl (M1)", () => {
   it("fails a prod build with an empty or missing server url", () => {
@@ -11,5 +11,16 @@ describe("assertProdServerUrl (M1)", () => {
     expect(() => assertProdServerUrl({ VITE_APP_ENV: "prod", VITE_SERVER_URL: "self" })).not.toThrow();
     expect(() => assertProdServerUrl({})).not.toThrow();
     expect(() => assertProdServerUrl({ VITE_APP_ENV: "staging" })).not.toThrow();
+  });
+});
+
+describe("assertPublicPosthogKey", () => {
+  it("lets no key or a project key through, and stops private keys without printing them", () => {
+    expect(() => assertPublicPosthogKey({})).not.toThrow();
+    expect(() => assertPublicPosthogKey({ VITE_POSTHOG_KEY: "phc_abc" })).not.toThrow();
+    for (const key of ["phx_abc", " phs_abc"]) {
+      expect(() => assertPublicPosthogKey({ VITE_POSTHOG_KEY: key })).toThrow(/private PostHog key/);
+      expect(() => assertPublicPosthogKey({ VITE_POSTHOG_KEY: key })).not.toThrow(/abc/);
+    }
   });
 });

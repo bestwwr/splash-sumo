@@ -417,6 +417,15 @@ describe("finished match stats", () => {
     expect(h.room.takeFinishedMatch()).toBeNull();
   });
 
+  it("the summary describes the match without naming anyone", () => {
+    const h = startedRoom(2);
+    finish(h);
+    const { summary } = h.room.takeFinishedMatch()!;
+    expect(Object.keys(summary).sort()).toEqual(["difficulty", "draw", "durationMs", "humans", "humansConnected", "winnerIsBot"]);
+    expect(summary).toMatchObject({ humans: 2, humansConnected: 2, difficulty: "medium" });
+    expect(Number.isInteger(summary.durationMs)).toBe(true);
+  });
+
   it("rows carry humans, room difficulty, local_date and connected_at_end", () => {
     const h = makeRoom();
     h.join("c1", "tok1", "A", "2026-11-30");

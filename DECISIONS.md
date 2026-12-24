@@ -161,3 +161,30 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 ### D-ACC-2: match duration rounded for stats (2026-11-30)
 - **Found on staging:** sim time advances in `1000/30` ms ticks, so `durationMs` is fractional and Postgres rejected it for the integer `duration_ms` column (`22P02`), so no solo or online match saved.
 - **Chosen:** `statLines` rounds to whole ms. Regression test in `packages/shared/test/matchStats.test.ts`.
+
+## Analytics (2026-12-24)
+
+What is sent, exact definitions and setup: `docs/analytics.md`.
+
+### D-AN-1: PostHog through a small own sender
+- **Decision:** keep PostHog (SPEC D10), but send events with about 100 lines of our own code to its public batch address, not `posthog-js`/`posthog-node`. On only with a project key in a `prod` or `staging` build. EU servers by default.
+- **Why:** the library is 61–121 kB compressed in its slim and standard builds; ours adds 2.3 kB. It also collects page addresses, referrers and device details unless each is switched off. With our own sender, only listed properties can leave the device, which matters because players can be under 13.
+- **Cost if wrong:** no ready-made features such as feature flags or replays. The event names stay the same if we switch to the library later.
+
+### D-AN-2: a separate random ID, only for analytics
+- **Decision:** a new random ID in browser storage, not linked to the account and never sent to our own servers. Log out and Delete account end it. Honour Global Privacy Control and Do Not Track.
+- **Why not an existing ID:** the account ID would tie counts to a person. The older `anonId` is also the secret that lets a player rejoin a room, so it must not go to a third party. `anonId` is no longer created at start-up, only when online play needs it.
+- **Cost if wrong:** counts browsers, not people, and a cleared browser looks like a new player.
+
+### D-AN-3: event list changes from SPEC Appendix B
+- **Dropped:** `referrer`, `room_code` and other players' `characters[]` (not needed, or identifying); `rtt_ms` (the client does not measure it); `session_end` (phones rarely send it; sessions are worked out from `session_id`).
+- **Merged:** `skill_used` and `lava_rock_thrown` became counts on `match_end`, for far fewer events. Hits per skill are not counted.
+- **Renamed:** `room_joined_via_link` is `room_joined` with `via`, so codes and own rooms count too.
+- **Added:** `invite_opened` and `room_join_failed` for the invite funnel; `is_rematch` and `match_number`; `online_match_end` from the server, without any player ID, as a check on blocked clients.
+
+### D-AN-4: definitions of the launch targets
+- **Unique player:** an analytics ID with at least one match started in the 28 days from launch.
+- **Rematch rate:** matches started within 5 minutes of the same player's last result, in the same solo run or room stay ÷ matches finished.
+- **Matches per session:** average over sessions with at least one match; a session ends after 30 minutes without events.
+- **Back on day 7:** started a match 168–192 hours after their first one, among players whose first match was at least 8 days ago.
+- **Why matches, not taps or visits:** a tap on Play again that never becomes a match, or a visit without play, would make the game look better than it is.

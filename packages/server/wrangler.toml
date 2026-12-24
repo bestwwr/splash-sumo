@@ -3,6 +3,10 @@ name = "splash-sumo"
 main = "src/worker.ts"
 compatibility_date = "2026-11-19"
 
+# Labels analytics events, so test matches never count as live ones. [vars] is not inherited by [env.staging].
+[vars]
+APP_ENV = "prod"
+
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "MatchRoom"
@@ -20,6 +24,9 @@ new_sqlite_classes = ["MatchRoom"]
 name = "splash-sumo-staging"
 # API paths run the Worker first; everything else is served from the static assets.
 assets = { directory = "../client/dist-staging", run_worker_first = ["/rooms", "/rooms/*", "/health", "/account/*"] }
+
+[env.staging.vars]
+APP_ENV = "staging"
 
 # Top-level [triggers] would otherwise be inherited: staging runs no cron.
 [env.staging.triggers]

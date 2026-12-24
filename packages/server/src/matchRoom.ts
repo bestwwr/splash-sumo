@@ -4,6 +4,7 @@ import { CONFIG, PROTOCOL_VERSION, parseClientMsg, type ErrorCode, type ServerMs
 import { RoomLogic, isOversizedMessage, type Outgoing } from "./room";
 import { createJwtVerifier } from "./auth/jwt";
 import { adminFromEnv, recordOnlineMatch } from "./stats";
+import { reportOnlineMatch } from "./analytics";
 import type { SupabaseAdmin } from "./supabaseAdmin";
 import type { Env } from "./worker";
 
@@ -127,12 +128,13 @@ export class MatchRoom extends DurableObject {
     );
   }
 
-  /** Fire-and-forget stats write for a match that just ended; never delays the match flow. */
+  /** Fire-and-forget stats and analytics for a match that just ended; never delays the match flow. */
   private recordFinished(): void {
     const finished = this.logic?.takeFinishedMatch();
+    if (!finished) return;
+    this.ctx.waitUntil(reportOnlineMatch(this.supabaseEnv, finished.summary));
     const sb = this.supabase();
-    if (!finished || !sb) return;
-    this.ctx.waitUntil(recordOnlineMatch(sb.admin, finished));
+    if (sb) this.ctx.waitUntil(recordOnlineMatch(sb.admin, finished));
   }
 
   /** Close one conn with BAD_MESSAGE after an unexpected exception, keeping the logic consistent. */

@@ -16,6 +16,11 @@ export interface Env {
   APPLE_KEY_ID?: string;
   APPLE_SERVICES_ID?: string;
   APPLE_PRIVATE_KEY?: string;
+  /** PostHog project key; unset = no analytics from the server. */
+  POSTHOG_KEY?: string;
+  POSTHOG_HOST?: string;
+  /** "prod" or "staging" (wrangler.toml). */
+  APP_ENV?: string;
 }
 
 const MAX_CLAIM_ATTEMPTS = 5;

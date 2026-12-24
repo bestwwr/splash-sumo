@@ -1,9 +1,11 @@
 import { defineConfig, loadEnv } from "vite";
-import { assertProdServerUrl } from "./src/net/buildGuard.ts";
+import { assertProdServerUrl, assertPublicPosthogKey } from "./src/net/buildGuard.ts";
 
 export default defineConfig(({ mode }) => {
   // process.env (CI) wins over .env files, matching Vite's own precedence.
-  assertProdServerUrl({ ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env });
+  const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env };
+  assertProdServerUrl(env);
+  assertPublicPosthogKey(env);
   return {
     base: "./",
     server: { host: true, port: 5173 },
