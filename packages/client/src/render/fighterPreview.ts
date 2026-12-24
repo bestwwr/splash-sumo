@@ -11,8 +11,11 @@ import { createSelectionGesture } from "./selectionMoves";
 export interface FighterPreview {
   /** Put this inside the portrait frame; it covers its parent. */
   canvas: HTMLCanvasElement;
-  /** Shows a fighter in Idle, or starting its selection move. Replaces the previous fighter and move at once. */
-  show(character: CharacterId, withMove: boolean): void;
+  /**
+   * Shows a fighter in Idle, or starting its selection move. Replaces the previous fighter and move at once.
+   * `onMainPose` runs once the player has seen the move's main pose.
+   */
+  show(character: CharacterId, withMove: boolean, onMainPose?: () => void): void;
   /** Ends a running move; the fighter stays, in Idle. */
   stop(): void;
   hide(): void;
@@ -91,11 +94,11 @@ export function createFighterPreview(renderer: THREE.WebGLRenderer): FighterPrev
 
   return {
     canvas,
-    show(character, withMove) {
+    show(character, withMove, onMainPose) {
       if (shown !== character) canvas.hidden = true; // never the old fighter under the new name
       shown = character;
       // A model that is still loading arrives in Idle: no move long after the tap.
-      if (withMove && loaded.has(character)) gesture.start(character);
+      if (withMove && loaded.has(character)) gesture.start(character, onMainPose);
       else gesture.stop();
     },
     stop: gesture.stop,

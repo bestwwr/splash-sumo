@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CHARACTER_IDS } from "@splash-sumo/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { instantiate, type LoadedModel } from "../src/render/fighterModels";
 import { SELECTION_MOVES, createSelectionGesture, selectionPose } from "../src/render/selectionMoves";
 
@@ -63,6 +63,19 @@ describe("selection gesture", () => {
     const g = createSelectionGesture(() => false);
     g.start("monkey");
     expect(g.frame(5).turns).not.toEqual([]);
+  });
+
+  it("reports the main pose once, and only if it was reached", () => {
+    const g = createSelectionGesture(() => false);
+    const seen = vi.fn();
+    g.start("elephant", seen);
+    play(g, 0.8);
+    g.stop();
+    play(g, 1);
+    expect(seen).not.toHaveBeenCalled();
+    g.start("elephant", seen);
+    play(g, 2);
+    expect(seen).toHaveBeenCalledTimes(1);
   });
 
   it("reduced motion holds the main pose still", () => {

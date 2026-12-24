@@ -74,7 +74,8 @@ const motionQuery = typeof matchMedia === "function" ? matchMedia("(prefers-redu
 
 /** Plays at most one move, once. A new start replaces the old move; nothing is queued. */
 export interface SelectionGesture {
-  start(character: CharacterId): void;
+  /** `onMainPose` runs once the player has seen the main pose. */
+  start(character: CharacterId, onMainPose?: () => void): void;
   /** Back to Idle at once. */
   stop(): void;
   /** Call once a frame. `still` means motion is reduced: hold the body's Idle still too. */
@@ -85,11 +86,11 @@ export interface SelectionGesture {
 const MAX_STEP = 0.1;
 
 export function createSelectionGesture(reducedMotion: () => boolean = () => motionQuery?.matches ?? false): SelectionGesture {
-  let move: { character: CharacterId; at: number; still: boolean } | null = null;
+  let move: { character: CharacterId; at: number; still: boolean; onMainPose?: () => void } | null = null;
   return {
-    start(character) {
+    start(character, onMainPose) {
       const still = reducedMotion();
-      move = { character, still, at: still ? SELECTION_MOVES[character].main : 0 };
+      move = { character, still, onMainPose, at: still ? SELECTION_MOVES[character].main : 0 };
     },
     stop() {
       move = null;
@@ -100,7 +101,11 @@ export function createSelectionGesture(reducedMotion: () => boolean = () => moti
       if (move && move.still !== still) move = null;
       if (!move) return { turns: [], still };
       if (!still) move.at += Math.min(dt, MAX_STEP);
-      const { character, at } = move;
+      const { character, at, onMainPose } = move;
+      if (onMainPose && at >= SELECTION_MOVES[character].main) {
+        move.onMainPose = undefined;
+        onMainPose();
+      }
       if (at >= SELECTION_MOVES[character].duration) move = null;
       return { turns: selectionPose(character, at), still };
     },
