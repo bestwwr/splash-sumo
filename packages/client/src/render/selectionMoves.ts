@@ -1,0 +1,108 @@
+import * as THREE from "three";
+import type { CharacterId } from "@splash-sumo/shared";
+
+/**
+ * The short move a fighter makes when picked: pose adjustments on the upper body, added on top of Idle.
+ * Same joints in every model, so there is no extra clip to download.
+ */
+
+/** From the hips outwards: a joint carries the ones after it. */
+const JOINTS = ["Spine1", "Spine2", "Neck", "Head", "RightShoulder", "RightArm", "RightForeArm", "RightHand", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand"] as const;
+type Joint = (typeof JOINTS)[number];
+/**
+ * Turn in degrees around the fighter's own axes: x nods down, y turns to the viewer's right, z tips to the viewer's
+ * left. The fighter faces the viewer, so its right arm is on the viewer's left and lifts with a negative z.
+ */
+type Turn = readonly [x: number, y: number, z: number];
+
+interface Move {
+  /** Seconds. */
+  duration: number;
+  /** When the main pose is reached; also the still shown with reduced motion. */
+  main: number;
+  /** Poses to pass through; the move starts from and ends in plain Idle. */
+  keys: ReadonlyArray<{ at: number; pose: Partial<Record<Joint, Turn>> }>;
+}
+
+export const SELECTION_MOVES: Record<CharacterId, Move> = {
+  // Shoulder Shuffle
+  elephant: {
+    duration: 1.24,
+    main: 0.88,
+    keys: [
+      { at: 0.26, pose: { Spine2: [0, 0, -5], Head: [0, 0, -7], RightShoulder: [0, 0, -28], RightArm: [0, 0, -10], RightForeArm: [0, 0, 36], LeftArm: [0, 0, -4] } },
+      { at: 0.56, pose: { Spine2: [0, 0, 5], Head: [0, 0, 7], LeftShoulder: [0, 0, 28], LeftArm: [0, 0, 10], LeftForeArm: [0, 0, -36], RightArm: [0, 0, 4] } },
+      { at: 0.88, pose: { Spine1: [-4, 0, 0], Spine2: [-5, 0, 0], Head: [-6, 0, 0], RightArm: [6, 0, -10], LeftArm: [6, 0, 10] } },
+    ],
+  },
+  // Quick Hello
+  monkey: {
+    duration: 1.06,
+    main: 0.38,
+    keys: [
+      { at: 0.2, pose: { Head: [0, 0, -6], RightShoulder: [0, 0, -10], RightArm: [-20, 0, -62], RightForeArm: [-10, 0, -70], RightHand: [0, 50, 0] } },
+      { at: 0.38, pose: { Spine2: [0, 0, -5], Head: [0, 0, -12], RightShoulder: [0, 0, -12], RightArm: [-20, 0, -72], RightForeArm: [-10, 0, -42], RightHand: [0, 55, 0] } },
+      { at: 0.58, pose: { Spine2: [0, 0, -2], Head: [0, 0, -7], RightShoulder: [0, 0, -10], RightArm: [-20, 0, -62], RightForeArm: [-10, 0, -70], RightHand: [0, 50, 0] } },
+    ],
+  },
+  // The Nod
+  turtle: {
+    duration: 1.36,
+    main: 0.94,
+    keys: [
+      { at: 0.3, pose: { Spine2: [0, 5, 0], Neck: [0, 12, 3], Head: [0, 18, 12] } },
+      { at: 0.62, pose: { Neck: [10, 0, 0], Head: [16, 0, 0] } },
+      { at: 0.94, pose: { Neck: [-5, 0, 0], Head: [-9, 0, 0] } },
+    ],
+  },
+};
+
+const turnOf = (t: Turn | undefined) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...((t ?? [0, 0, 0]).map(THREE.MathUtils.degToRad) as [number, number, number])));
+
+/** The joint turns `at` seconds into the fighter's move, hips outwards; empty outside the move. */
+export function selectionPose(character: CharacterId, at: number): Array<{ joint: Joint; turn: THREE.Quaternion }> {
+  const { duration, keys } = SELECTION_MOVES[character];
+  if (!(at > 0 && at < duration)) return [];
+  const stops = [{ at: 0, pose: {} as (typeof keys)[number]["pose"] }, ...keys, { at: duration, pose: {} }];
+  const i = stops.findIndex((s) => s.at >= at);
+  const from = stops[i - 1]!, to = stops[i]!;
+  const k = THREE.MathUtils.smoothstep(at, from.at, to.at);
+  return JOINTS.filter((j) => from.pose[j] || to.pose[j]).map((joint) => ({ joint, turn: turnOf(from.pose[joint]).slerp(turnOf(to.pose[joint]), k) }));
+}
+
+const motionQuery = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+/** Plays at most one move, once. A new start replaces the old move; nothing is queued. */
+export interface SelectionGesture {
+  start(character: CharacterId): void;
+  /** Back to Idle at once. */
+  stop(): void;
+  /** Call once a frame. `still` means motion is reduced: hold the body's Idle still too. */
+  frame(dt: number): { turns: ReturnType<typeof selectionPose>; still: boolean };
+}
+
+/** Longest step per frame (s), so a slow frame at the start does not skip the move. */
+const MAX_STEP = 0.1;
+
+export function createSelectionGesture(reducedMotion: () => boolean = () => motionQuery?.matches ?? false): SelectionGesture {
+  let move: { character: CharacterId; at: number; still: boolean } | null = null;
+  return {
+    start(character) {
+      const still = reducedMotion();
+      move = { character, still, at: still ? SELECTION_MOVES[character].main : 0 };
+    },
+    stop() {
+      move = null;
+    },
+    frame(dt) {
+      const still = reducedMotion();
+      // The motion setting changed under a move or a still: drop it and wait for the next pick.
+      if (move && move.still !== still) move = null;
+      if (!move) return { turns: [], still };
+      if (!still) move.at += Math.min(dt, MAX_STEP);
+      const { character, at } = move;
+      if (at >= SELECTION_MOVES[character].duration) move = null;
+      return { turns: selectionPose(character, at), still };
+    },
+  };
+}
