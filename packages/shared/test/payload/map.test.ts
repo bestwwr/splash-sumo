@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HEX_DIRECTIONS, hexKey, worldToHex } from "../../src/hex";
-import { createPayloadTiles, isPath, pathPoint, PAYLOAD } from "../../src/payload";
+import { createPayloadTiles, isPath, pathPoint, PAYLOAD, rowAcross } from "../../src/payload";
 import { TileState, type Tile } from "../../src/types";
 
 const tiles = createPayloadTiles();
@@ -116,6 +116,17 @@ describe("the floor", () => {
     const widths = metersAlong.map((s) => widthAt(s).path);
     expect(widths.reduce((sum, w) => sum + w, 0) / widths.length).toBeCloseTo(3.3, 1);
     expect(Math.min(...widths)).toBeGreaterThan(2.3);
+  });
+
+  it("has room for three fighters side by side on the path, from the start line to 3 m behind the finish", () => {
+    for (let cm = -300; cm <= 2300; cm++) {
+      const row = rowAcross(cm / 100, "ahead");
+      expect(row).toHaveLength(3);
+      for (const { x, z } of row) {
+        const t = tileAt(x, z);
+        expect(t && isPath(t), `at ${cm} cm`).toBe(true);
+      }
+    }
   });
 
   it("is narrow at a quarter and at three quarters: only the path is left", () => {

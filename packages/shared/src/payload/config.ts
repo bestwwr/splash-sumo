@@ -3,6 +3,13 @@
  * Units: meters, milliseconds.
  */
 export const PAYLOAD = {
+  // --- Teams ---
+  /** Who can play here. A new fighter is not in this mode until it is added to this list. */
+  FIGHTERS: ["elephant", "monkey", "turtle"],
+  /** Where the teams start, in meters along the path: the pushers behind the tub, the defenders in front of it. */
+  PUSHERS_START: -3,
+  DEFENDERS_START: 4,
+
   // --- The path. Its floor is drawn in map.ts: change both together. ---
   /** The tub is home after this many meters. */
   PATH_LENGTH: 20,
@@ -10,6 +17,8 @@ export const PAYLOAD = {
   FINISH_X: 18,
   /** How far each bend swings to the side. */
   PATH_BEND: 2,
+  /** Three fighters fit side by side on the path: one in the middle, and one this far to each side. */
+  SIDE_STEP: 1.05,
 
   // --- Tiles beside the path. Warning and sinking take as long as in today's game. ---
   CRACK_FIRST_MS: 4000,
