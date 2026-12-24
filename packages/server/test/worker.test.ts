@@ -137,4 +137,25 @@ describe("worker", () => {
     ws.send(JSON.stringify({ t: "in", pad: "x".repeat(2000) }));
     expect(await waitFor((m) => m.t === "error")).toEqual({ t: "error", code: "BAD_MESSAGE" });
   });
+
+  it("request limits: one address gets 429 after many requests, others are not affected", async () => {
+    const from = (ip: string, path: string, init: RequestInit = {}) =>
+      fetchW(path, { ...init, headers: { "CF-Connecting-IP": ip, Origin: "https://bestwwr.github.io" } });
+    const busy = async (path: string, init: RequestInit, max: number) => {
+      // twice the limit: the minute may roll over in between
+      for (let i = 0; i <= max * 2; i++) {
+        const res = await from("203.0.113.7", path, init);
+        if (res.status === 429) return { sent: i, res };
+      }
+      throw new Error("never limited");
+    };
+    const account = await busy("/account/merge", { method: "POST" }, 60);
+    expect(account.sent).toBeGreaterThanOrEqual(60);
+    expect(account.res.headers.get("Access-Control-Allow-Origin")).toBe("https://bestwwr.github.io"); // the game can read it
+    const look = await busy("/rooms/ZZZZ", {}, 300);
+    expect(look.sent).toBeGreaterThanOrEqual(300);
+    // other addresses, and other kinds of request from the same address, still work
+    expect((await from("203.0.113.8", "/rooms/ZZZZ")).status).toBe(404);
+    expect((await from("203.0.113.7", "/rooms", { method: "POST" })).status).toBe(200);
+  });
 });

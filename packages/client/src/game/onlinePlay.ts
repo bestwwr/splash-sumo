@@ -9,7 +9,7 @@ import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
 import type { Nudge } from "../account/nudge";
 import type { Profile } from "../meta/profile";
-import { checkRoom, connectRoom, createRoom, playerToken, type RoomConnection } from "../net/roomClient";
+import { checkRoom, connectRoom, createRoom, TooManyRequestsError, playerToken, type RoomConnection } from "../net/roomClient";
 import { NetSource } from "../net/netSource";
 import { createFriendsScreen } from "../ui/screens/friends";
 import { createLobbyScreen } from "../ui/screens/lobby";
@@ -54,6 +54,7 @@ const ONLINE_XP_LOOK_MS = 2000;
 const ONLINE_XP_RETRY_MS = 5000;
 const UNAVAILABLE = "Room not available — create your own room";
 const DOWN = "Online play is down or busy — try Quick Play";
+const TOO_MANY = "Too many tries on this network — wait a minute";
 
 export function createOnlineFlow(deps: OnlineDeps) {
   const { root, gs, controls, hud } = deps;
@@ -281,10 +282,10 @@ export function createOnlineFlow(deps: OnlineDeps) {
       const c = await api.createRoom();
       if (g !== gen) return;
       enter(c);
-    } catch {
+    } catch (e) {
       if (g !== gen) return;
       friends.setBusy(false);
-      friends.setMessage(DOWN, true);
+      friends.setMessage(e instanceof TooManyRequestsError ? TOO_MANY : DOWN, true);
     }
   }
 
@@ -298,7 +299,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     if (r === "ok" || r === "IN_PROGRESS") enter(c);
     else {
       friends.setBusy(false);
-      friends.setMessage(r === "DOWN" ? DOWN : UNAVAILABLE, true);
+      friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : UNAVAILABLE, true);
     }
   }
 
