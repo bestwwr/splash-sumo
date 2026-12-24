@@ -52,6 +52,23 @@ export interface OnlineStatRow {
   connected_at_end: boolean;
 }
 
+/** What analytics may know about a finished online match: nothing about who played it. */
+export interface MatchSummary {
+  humans: number;
+  /** Humans still connected when it ended (the ones whose own client could report the result). */
+  humansConnected: number;
+  difficulty: BotDifficulty;
+  durationMs: number;
+  draw: boolean;
+  winnerIsBot: boolean;
+}
+
+export interface FinishedMatch {
+  matchKey: string;
+  rows: OnlineStatRow[];
+  summary: MatchSummary;
+}
+
 const MAX_TOKEN_LEN = 64;
 const MAX_MSG_CHARS = 1024;
 const MAX_JOIN_MSG_CHARS = MAX_ACCESS_TOKEN_LENGTH + 1024;
@@ -118,7 +135,7 @@ export class RoomLogic {
   private matchStartedAt = 0;
   /** Human members seated when the current match started. */
   private humansAtStart = 0;
-  private finished: { matchKey: string; rows: OnlineStatRow[] } | null = null;
+  private finished: FinishedMatch | null = null;
 
   constructor(
     private readonly code: string,
@@ -169,7 +186,7 @@ export class RoomLogic {
   }
 
   /** Stat rows for the match that just ended (once per match); null if none is pending. */
-  takeFinishedMatch(): { matchKey: string; rows: OnlineStatRow[] } | null {
+  takeFinishedMatch(): FinishedMatch | null {
     const f = this.finished;
     this.finished = null;
     return f;
@@ -347,7 +364,7 @@ export class RoomLogic {
     return [{ to: "all", msg: startMsg }, this.lobbyMsg()];
   }
 
-  private buildFinished(): { matchKey: string; rows: OnlineStatRow[] } | null {
+  private buildFinished(): FinishedMatch | null {
     const result = this.state?.result;
     if (!result) return null;
     const rows: OnlineStatRow[] = [];
@@ -370,7 +387,15 @@ export class RoomLogic {
         connected_at_end: m.conn !== null,
       });
     }
-    return { matchKey: `online:${this.code}:${this.matchStartedAt}`, rows };
+    const summary: MatchSummary = {
+      humans: this.humansAtStart,
+      humansConnected: this.members.filter((m) => m.conn !== null).length,
+      difficulty: this.difficulty,
+      durationMs: Math.round(result.durationMs),
+      draw: result.draw,
+      winnerIsBot: this.startInfo?.setups.find((s) => s.id === result.winnerId)?.isBot === true,
+    };
+    return { matchKey: `online:${this.code}:${this.matchStartedAt}`, rows, summary };
   }
 
   private backToLobby(): Outgoing[] {

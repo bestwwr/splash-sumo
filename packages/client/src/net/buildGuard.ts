@@ -6,3 +6,10 @@ export function assertProdServerUrl(env: Record<string, string | undefined>): vo
     );
   }
 }
+
+/** Everything in the client build is public: only PostHog's public project key may go in, never a personal or secret one. */
+export function assertPublicPosthogKey(env: Record<string, string | undefined>): void {
+  if (/^ph[xs]_/.test(env.VITE_POSTHOG_KEY?.trim() ?? "")) {
+    throw new Error("VITE_POSTHOG_KEY is a private PostHog key. Use the project key (starts with phc_) and revoke the private one if it was shared.");
+  }
+}

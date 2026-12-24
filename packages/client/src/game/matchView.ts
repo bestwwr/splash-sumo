@@ -13,6 +13,8 @@ import type { MatchSource } from "./matchSource";
 import type { XpPanelInput } from "../ui/xpPanel";
 import { createMatchCues } from "../audio/matchCues";
 import type { Sound } from "../audio/sound";
+import type { MatchPerf } from "../analytics/analytics";
+import { fpsStats } from "../analytics/fps";
 
 /** Bumps come in quick runs: the phone gives at most one short pulse in this time (ms). */
 const BUMP_PULSE_GAP_MS = 500;
@@ -20,7 +22,7 @@ const BUMP_PULSE_GAP_MS = 500;
 export interface MatchViewOptions {
   subtitle: (r: MatchResult) => string;
   /** Called once when the match result is known (before the results screen's delay). */
-  onResult?: (r: MatchResult) => void;
+  onResult?: (r: MatchResult, perf: MatchPerf) => void;
   /** Called right after the results screen is shown. */
   afterResults?: () => void;
   /** The XP card to show with the results (read when they appear, so late updates are not lost). */
@@ -58,12 +60,15 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
   let resultsScheduled = false;
   const frameTimes: number[] = [];
   let fpsTimer = 0;
+  /** Whole-match counters for analytics (Appendix B). */
+  const allFrameTimes: number[] = [];
+  const used = { skillsUsed: 0, rocksThrown: 0, rocksHit: 0 };
 
   /** Show the results screen once (a matchEnd event and the RESULTS-phase fallback can both ask). */
   function scheduleResults(result: MatchResult, st: MatchState, delayMs: number) {
     if (resultsScheduled) return;
     resultsScheduled = true;
-    opts.onResult?.(result);
+    opts.onResult?.(result, { ...fpsStats(allFrameTimes), ...used });
     controls.setEnabled(false);
     window.setTimeout(() => {
       if (!running) return;
@@ -108,6 +113,15 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
           break;
         case "matchEnd":
           scheduleResults(e.result, state, CONFIG.RESULTS_DELAY_MS);
+          break;
+        case "skillUsed":
+          if (e.playerId === localId) used.skillsUsed++;
+          break;
+        case "lavaRockThrown":
+          if (e.fromId === localId) used.rocksThrown++;
+          break;
+        case "rockImpact":
+          if (e.fromId === localId && e.hitIds.length > 0) used.rocksHit++;
           break;
         case "edgeShrink":
         case "fall":
@@ -165,7 +179,8 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     hud.update(state.players, state.timeMs, state.suddenDeath);
     gs.render(dtSec);
 
-    // FPS readout (avg over 0.5 s). p10 is collected for analytics later (§4.5).
+    // FPS readout (avg over 0.5 s). The whole match is kept for analytics (§4.5).
+    allFrameTimes.push(dtMs);
     frameTimes.push(dtMs);
     fpsTimer += dtMs;
     if (fpsTimer >= 500) {

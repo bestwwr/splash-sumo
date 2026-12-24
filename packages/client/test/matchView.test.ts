@@ -16,7 +16,7 @@ const setups: PlayerSetup[] = [
 const RESULT = { winnerId: "p1", placements: [] } as unknown as MatchResult;
 
 /** The source hands over all `events` on the first frame, or one entry per frame with `spread`. */
-function harness(localId: string, state: MatchState, events: Array<{ events: unknown[]; state: MatchState }> = [], spread = false) {
+function harness(localId: string, state: MatchState, events: Array<{ events: unknown[]; state: MatchState }> = [], spread = false, onResult?: (r: MatchResult, perf: unknown) => void) {
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => (frames.push(cb), frames.length));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
@@ -42,7 +42,7 @@ function harness(localId: string, state: MatchState, events: Array<{ events: unk
     countdown: () => null,
     dispose: vi.fn(),
   };
-  const view = runMatchView(gs as never, controls as never, hud as never, source, { subtitle: () => "sub", actions: [] });
+  const view = runMatchView(gs as never, controls as never, hud as never, source, { subtitle: () => "sub", actions: [], onResult });
   let t = 0;
   const frame = () => frames.shift()!((t += 16));
   return { frame, hud, controls, view, gs };
@@ -127,5 +127,24 @@ describe("matchView", () => {
       const r = play([hit("p2", "p2")], [hit("p1", "p2")], [{ type: "eliminated", playerId: "p1" }]);
       expect(r.vibrate.mock.calls).toEqual([[25], [[60, 40, 90]]]);
     });
+  });
+
+  it("hands over the match's frame rate and the local player's skill and rock counts", () => {
+    const st: MatchState = { ...createMatch(1, setups), phase: Phase.PLAYING };
+    const onResult = vi.fn();
+    const h = harness("p1", st, [{
+      state: st,
+      events: [
+        { type: "skillUsed", playerId: "p1", skill: "slam" },
+        { type: "skillUsed", playerId: "p2", skill: "dash" },
+        { type: "lavaRockThrown", fromId: "p1", targetX: 0, targetZ: 0, landAtMs: 1 },
+        { type: "rockImpact", fromId: "p1", x: 0, z: 0, hitIds: ["p2"] },
+        { type: "rockImpact", fromId: "p1", x: 0, z: 0, hitIds: [] },
+        { type: "matchEnd", result: RESULT },
+      ],
+    }], false, onResult);
+    h.frame();
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(onResult).toHaveBeenCalledWith(RESULT, { fpsAvg: expect.any(Number), fpsP10: expect.any(Number), skillsUsed: 1, rocksThrown: 1, rocksHit: 1 });
   });
 });

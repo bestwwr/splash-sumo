@@ -20,6 +20,8 @@ import type { Account } from "../account/session";
 import { fetchProgress } from "../account/progress";
 import type { XpPanelInput } from "../ui/xpPanel";
 import type { Sound } from "../audio/sound";
+import type { GameAnalytics, MatchInfo } from "../analytics/analytics";
+import type { JoinFailure, RoomVia } from "../analytics/events";
 import { cachedProgress, previewXp, primeXpCache, setCachedProgress, settleOnlineXp, xpEnabled } from "./xpPreview";
 
 export interface OnlineDeps {
@@ -42,6 +44,7 @@ export interface OnlineDeps {
   /** XP on the results screen (omitted/off: no XP card). */
   account?: Account;
   sound?: Sound;
+  analytics?: GameAnalytics;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
 }
@@ -58,6 +61,7 @@ export interface OnlineApi {
 const ONLINE_XP_LOOK_MS = 2000;
 const ONLINE_XP_RETRY_MS = 5000;
 const UNAVAILABLE = "Room not available — create your own room";
+const JOIN_FAILURE = { FULL: "full", IN_PROGRESS: "in_progress", NOT_FOUND: "not_found", TOO_MANY: "too_many", DOWN: "down" } as const satisfies Record<string, JoinFailure>;
 const DOWN = "Online play is down or busy — try Quick Play";
 const TOO_MANY = "Too many tries on this network — wait a minute";
 
@@ -84,12 +88,15 @@ export function createOnlineFlow(deps: OnlineDeps) {
   let lobbyDifficulty: "easy" | "medium" | "hard" = "medium";
   /** Some join on this connection carried an access token; without one the server has no account to credit. */
   let tokenSent = false;
+  /** How the player came to the current room; `entered` once the server has let them in. */
+  let via: RoomVia = "code";
+  let entered = false;
 
   const send = (m: ClientMsg) => conn?.send(m);
 
   const friends = createFriendsScreen(root, {
     onCreate: () => void create(),
-    onJoin: (c) => void join(c),
+    onJoin: (c) => void join(c, "code"),
     onBack: () => {
       teardown();
       deps.onHome();
@@ -155,11 +162,22 @@ export function createOnlineFlow(deps: OnlineDeps) {
     /** True until this match's view is stopped (a new match or leaving replaces `net`). */
     const live = () => net === source;
     primeXpCache(deps.account);
+    const mine = s.setups.find((p) => p.id === you);
+    const seatedHumans = s.setups.filter((p) => !p.isBot).length;
+    const match: MatchInfo | null = mine
+      ? {
+          mode: "online", seed: s.seed, series: `room-${gen}`, character: mine.character, difficulty,
+          humans: seatedHumans, bots: s.setups.length - seatedHumans, viaInvite: via === "link",
+        }
+      : null;
+    if (match) deps.analytics?.matchStart(match);
     view = api.runMatchView(gs, controls, hud, source, {
       subtitle: () => "Online match",
       sound: deps.sound,
       xp: () => xp ?? undefined,
-      onResult: (r) => {
+      onResult: (r, perf) => {
+        const winnerIsBot = s.setups.find((p) => p.id === r.winnerId)?.isBot === true;
+        if (match) deps.analytics?.matchEnd(match, you, r, winnerIsBot, perf);
         deps.nudge?.countGuestMatch();
         if (!xpOn || !tokenSent) return; // joined unverified: nothing is recorded, so no card (not "saving…" forever)
         const fighter = deps.getProfile().equippedFighter;
@@ -189,7 +207,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
         look(ONLINE_XP_LOOK_MS, true);
       },
       actions: [
-        { id: "again", label: "Play again", onClick: () => send({ t: "again" }) },
+        { id: "again", label: "Play again", onClick: () => { deps.analytics?.rematchClicked("online"); send({ t: "again" }); } },
         { id: "leave", label: "Leave", onClick: () => leave() },
       ],
     });
@@ -200,6 +218,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
       case "welcome":
         you = m.you;
         code = m.code;
+        if (!entered) deps.analytics?.roomJoined(via);
+        entered = true;
         break;
       case "lobby":
         lobbyHumans = Math.max(1, m.members.length);
@@ -242,7 +262,10 @@ export function createOnlineFlow(deps: OnlineDeps) {
           teardown();
           deps.onHome();
           toast(root, "You were removed from the room");
-        } else if (m.code === "FULL" || m.code === "IN_PROGRESS" || m.code === "NOT_FOUND") fail(UNAVAILABLE);
+        } else if (m.code === "FULL" || m.code === "IN_PROGRESS" || m.code === "NOT_FOUND") {
+          if (!entered) deps.analytics?.joinFailed(via, JOIN_FAILURE[m.code]);
+          fail(UNAVAILABLE);
+        }
         break;
     }
   }
@@ -253,6 +276,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     const g = gen;
     let reconnected = false;
     tokenSent = false;
+    entered = false;
     conn = api.connectRoom(
       c,
       { token: playerToken(), nickname: p.nickname, character: p.equippedFighter },
@@ -271,6 +295,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
             reconnected = true;
             toast(root, "Reconnecting…");
           } else {
+            if (!entered) deps.analytics?.joinFailed(via, "down");
             teardown();
             deps.onHome();
             toast(root, "Connection lost");
@@ -288,6 +313,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
     try {
       const c = await api.createRoom();
       if (g !== gen) return;
+      deps.analytics?.roomCreated();
+      via = "create";
       enter(c);
     } catch (e) {
       if (g !== gen) return;
@@ -296,7 +323,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
     }
   }
 
-  async function join(c: string) {
+  async function join(c: string, how: RoomVia) {
+    via = how;
     friends.setBusy(true);
     friends.setMessage("Joining…");
     const g = ++gen;
@@ -305,6 +333,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     // IN_PROGRESS may be our own rejoin; the server decides (replies IN_PROGRESS error if not a member).
     if (r === "ok" || r === "IN_PROGRESS") enter(c);
     else {
+      deps.analytics?.joinFailed(via, JOIN_FAILURE[r]);
       friends.setBusy(false);
       friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : UNAVAILABLE, true);
     }
@@ -317,7 +346,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     /** Deep link: go straight to joining a code. */
     joinCode(c: string) {
       showFriends(null, false);
-      void join(c);
+      void join(c, "link");
     },
     /** Animates the lobby's fighter preview; call each frame before the main scene renders. */
     tick: lobby.tick,

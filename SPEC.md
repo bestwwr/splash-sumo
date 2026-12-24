@@ -73,7 +73,7 @@ Full rules and tuning values: **Appendix A**.
 | Cost | **≤ $20/month** during Phase B |
 | Accessibility | Danger cues use **shake + crack pattern + color** (not color alone); haptics where supported. The camera moves only for your own fall and sudden death (one soft dip), never with reduced motion |
 
-**Phase C gate** (within 4 weeks of public launch): ≥ 300 unique players · rematch rate ≥ 40% · ≥ 3 matches/session · D7 retention ≥ 10%.
+**Phase C gate** (within 4 weeks of public launch): ≥ 300 unique players · rematch rate ≥ 40% · ≥ 3 matches/session · D7 retention ≥ 10%. How each is calculated: [`docs/analytics.md`](docs/analytics.md).
 
 ### 1.4 Constraints
 - **Team**: 1 Product Owner + AI coding agent (Claude Code in Cursor). No dedicated engineer or artist.
@@ -138,7 +138,7 @@ Accounts/login · friends list · progression · monetization/cosmetics · items
 | Client — Net | Join/create rooms, send inputs, receive state, reconnection | `colyseus.js` |
 | Client — Prediction | Runs shared sim for the **local player's movement**; reconciles with server snapshots | shared |
 | Client — Render | Scene, isometric camera, instanced hex tiles, lava shader, characters, VFX, HUD | Three.js, CSS overlay |
-| Client — Analytics | Fire events from Appendix B | `posthog-js` |
+| Client — Analytics | Fire events from Appendix B | small own sender to PostHog (D-AN-1) |
 | Server — Matchmaker | Create rooms, map 4-char codes → room IDs, enforce max 4 clients | Colyseus |
 | Server — MatchRoom | Authoritative loop, phases (lobby → countdown → playing → results), bots, events | Colyseus Room |
 | Server — Bots | Generate inputs per difficulty from game state | TypeScript (utility AI) |
@@ -291,7 +291,7 @@ Use small numeric types to keep patches small (tiles change rarely, so their del
 
 ### 3.6 Event design
 - **In-room events** are produced by the simulation each tick (`events[]`) and broadcast as messages — consumed by clients for VFX/SFX/haptics and analytics.
-- **Analytics**: client sends events via `posthog-js` (batched, auto-retry). The **server also sends `match_end`** via `posthog-node` so results are recorded even when a client closes early.
+- **Analytics**: the client sends events to PostHog in small batches with a small own sender (no `posthog-js`, D-AN-1). The **server also sends `online_match_end`**, so online results are recorded even when a client closes early. Details and definitions: `docs/analytics.md`.
 - No message queue needed in Phase B (single process); see Section 6.
 
 ### 3.7 Error handling & retry
@@ -345,7 +345,7 @@ US ↔ Thailand RTT ≈ 220–260 ms → uncomfortable for one shared region.
 | Crash / exception | Sentry (client + server) | New issue or spike |
 | Tick duration p95 | Custom log metric | > 15 ms for 5 min |
 | CCU, rooms, disconnect rate | `/health` + logs | Disconnect rate > 10% |
-| Client RTT distribution | PostHog property on `match_end` | Median > 150 ms (consider region) |
+| Client RTT distribution | Not collected yet: the client does not measure it (D-AN-3) | Median > 150 ms (consider region) |
 | Client FPS (avg, p10) | PostHog property on `match_end` | p10 < 30 fps |
 | Product metrics | PostHog dashboard | Weekly review vs Phase C gate |
 
@@ -364,7 +364,7 @@ US ↔ Thailand RTT ≈ 220–260 ms → uncomfortable for one shared region.
 | D7 | Bots | **Server-side utility AI** | Client-side bots, ML | Fills rooms; same code path as players | Hand-tuning needed |
 | D8 | Identity | **Nickname + anonymous ID** | Accounts (OAuth) | Zero friction for portfolio launch | No cross-device stats/retention accuracy |
 | D9 | Storage | **No DB** | Postgres/Supabase | Nothing persistent to store yet | Must add for accounts/leaderboards |
-| D10 | Analytics | **PostHog** | GA4, Mixpanel, custom | Funnels + retention + free tier | Third-party dependency |
+| D10 | Analytics | **PostHog** (own small sender, D-AN-1) | GA4, Mixpanel, custom | Funnels + retention + free tier | Third-party dependency |
 | D11 | Hosting | **Fly.io + CDN** | Render, Railway, AWS | WebSockets + multi-region on small budget | Vendor-specific config |
 | D12 | Theme | **Volcano / lava** | Thai floating market, sky islands | Universal, instantly readable for international players | Less unique than a culturally specific theme |
 | D13 | Scope | **No items, 3 characters, 1 arena** | More content | Prove the core loop first | Less variety at launch |
@@ -473,7 +473,7 @@ splash-sumo/
 ├─ packages/
 │  ├─ shared/src/   config.ts hex.ts physics.ts collapse.ts characters.ts skills.ts simulation.ts rng.ts
 │  ├─ server/src/   index.ts rooms/MatchRoom.ts bots/ http/
-│  └─ client/src/   render/ input/ net/ ui/ analytics.ts
+│  └─ client/src/   render/ input/ net/ ui/ analytics/
 ├─ SPEC.md · DECISIONS.md · package.json (pnpm workspaces)
 ```
 
@@ -481,16 +481,18 @@ splash-sumo/
 
 ## Appendix B — Analytics event catalog (PostHog)
 
-| Event | Sent by | Key properties |
-|---|---|---|
-| `session_start` | client | device_type, referrer, is_invite_link |
-| `room_created` | client | mode, bot_difficulty |
-| `room_joined_via_link` | client | room_code |
-| `match_start` | client | humans_count, bots_count, characters[] |
-| `match_end` | **server** + client | placement, character, eliminated_by (shove/floor/eruption/lava_rock), duration_ms, winner_is_bot, rtt_ms, fps_avg, fps_p10 |
-| `rematch_clicked` | client | — |
-| `skill_used` | client | character, hit_count |
-| `lava_rock_thrown` | client | hit |
-| `session_end` | client | matches_played, session_duration |
+Built 2026-12-24. Exact definitions, queries and setup: [`docs/analytics.md`](docs/analytics.md). Changes from the first version of this table: DECISIONS D-AN-3.
 
-**Dashboards**: rematch rate · matches/session · D1/D7 retention · character pick & win rate · cause-of-elimination mix · invite funnel (link opened → joined → played) · RTT & FPS distribution.
+| Event | Sent by | Properties |
+|---|---|---|
+| `session_start` | client | device_type |
+| `invite_opened` | client | — |
+| `room_created` | client | — |
+| `room_joined` | client | via (create/link/code) |
+| `room_join_failed` | client | via, reason (full/in_progress/not_found/down) |
+| `match_start` | client | mode (solo/online), character, bot_difficulty, humans_count, bots_count, match_number, is_rematch, via_invite |
+| `match_end` | client | as `match_start` without is_rematch and via_invite, plus placement, draw, eliminated_by, duration_ms, winner_is_bot, fps_avg, fps_p10, skills_used, rocks_thrown, rocks_hit |
+| `rematch_clicked` | client | mode |
+| `online_match_end` | **server** | humans_count, humans_connected, bot_difficulty, duration_ms, draw, winner_is_bot |
+
+**Dashboards**: rematch rate · matches/session · D1/D7 retention · character pick & win rate · cause-of-elimination mix · invite funnel (link opened → joined → played) · FPS distribution.

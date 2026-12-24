@@ -49,7 +49,7 @@
 <main>
   <a class="back" href="./">&larr; Back to the game</a>
   <h1>Splash Sumo privacy</h1>
-  <p class="muted">Last updated: November 21, 2026</p>
+  <p class="muted">Last updated: December 24, 2026</p>
   <p>Splash Sumo is a small party game. This page says, in plain words, what the game keeps about you and why.</p>
 
   <h2>What we keep</h2>
@@ -62,21 +62,32 @@
   <p>If you log in with Google or Apple, we also keep the sign-in identity that provider gives us, which includes the email address you choose to share (Apple may give us a private relay address instead). We use it only to find your account again when you log in on another device.</p>
   <p>A few things stay only on your device, in your browser's storage: your profile, your sound settings, a note that you passed the age check, and a short counter and flag for the one-time "log in" reminder. The age check keeps only the result, "passed" or "under 13". It does not keep the year you pick, and nothing about your age is sent to us.</p>
 
+  <h2>Counting how the game is played</h2>
+  <p>To see whether the game is fun and working, we count a few things: when the game is opened, when a room is made, joined or can't be joined, when an invite link is opened, when a match starts and ends, and when someone taps Play again. With a match we note simple facts, such as solo or online, the fighter, the bot difficulty, the place you finished, how long it lasted, how smoothly it ran, how often you used your skill, and whether you play by touch or on a computer.</p>
+  <ul>
+    <li>The counts carry a random ID made only for this, plus a random number for each visit. They let us count players and see if people come back. They are not connected to your account, and they are kept in your browser's storage with a short note about your latest match.</li>
+    <li>We never put your nickname, email, account ID, room code or age in the counts. We ask the counting service not to look up your location or keep your internet address.</li>
+    <li>We do not record your screen, taps or typing, build a profile of you, or use the counts for ads.</li>
+    <li>If your browser sends a "do not track" or "Global Privacy Control" signal, your browser sends no counts. Our game server still counts finished online matches, with no ID of any player.</li>
+  </ul>
+
   <h2>Why we keep it</h2>
-  <p>To run the game: to show your profile and stats, to keep your progress if you change phones, and to let you play with friends online. We do not sell your information, we do not show ads, and we do not use it for anything else.</p>
+  <p>To run the game: to show your profile and stats, to keep your progress if you change phones, and to let you play with friends online. We use the counts above only to fix and improve the game. We do not sell your information, we do not show ads, and we do not use it for anything else.</p>
 
   <h2>Who handles it</h2>
   <ul>
     <li><strong>Supabase</strong> stores accounts and game data. Its servers are in the United States.</li>
     <li><strong>Cloudflare</strong> runs the game's online rooms and the server that checks logins. Cloudflare sees ordinary connection information, such as IP addresses, when you connect.</li>
+    <li><strong>PostHog</strong> receives the counts described above. Its servers for this game are in the European Union. Like any site you connect to, it sees your internet address during the connection, and we tell it not to keep it. PostHog deletes counts after about one year.</li>
     <li><strong>Google or Apple</strong>, only if you choose to log in with them. They handle the sign-in screen under their own privacy policies.</li>
   </ul>
 
   <h2>Players under 13</h2>
-  <p>Logging in is for players 13 and older. If you say you are under 13, the game asks you to have a parent help and keeps you as a guest. Guests can play everything and do not give us an email address.</p>
+  <p>Logging in is for players 13 and older. If you say you are under 13, the game asks you to have a parent help and keeps you as a guest. Guests can play everything and do not give us an email address. The game counts play in the same limited way for everyone, and does not ask for or send anyone's age.</p>
 
   <h2>Deleting your data</h2>
   <p>Open <strong>Profile</strong> in the game and tap <strong>Delete account</strong>. This permanently deletes your profile, items and stats from our servers, and for Apple users it also tells Apple to disconnect the sign-in. It cannot be undone. Guests can delete too.</p>
+  <p>The counts are not connected to your account, so we cannot find or remove yours one by one. Deleting your account, logging out or clearing your browser's data erases the random ID from your device, and later counts use a new one.</p>
   <p>Logging out is different: it removes your profile from this device and starts a fresh guest, but your account stays saved.</p>
 
   <h2>Contact</h2>

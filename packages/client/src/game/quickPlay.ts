@@ -16,6 +16,7 @@ import { LocalSource, LOCAL_ID } from "./localSource";
 import { runMatchView } from "./matchView";
 import type { XpPanelInput } from "../ui/xpPanel";
 import type { Sound } from "../audio/sound";
+import type { GameAnalytics, MatchInfo } from "../analytics/analytics";
 import { cachedProgress, previewXp, primeXpCache, xpEnabled } from "./xpPreview";
 
 export interface QuickPlayOptions {
@@ -24,6 +25,7 @@ export interface QuickPlayOptions {
   soloQueue?: SoloQueue;
   nudge?: Nudge;
   sound?: Sound;
+  analytics?: GameAnalytics;
   onHome: () => void;
   onChangeFighter: () => void;
 }
@@ -44,10 +46,15 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
     hud.updateXp(next);
   };
   primeXpCache(opts.account);
+  const match: MatchInfo = {
+    mode: "solo", seed, series: "solo", character: profile.equippedFighter, difficulty: profile.difficulty, humans: 1, bots: 3, viaInvite: false,
+  };
+  opts.analytics?.matchStart(match);
   const view = runMatchView(gs, controls, hud, new LocalSource(profile, seed), {
     sound: opts.sound,
     xp: () => xp ?? undefined,
-    onResult: (r) => {
+    onResult: (r, perf) => {
+      opts.analytics?.matchEnd(match, LOCAL_ID, r, r.winnerId !== null && r.winnerId !== LOCAL_ID, perf);
       if (xpOn) {
         const before = cachedProgress(opts.account?.state().userId ?? null);
         const p = previewXp(
@@ -74,7 +81,7 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
     afterResults: () => void recorded.then(() => opts.nudge?.maybeShow()),
     subtitle: (r) => resultsSubtitle(profile.difficulty, r.durationMs),
     actions: [
-      { id: "again", label: "Play again", onClick: () => { live = false; view.stop(); startQuickPlay(gs, controls, hud, opts); } },
+      { id: "again", label: "Play again", onClick: () => { opts.analytics?.rematchClicked("solo"); live = false; view.stop(); startQuickPlay(gs, controls, hud, opts); } },
       { id: "change", label: "Change fighter", onClick: () => { live = false; view.stop(); opts.onChangeFighter(); } },
       { id: "home", label: "Home", onClick: () => { live = false; view.stop(); opts.onHome(); } },
     ],

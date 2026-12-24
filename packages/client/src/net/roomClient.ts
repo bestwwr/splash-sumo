@@ -16,7 +16,7 @@ export function serverUrl(
 const TOKEN_KEY = "splashsumo.playerToken";
 const ANON_KEY = "splashsumo.anonId";
 
-/** Stable per-browser identity for rejoining; reuses the analytics anon id when present. */
+/** Stable per-browser secret for rejoining a room; older players keep their former anon id. Never goes to analytics. */
 export function playerToken(): string {
   try {
     let t = localStorage.getItem(TOKEN_KEY);

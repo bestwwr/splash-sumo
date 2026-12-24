@@ -4,6 +4,7 @@ import { Phase, type ClientMsg, type ServerMsg, type StartMsg } from "@splash-su
 import { fakePreview } from "./fakePreview";
 import { createOnlineFlow } from "../src/game/onlinePlay";
 import { loadProfile } from "../src/meta/profile";
+import { NO_ANALYTICS, type GameAnalytics } from "../src/analytics/analytics";
 import { TooManyRequestsError, type RoomHandlers } from "../src/net/roomClient";
 
 const START = { t: "start", seed: 1, setups: [], countdownMs: 3000 } as unknown as StartMsg;
@@ -15,7 +16,7 @@ const lobbyMsg = (phase: Phase): ServerMsg => ({
   members: [{ id: "me", nickname: "Ann", character: "monkey", connected: true }],
 });
 
-function setup(over: { check?: string } = {}) {
+function setup(over: { check?: string; analytics?: GameAnalytics } = {}) {
   document.body.innerHTML = "";
   const root = document.createElement("div");
   document.body.appendChild(root);
@@ -55,6 +56,7 @@ function setup(over: { check?: string } = {}) {
     setProfile: (p) => (profile = p),
     setIdle: vi.fn(),
     onHome,
+    analytics: over.analytics,
     api: api as never,
   });
   const el = (s: string) => root.querySelector<HTMLElement>(s)!;
@@ -209,5 +211,83 @@ describe("online flow", () => {
     h.onMsg(lobbyMsg(Phase.RESULTS));
     expect(t.views[0]!.stop).not.toHaveBeenCalled();
     expect(t.hidden(".lobby-screen")).toBe(true);
+  });
+});
+
+describe("online analytics", () => {
+  const MATCH = {
+    t: "start", seed: 7, countdownMs: 3000,
+    setups: [
+      { id: "me", nickname: "Ann", character: "turtle", isBot: false },
+      { id: "p2", nickname: "Bob", character: "monkey", isBot: false },
+      { id: "bot1", nickname: "Zed", character: "monkey", isBot: true },
+    ],
+  } as unknown as StartMsg;
+  const RESULT = { winnerId: "bot1" } as never;
+  const PERF = {} as never;
+  const spies = () => ({
+    ...NO_ANALYTICS, roomCreated: vi.fn(), roomJoined: vi.fn(), joinFailed: vi.fn(), rematchClicked: vi.fn(), matchStart: vi.fn(), matchEnd: vi.fn(),
+  });
+
+  it("follows an invite: joined once (also after a reconnect), played, ended, rematch", async () => {
+    const analytics = spies();
+    const t = setup({ analytics });
+    t.flow.joinCode("ABCD");
+    await t.tick();
+    const h = t.conns[0]!.handlers;
+    h.onMsg({ t: "welcome", you: "me", code: "ABCD" });
+    h.onMsg({ t: "welcome", you: "me", code: "ABCD" });
+    expect(analytics.roomJoined.mock.calls).toEqual([["link"]]);
+    h.onMsg(lobbyMsg(Phase.LOBBY));
+    h.onMsg(MATCH);
+    const info = analytics.matchStart.mock.calls[0]![0];
+    expect(info).toMatchObject({ mode: "online", seed: 7, character: "turtle", difficulty: "easy", humans: 2, bots: 1, viaInvite: true });
+    const opts = t.api.runMatchView.mock.calls[0]![4] as unknown as { onResult(r: never, p: never): void };
+    opts.onResult(RESULT, PERF);
+    expect(analytics.matchEnd).toHaveBeenCalledWith(info, "me", RESULT, true, PERF);
+    t.views[0]!.actions.find((a) => a.id === "again")!.onClick();
+    expect(analytics.rematchClicked).toHaveBeenCalledWith("online");
+    h.onMsg({ ...MATCH, seed: 8 });
+    expect(analytics.matchStart.mock.calls[1]![0].series).toBe(info.series);
+  });
+
+  it("tells typed codes and own rooms apart from invites", async () => {
+    const analytics = spies();
+    const t = setup({ analytics });
+    const h = await toLobby(t);
+    expect(analytics.roomJoined).toHaveBeenLastCalledWith("code");
+    h.onMsg(MATCH);
+    expect(analytics.matchStart.mock.calls[0]![0].viaInvite).toBe(false);
+
+    const own = spies();
+    const t2 = setup({ analytics: own });
+    t2.flow.openFriends();
+    t2.el(".friends-create").click();
+    t2.resolveCreate("WXYZ");
+    await t2.tick();
+    t2.conns[0]!.handlers.onMsg({ t: "welcome", you: "me", code: "WXYZ" });
+    expect(own.roomCreated).toHaveBeenCalledTimes(1);
+    expect(own.roomJoined.mock.calls).toEqual([["create"]]);
+  });
+
+  it("records why an invite failed", async () => {
+    const analytics = spies();
+    const t = setup({ analytics, check: "NOT_FOUND" });
+    t.flow.joinCode("ABCD");
+    await t.tick();
+    expect(analytics.joinFailed.mock.calls).toEqual([["link", "not_found"]]);
+
+    const late = spies();
+    const t2 = setup({ analytics: late });
+    t2.flow.joinCode("ABCD");
+    await t2.tick();
+    t2.conns[0]!.handlers.onMsg({ t: "error", code: "FULL" });
+    expect(late.joinFailed.mock.calls).toEqual([["link", "full"]]);
+
+    const busy = spies();
+    const t3 = setup({ analytics: busy, check: "TOO_MANY" });
+    t3.flow.joinCode("ABCD");
+    await t3.tick();
+    expect(busy.joinFailed.mock.calls).toEqual([["link", "too_many"]]);
   });
 });

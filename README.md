@@ -35,6 +35,10 @@ Backend: Supabase (Postgres + Auth). Schema and functions are in `supabase/migra
 
 Off on your first visit: tap the speaker to turn it on, and the game remembers your choice. All sounds are CC0; creators and links are in [`docs/audio-sources.md`](docs/audio-sources.md).
 
+## Analytics
+
+Anonymous play counts go to PostHog, only when a project key is set. No key, a blocked request or no connection never affects the game. What is counted, how the launch targets are calculated and how to switch it on: [`docs/analytics.md`](docs/analytics.md).
+
 ## Run it
 
 ```bash

@@ -33,6 +33,7 @@ import { serverUrl } from "./net/roomClient";
 import { runBoot } from "./game/boot";
 import { createPageSound } from "./audio/sound";
 import { createSoundButton, createSoundControls } from "./ui/soundControl";
+import { startAnalytics } from "./analytics/browser";
 
 // Must run before anything below reads storage (the game was renamed from Lava Sumo).
 try {
@@ -41,19 +42,8 @@ try {
   /* storage unavailable */
 }
 
-const ID_KEY = "splashsumo.anonId";
-
-function storage(key: string, value?: string): string | null {
-  try {
-    if (value !== undefined) localStorage.setItem(key, value);
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-/** Anonymous ID for analytics (D8). Generated once per browser. */
-if (!storage(ID_KEY)) storage(ID_KEY, crypto.randomUUID?.() ?? String(Math.random()).slice(2));
+/** Anonymous usage counts (docs/analytics.md); does nothing without a key. */
+const analytics = startAnalytics();
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const ui = document.querySelector<HTMLDivElement>("#ui")!;
@@ -102,6 +92,7 @@ function startMatch() {
     soloQueue,
     nudge,
     sound,
+    analytics,
     onHome: () => {
       idleActive = true;
       homeActive = true;
@@ -175,6 +166,7 @@ const soloQueue = createSoloQueue({
   },
 });
 onDeviceReset(() => soloQueue.clear());
+onDeviceReset(() => analytics.reset());
 /** Levels and goals shown on Home, Inventory and Daily goals; null whenever the account is not ready. */
 let lastProgress: Progress | null = null;
 let lastDaily: Daily | null = null;
@@ -313,6 +305,7 @@ const online = createOnlineFlow({
   account,
   nudge,
   sound,
+  analytics,
   root: ui,
   gs,
   controls,
@@ -368,6 +361,7 @@ if (new URLSearchParams(location.search).has("room")) {
     /* ignore */
   }
 }
+analytics.opened(linkedRoom !== null);
 // ?profile=1 (back from Google/Apple): open Profile once instead of Home, then drop the param.
 const openProfileOnBoot = new URLSearchParams(location.search).get("profile") === "1";
 if (openProfileOnBoot) replaceUrl(location.pathname + location.search + location.hash);
