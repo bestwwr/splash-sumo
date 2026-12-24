@@ -184,6 +184,11 @@ export class MatchRoom extends DurableObject {
     }
   }
 
+  /** Room messages go to players only, never to connections that have not joined. */
+  private seatedSockets(): WebSocket[] {
+    return [...this.sockets].flatMap(([conn, ws]) => (this.logic?.memberTokenFor(conn) != null ? [ws] : []));
+  }
+
   private deliver(out: Outgoing[]): void {
     const encoded = new Map<ServerMsg, string>();
     for (const o of out) {
@@ -198,7 +203,7 @@ export class MatchRoom extends DurableObject {
       }
       const text = encoded.get(o.msg) ?? JSON.stringify(o.msg);
       encoded.set(o.msg, text);
-      const targets = o.to === "all" ? [...this.sockets.values()] : [this.sockets.get(o.to)];
+      const targets = o.to === "all" ? this.seatedSockets() : [this.sockets.get(o.to)];
       for (const ws of targets) {
         try {
           ws?.send(text);
