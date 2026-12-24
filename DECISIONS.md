@@ -91,6 +91,23 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 ### D-SQP-3 · Arenas: volcano first, data-driven
 - **Decision (PO, 2026-11-19):** ship only the volcano (lava) arena now. The map picker shows other arenas as "coming soon" slots. Arenas are defined as data so new ones can be added later without touching the screens.
 
+### D-SQP-4 · Ember Dash: weaker, shorter dash (2026-12-22)
+- **Request (PO, 2026-12-22):** lower Ember Dash's (monkey) win rate. Values recommended by the PM; pending playtest on staging.
+- **Chosen:** `DASH_KNOCK_MULT` 1.5 → **1.0** and `DASH_DISTANCE` 4 → **3.5 m**. Cooldown stays at 10 s (D-SQP-2). Other fighters are untouched. This changes the original SPEC A.5 values; A.5 now shows the current ones.
+- **Also slower:** the dash still takes 0.25 s, so its speed drops 16 → 14 m/s. Shove force scales with closing speed, so the shove impulse on a standing target falls about 42% (×1/1.5 × 14/16), not a third. Counting the momentum carried into the hit, a standing Magma Tank is launched about 32% slower (23.6 → 16.1 m/s).
+- **Evidence (`pnpm --filter @splash-sumo/shared sim`, same seeds before and after):**
+
+  | Ember Dash win share | Before | After |
+  |---|---|---|
+  | 4 Hard bots (600 matches) | 57.6% | **40.0%** |
+  | 4 Medium bots (600 matches) | 28.2% | **16.0%** |
+  | 1-v-1 vs Magma Tank, Hard (200) | 98.0% | **81.5%** |
+  | 1-v-1 vs Iron Gramp, Hard (200) | 98.5% | **86.9%** |
+
+  All shares after, Elephant / Monkey / Turtle: Hard 26.1 / 40.0 / 33.8%, Medium 36.0 / 16.0 / 48.0%. Bot difficulty gaps still pass (≥ 70%): Hard vs Easy 96.9%, Hard vs Medium 82.7%, Medium vs Easy 85.1%.
+- **Still open:** Hard is above the 30–36% target, and Medium is well below a fair third, so Ember Dash may feel weak to casual players. Bots are not people: decide from a playtest.
+- **Fallback if it feels weak:** keep `DASH_KNOCK_MULT` at 1.0 and put `DASH_DISTANCE` back to 4 (PM's sim: Hard 49.1%, Medium 19.7%).
+
 ## Online multiplayer
 
 ### D-MP-1 · Cloudflare Workers + Durable Objects (supersedes SPEC D5)

@@ -101,10 +101,11 @@ describe("monkey dash", () => {
     for (const t of s.tiles) if (t.r === 0 && qs.includes(t.q)) t.state = TileState.GONE;
   };
 
-  it("travels 4 m in 250 ms", () => {
+  it("travels DASH_DISTANCE (3.5 m) in 250 ms", () => {
+    expect(CONFIG.DASH_DISTANCE).toBe(3.5);
     const { s } = run(dashScene(), DASH_TICKS, { m: press({ dirX: 1 }) });
-    expect(s.players[0]!.x).toBeGreaterThanOrEqual(3.8);
-    expect(s.players[0]!.x).toBeLessThanOrEqual(4.2);
+    expect(s.players[0]!.x).toBeGreaterThanOrEqual(CONFIG.DASH_DISTANCE - 0.2);
+    expect(s.players[0]!.x).toBeLessThanOrEqual(CONFIG.DASH_DISTANCE + 0.2);
     expect(Math.abs(s.players[0]!.z)).toBeLessThan(0.01);
   });
 
@@ -129,7 +130,8 @@ describe("monkey dash", () => {
     expect(s.players[0]!.eliminatedCause).toBe(EliminationCause.FLOOR);
   });
 
-  it("hit during dash knocks back x1.5 and ends the dash", () => {
+  it("hit during dash shoves by DASH_KNOCK_MULT (x1: no bonus over the same speed) and ends the dash", () => {
+    expect(CONFIG.DASH_KNOCK_MULT).toBe(1);
     const mk = (dashing: boolean) => {
       const a = makePlayer("a", 0, 0, { character: "monkey", vx: 16, dashDirX: 1 });
       if (dashing) { a.skillPhase = SkillPhase.ACTIVE; a.skillPhaseMs = 100; }
@@ -140,8 +142,7 @@ describe("monkey dash", () => {
     // Both share the same momentum-averaged component (16/2); compare the shove impulses.
     const mean = 8;
     const ratio = (mk(true).b.vx - mean) / (mk(false).b.vx - mean);
-    expect(ratio).toBeGreaterThanOrEqual(1.45);
-    expect(ratio).toBeLessThanOrEqual(1.55);
+    expect(ratio).toBeCloseTo(CONFIG.DASH_KNOCK_MULT, 5);
     expect(mk(true).a.skillPhase).toBe(SkillPhase.NONE);
     expect(mk(true).a.hitStunMs).toBe(CONFIG.HIT_STUN_MS);
   });
@@ -149,7 +150,7 @@ describe("monkey dash", () => {
   it("uses facing when no input", () => {
     const s0 = dashScene({ facing: Math.PI / 2 }); // facing +x
     const { s } = run(s0, DASH_TICKS, { m: press() });
-    expect(s.players[0]!.x).toBeGreaterThan(3.8);
+    expect(s.players[0]!.x).toBeGreaterThan(CONFIG.DASH_DISTANCE - 0.2);
     expect(Math.abs(s.players[0]!.z)).toBeLessThan(0.01);
   });
 

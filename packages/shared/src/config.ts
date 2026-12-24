@@ -75,10 +75,12 @@ const BASE = {
   SLAM_COOLDOWN_MS: 8000,
   /** Base outward speed of slam knockback, before power/endurance multipliers. */
   SLAM_KNOCK_SPEED: 4.5,
-  DASH_DISTANCE: 4,
+  /** SPEC A.5 originally 4 m, with a ×1.5 hit; lowered to rein in Ember Dash — see DECISIONS.md D-SQP-4. */
+  DASH_DISTANCE: 3.5,
   DASH_DURATION_MS: 250,
   DASH_COOLDOWN_MS: 10_000,
-  DASH_KNOCK_MULT: 1.5,
+  /** Extra shove on a dash hit. 1 = none: the dash's own speed is what makes it hit hard. */
+  DASH_KNOCK_MULT: 1.0,
   SHELL_DURATION_MS: 1500,
   SHELL_COOLDOWN_MS: 10_000,
   /** Multiplier on the full-force reflection a shelled turtle gives attackers. */
