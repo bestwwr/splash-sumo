@@ -18,6 +18,7 @@ import { runMatchView } from "./matchView";
 import type { Account } from "../account/session";
 import { fetchProgress } from "../account/progress";
 import type { XpPanelInput } from "../ui/xpPanel";
+import type { Sound } from "../audio/sound";
 import { cachedProgress, previewXp, primeXpCache, setCachedProgress, settleOnlineXp, xpEnabled } from "./xpPreview";
 
 export interface OnlineDeps {
@@ -37,6 +38,7 @@ export interface OnlineDeps {
   nudge?: Nudge;
   /** XP on the results screen (omitted/off: no XP card). */
   account?: Account;
+  sound?: Sound;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
 }
@@ -151,6 +153,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     primeXpCache(deps.account);
     view = api.runMatchView(gs, controls, hud, source, {
       subtitle: () => "Online match",
+      sound: deps.sound,
       xp: () => xp ?? undefined,
       onResult: (r) => {
         deps.nudge?.countGuestMatch();

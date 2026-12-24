@@ -31,6 +31,10 @@ Everyone plays as a **guest** right away: the game makes a private account in th
 
 Backend: Supabase (Postgres + Auth). Schema and functions are in `supabase/migrations/`; see [`supabase/README.md`](supabase/README.md). Without Supabase configured (or reachable) the game is fully playable, just without saved stats.
 
+## Sound
+
+Off on your first visit: tap the speaker to turn it on, and the game remembers your choice. All sounds are CC0; creators and links are in [`docs/audio-sources.md`](docs/audio-sources.md).
+
 ## Run it
 
 ```bash

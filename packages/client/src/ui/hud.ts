@@ -3,6 +3,8 @@ import { causeText } from "./resultsText";
 import { SLOT_COLORS } from "../render/players";
 import { startResultsMotion, type ResultsMotion } from "./resultsMotion";
 import type { XpPanelInput } from "./xpPanel";
+import { createSoundButton, createSoundControls } from "./soundControl";
+import type { Sound } from "../audio/sound";
 
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th"];
 
@@ -36,13 +38,13 @@ export interface Hud {
   setVisible(on: boolean): void;
 }
 
-export function createHud(root: HTMLElement): Hud {
+export function createHud(root: HTMLElement, sound?: Sound): Hud {
   const el = document.createElement("div");
   el.className = "hud hidden";
   el.innerHTML = `
     <div class="hud-top">
       <div class="portraits"></div>
-      <div class="timer"><span class="timer-value">1:30</span><small class="timer-label">to sudden death</small></div>
+      <div class="hud-right"><div class="timer"><span class="timer-value">1:30</span><small class="timer-label">to sudden death</small></div></div>
     </div>
     <div class="fps"></div>
     <div class="center-text"></div>
@@ -61,6 +63,12 @@ export function createHud(root: HTMLElement): Hud {
   let bannerTimer = 0;
   let motion: ResultsMotion | null = null;
   const portraitEls = new Map<string, HTMLDivElement>();
+  if (sound) {
+    timer.before(createSoundButton(sound));
+    const corner = createSoundControls(sound);
+    corner.classList.add("results-sound");
+    results.after(corner); // shown together with the results (style.css)
+  }
 
   return {
     setPlayers(players, localId) {
