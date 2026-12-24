@@ -198,3 +198,12 @@ What is sent, exact definitions and setup: `docs/analytics.md`.
 - **Matches per session:** average over sessions with at least one match; a session ends after 30 minutes without events.
 - **Back on day 7:** started a match 168–192 hours after their first one, among players whose first match was at least 8 days ago.
 - **Why matches, not taps or visits:** a tap on Play again that never becomes a match, or a visit without play, would make the game look better than it is.
+
+## Payload mode (2026-12-24)
+
+A second mode, three against three, built in small steps next to today's game.
+
+### D-PL-1: recorded matches guard today's game
+- **Decision:** eight matches of today's game are saved in `packages/shared/test/recorded`. `pnpm test` plays them again, and every event, position and tile must be the same.
+- **Own maths, only in this test:** `Math.sin`, `cos`, `exp`, `atan2` and `hypot` round their last decimal differently on each kind of processor, and a match grows that into another fight: 9 of the same 36 bot matches had another winner on an Intel chip than on an Apple one. The recordings use the versions in `test/portableMath.ts`. The game keeps the built-in ones; online, only the server decides.
+- **Cost if wrong:** every wanted change to today's rules needs new recordings. One command makes them (first comment in `test/recordedMatches.test.ts`).

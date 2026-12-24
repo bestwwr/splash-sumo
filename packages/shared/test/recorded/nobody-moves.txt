@@ -1,0 +1,95 @@
+player1: Pumice, elephant
+player2: Fumarole, turtle
+player3: Magma Mo, elephant
+player4: Smokey, monkey
+--- 5 s, random 1831565825, edge ring 5, rocks 0
+floor 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive true, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+10 edgeShrink {"ring":5}
+--- 10 s, random 943965367, edge ring 4, rocks 0
+floor 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive true, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+--- 15 s, random 2775531180, edge ring 4, rocks 0
+floor 0000000000001000000000000000000000000000000000000000000000000333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive true, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+--- 20 s, random 312129697, edge ring 4, rocks 0
+floor 0000000000003000000000000300000000000000000000000000000000000333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive true, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+--- 25 s, random 3975261323, edge ring 4, rocks 0
+floor 0000000000003002000000000330000000000000000000000000000000000333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive true, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+30 edgeShrink {"ring":4}
+--- 30 s, random 56364909, edge ring 3, rocks 0
+floor 0000000100003003000000300330000000000000000000000000000000000333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive true, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+--- 35 s, random 1887930722, edge ring 3, rocks 0
+floor 0000000300003033000000300330000000000333333333333333333333333333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive true, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+35.766667 eruptionIncoming {"targets":[{"x":-2.4,"z":0},{"x":-1.8,"z":-1.03923},{"x":-0.6,"z":-1.03923},{"x":-0.6,"z":1.03923}],"impactAtMs":37266.666667}
+37.266667 eruptionImpact {"targets":[{"x":-2.4,"z":0},{"x":-1.8,"z":-1.03923},{"x":-0.6,"z":-1.03923},{"x":-0.6,"z":1.03923}],"hitIds":[]}
+38.266667 fall {"playerId":"player3"}
+38.8 eliminated {"playerId":"player3","cause":2,"byId":null}
+--- 40 s, random 1823989525, edge ring 3, rocks 0
+floor 3330333330203333333000300330000033330333333333333333333333333333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive false, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs 533.333333, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -2.356194, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+--- 45 s, random 1192153855, edge ring 3, rocks 0
+floor 3330333331333333333000300330000033330333333333333333333333333333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive false, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs 533.333333, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -2.356194, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+50 edgeShrink {"ring":3}
+--- 50 s, random 4159508614, edge ring 2, rocks 0
+floor 3330333333333333333000300330000033330333333333333333333333333333333333333333333333333333333
+player1 alive true, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player2 alive true, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+player3 alive false, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs 533.333333, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -2.356194, rockCooldownMs 0
+player4 alive true, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs -1, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+51.066667 fall {"playerId":"player4"}
+51.1 fall {"playerId":"player1"}
+51.1 fall {"playerId":"player2"}
+51.6 eliminated {"playerId":"player4","cause":2,"byId":null}
+51.633333 eliminated {"playerId":"player1","cause":2,"byId":null}
+51.633333 eliminated {"playerId":"player2","cause":2,"byId":null}
+51.633333 matchEnd {"result":{"draw":true,"winnerId":null,"placements":[{"playerId":"player1","place":1,"cause":2,"byId":null},{"playerId":"player2","place":1,"cause":2,"byId":null},{"playerId":"player4","place":3,"cause":2,"byId":null},{"playerId":"player3","place":4,"cause":2,"byId":null}],"durationMs":51633.333333}}
+--- 51.633333 s, random 4159508614, edge ring 2, rocks 0
+floor 3330333333333333333332332333232333333333333333333333333333333333333333333333333333333333333
+player1 alive false, x 2.545584, z 2.545584, vx 0, vz 0, facing -2.356194, hitStunMs 0, fallingMs 533.333333, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0.785398, rockCooldownMs 0
+player2 alive false, x -2.545584, z 2.545584, vx 0, vz 0, facing 2.356194, hitStunMs 0, fallingMs 533.333333, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 2.356194, rockCooldownMs 0
+player3 alive false, x -2.545584, z -2.545584, vx 0, vz 0, facing 0.785398, hitStunMs 0, fallingMs 533.333333, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -2.356194, rockCooldownMs 0
+player4 alive false, x 2.545584, z -2.545584, vx 0, vz 0, facing -0.785398, hitStunMs 0, fallingMs 533.333333, lastHitById null, lastHitAtMs null, lastHitCause 0, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -0.785398, rockCooldownMs 0
+---
