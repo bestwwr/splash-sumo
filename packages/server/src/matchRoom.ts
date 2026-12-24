@@ -184,6 +184,11 @@ export class MatchRoom extends DurableObject {
     }
   }
 
+  /** Room messages go to players only, never to connections that have not joined. */
+  private seatedSockets(): WebSocket[] {
+    return [...this.sockets].flatMap(([conn, ws]) => (this.logic?.memberTokenFor(conn) != null ? [ws] : []));
+  }
+
   private deliver(out: Outgoing[]): void {
     const encoded = new Map<ServerMsg, string>();
     for (const o of out) {
@@ -198,7 +203,7 @@ export class MatchRoom extends DurableObject {
       }
       const text = encoded.get(o.msg) ?? JSON.stringify(o.msg);
       encoded.set(o.msg, text);
-      const targets = o.to === "all" ? [...this.sockets.values()] : [this.sockets.get(o.to)];
+      const targets = o.to === "all" ? this.seatedSockets() : [this.sockets.get(o.to)];
       for (const ws of targets) {
         try {
           ws?.send(text);
@@ -209,13 +214,14 @@ export class MatchRoom extends DurableObject {
     }
   }
 
-  /** Start/stop the tick timer and retire the room once logic reports it dead. */
+  /** Drop connections that never joined, start/stop the tick timer, retire the room once logic reports it dead. */
   private sync(): void {
     const logic = this.logic;
     if (logic?.isDead(Date.now())) {
       void this.destroy();
       return;
     }
+    if (logic) this.deliver(logic.dropUnjoined(Date.now()));
     if (logic && this.idleTimer === null) this.idleTimer = setInterval(() => this.sync(), IDLE_CHECK_MS);
     const need = logic?.needsTicking() === true;
     if (need && this.timer === null) {
