@@ -99,7 +99,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
           gs.shake(0.06);
           break;
         case "eruptionIncoming":
-          hud.banner("ERUPTION! Get out of the circles!", 2200);
+          hud.banner("ERUPTION! Get out of the circles!", 2200, true);
           gs.shake(0.1);
           break;
         case "suddenDeath":

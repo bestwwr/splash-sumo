@@ -37,6 +37,26 @@ const basic = (color: string, opacity: number, additive = false) =>
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
 
+/** Diagonal hazard stripes: bright bands with dim gaps. */
+function stripeTexture(): THREE.DataTexture {
+  const size = 64;
+  const px = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const v = (x + y) % 16 < 8 ? 255 : 70;
+      px.set([v, v, v, 255], (y * size + x) * 4);
+    }
+  const tex = new THREE.DataTexture(px, size, size);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+function striped(color: string, map: THREE.Texture): THREE.MeshBasicMaterial {
+  const m = basic(color, 0.3, true);
+  m.map = map;
+  return m;
+}
+
 interface Burst {
   mesh: THREE.Mesh;
   life: number;
@@ -100,9 +120,10 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
     mark: add(new THREE.Mesh(ringGeo, basic("#ff8a3a", 0.8, true))),
   }));
 
-  // --- eruption telegraph circles ---
+  // --- eruption telegraph circles: striped, so they read without color or sound ---
+  const stripes = stripeTexture();
   const eruptions = Array.from({ length: MAX_ERUPTION }, () => ({
-    fill: add(new THREE.Mesh(discGeo, basic("#ff4a10", 0.3, true))),
+    fill: add(new THREE.Mesh(discGeo, striped("#ff4a10", stripes))),
     ring: add(new THREE.Mesh(ringGeo, basic("#ffd070", 0.9, true))),
   }));
 
@@ -252,7 +273,7 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
         const flash = 0.5 + 0.5 * Math.sin(t * (8 + prog * 22));
         slot.fill.position.set(tg.x, Y + 0.01, tg.z);
         slot.fill.scale.set(CONFIG.ERUPTION_RADIUS, 1, CONFIG.ERUPTION_RADIUS);
-        (slot.fill.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.25 * prog + 0.2 * flash * prog;
+        (slot.fill.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.25 * prog + 0.2 * flash * prog;
         slot.ring.position.set(tg.x, Y + 0.02, tg.z);
         slot.ring.scale.set(CONFIG.ERUPTION_RADIUS, 1, CONFIG.ERUPTION_RADIUS);
         (slot.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.4 * flash;
