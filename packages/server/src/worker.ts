@@ -4,11 +4,14 @@ import type { MatchRoom } from "./matchRoom";
 import { handleDelete, handleMerge, type AccountDeps } from "./account";
 import { createAppleRevoker } from "./apple";
 import { createJwtVerifier } from "./auth/jwt";
+import { allowedOrigin } from "./origins";
 import { adminFromEnv, runKeepAlive } from "./stats";
 
 export { MatchRoom } from "./matchRoom";
 
 export interface Env {
+  /** "on" only in local development (package.json `dev`): local pages may use the server too. */
+  LOCAL_ORIGINS?: string;
   ROOMS: DurableObjectNamespace<MatchRoom>;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_KEY?: string;
@@ -20,22 +23,7 @@ export interface Env {
 
 const MAX_CLAIM_ATTEMPTS = 5;
 
-const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
-  /^https:\/\/bestwwr\.github\.io$/,
-  /^https:\/\/splash-sumo-staging\.best-ben-studio\.workers\.dev$/,
-  /^http:\/\/localhost(:\d+)?$/,
-  /^http:\/\/127\.0\.0\.1(:\d+)?$/,
-  /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-  /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-  /^http:\/\/172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-];
-
-function allowedOrigin(origin: string | null): string | null {
-  return origin !== null && ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin)) ? origin : null;
-}
-
-function withCors(res: Response, origin: string | null): Response {
-  const allowed = allowedOrigin(origin);
+function withCors(res: Response, allowed: string | null): Response {
   if (allowed === null || res.status === 101) return res;
   const out = new Response(res.body, res);
   out.headers.set("Access-Control-Allow-Origin", allowed);
@@ -114,6 +102,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (code === null) return json({ error: "NOT_FOUND" }, 404);
     const stub = env.ROOMS.getByName(code);
     if (m[2]) {
+      // Browsers always send Origin with a WebSocket, and CORS does not cover it.
+      if (allowedOrigin(request, env.LOCAL_ORIGINS) === null) return json({ error: "FORBIDDEN" }, 403);
       if (request.method !== "GET" || request.headers.get("Upgrade") !== "websocket") {
         return new Response("Expected WebSocket upgrade", { status: 426 });
       }
@@ -128,9 +118,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const origin = request.headers.get("Origin");
+    const allowed = allowedOrigin(request, env.LOCAL_ORIGINS);
     if (request.method === "OPTIONS") {
-      const allowed = allowedOrigin(origin);
       if (allowed === null) return new Response(null, { status: 204 });
       return new Response(null, {
         status: 204,
@@ -143,7 +132,7 @@ export default {
         },
       });
     }
-    return withCors(await route(request, env, ctx), origin);
+    return withCors(await route(request, env, ctx), allowed);
   },
   /** Daily cron (prod): keeps the Supabase project from pausing. */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
