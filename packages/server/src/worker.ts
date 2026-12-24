@@ -77,6 +77,15 @@ function randomCode(): string {
   });
 }
 
+/** The room code in a URL segment, or null if it is not one (malformed percent codes included). */
+function roomCodeFrom(segment: string): string | null {
+  try {
+    return normalizeRoomCode(decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
+}
+
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -101,7 +110,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   const m = /^\/rooms\/([^/]+)(\/ws)?$/.exec(path);
   if (m) {
-    const code = normalizeRoomCode(decodeURIComponent(m[1]!));
+    const code = roomCodeFrom(m[1]!);
     if (code === null) return json({ error: "NOT_FOUND" }, 404);
     const stub = env.ROOMS.getByName(code);
     if (m[2]) {

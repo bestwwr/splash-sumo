@@ -57,6 +57,14 @@ describe("worker", () => {
     expect((await fetchW("/rooms/ZZZZ")).status).toBe(404);
   });
 
+  it("a malformed room link is 404, for lookups and connections", async () => {
+    for (const path of ["/rooms/%", "/rooms/%E0%A4%A", "/rooms/%/ws"]) {
+      const res = await fetchW(path);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "NOT_FOUND" });
+    }
+  });
+
   it("CORS: reflects allowed origins, handles preflight, omits others", async () => {
     const ok = await fetchW("/health", { headers: { Origin: "https://bestwwr.github.io" } });
     expect(ok.headers.get("Access-Control-Allow-Origin")).toBe("https://bestwwr.github.io");
