@@ -220,3 +220,9 @@ A second mode, three against three, built in small steps next to today's game.
 - **Fighters in this mode:** they are listed in `payload/config.ts`. A new fighter in today's game does not appear in this mode by itself.
 - **Clock:** this mode counts whole milliseconds. Today's clock counts thirds of a millisecond, and with those a wait of 3 seconds ends one tick late now and then.
 - **Cost if wrong:** a change to how today's game goes through the pairs (`resolveCollisions`) has to be made in `payload/teams.ts` too.
+
+### D-PL-4: what happens to a fighter who comes back
+- **Place:** the middle of the path. When somebody is within 3 m of it, a side with more room is used. A rival counts for more than a teammate.
+- **Skill:** the cooldown stands still while a fighter is out, and goes on when they are back. A button held down through the protected second has to be let go first, so no skill goes off by accident.
+- **Own copy:** `payload/returns.ts` repeats today's few lines about falling and about who gets the credit for a shove. Today's version also handles rocks and the end of a match, and it stays untouched. The tests compare the two.
+- **Cost if wrong:** small. Each of these is one line in `payload/returns.ts` or `payload/round.ts`.

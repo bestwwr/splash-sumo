@@ -19,6 +19,8 @@ export interface PayloadSetup extends PlayerSetup {
 
 export interface PayloadPlayer extends Player {
   team: Team;
+  /** Until then, a fighter who has just come back cannot shove, use a skill or be shoved. */
+  protectedUntilMs: number;
 }
 
 /**
@@ -49,18 +51,22 @@ function shuffled<T>(list: readonly T[], rng: RngState): T[] {
   return list.map(() => rest.splice(nextInt(rng, rest.length), 1)[0]!);
 }
 
-/** Only rivals can shove and hit each other. */
-export function canHit(a: PayloadPlayer, b: PayloadPlayer): boolean {
-  return a.team !== b.team;
+export function isProtected(p: PayloadPlayer, nowMs: number): boolean {
+  return nowMs < p.protectedUntilMs;
 }
 
-/** All fighters who touch: rivals shove each other as in today's game, teammates only make room. */
+/** Only rivals can shove and hit each other, and nobody who has just come back. */
+export function canHit(a: PayloadPlayer, b: PayloadPlayer, nowMs: number): boolean {
+  return a.team !== b.team && !isProtected(a, nowMs) && !isProtected(b, nowMs);
+}
+
+/** All fighters who touch: rivals shove each other as in today's game, the others only make room. */
 export function resolveContacts(players: readonly PayloadPlayer[], nowMs: number): SimEvent[] {
   const events: SimEvent[] = [];
   const standing = players.filter((p) => p.alive && p.fallingMs < 0);
   standing.forEach((a, i) => {
     for (const b of standing.slice(i + 1)) {
-      if (canHit(a, b)) events.push(...resolveCollision(a, b, nowMs));
+      if (canHit(a, b, nowMs)) events.push(...resolveCollision(a, b, nowMs));
       else makeRoom(a, b);
     }
   });

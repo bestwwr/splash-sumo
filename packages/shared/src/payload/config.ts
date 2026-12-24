@@ -10,6 +10,18 @@ export const PAYLOAD = {
   PUSHERS_START: -3,
   DEFENDERS_START: 4,
 
+  // --- Falling and coming back ---
+  /** Out for this long, after the fall itself. */
+  OUT_MS: 3000,
+  /** After coming back: cannot shove, use a skill or be shoved for this long. */
+  PROTECTED_MS: 1000,
+  /** Pushers come back this far behind the tub, but never behind their start line. */
+  PUSHERS_RETURN: 6,
+  /** Defenders always come back here, in meters along the path: 3 m behind the finish. */
+  DEFENDERS_RETURN: 23,
+  /** They come back in the middle of the path. If someone is closer to it than this, one of the sides may be better. */
+  RETURN_ROOM: 3,
+
   // --- The path. Its floor is drawn in map.ts: change both together. ---
   /** The tub is home after this many meters. */
   PATH_LENGTH: 20,
