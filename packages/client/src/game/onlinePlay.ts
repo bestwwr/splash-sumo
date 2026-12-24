@@ -9,7 +9,7 @@ import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
 import type { Nudge } from "../account/nudge";
 import type { Profile } from "../meta/profile";
-import { checkRoom, connectRoom, createRoom, playerToken, type RoomConnection } from "../net/roomClient";
+import { checkRoom, connectRoom, createRoom, TooManyRequestsError, playerToken, type RoomConnection } from "../net/roomClient";
 import { NetSource } from "../net/netSource";
 import { createFriendsScreen } from "../ui/screens/friends";
 import { createLobbyScreen } from "../ui/screens/lobby";
@@ -18,6 +18,7 @@ import { runMatchView } from "./matchView";
 import type { Account } from "../account/session";
 import { fetchProgress } from "../account/progress";
 import type { XpPanelInput } from "../ui/xpPanel";
+import type { Sound } from "../audio/sound";
 import { cachedProgress, previewXp, primeXpCache, setCachedProgress, settleOnlineXp, xpEnabled } from "./xpPreview";
 
 export interface OnlineDeps {
@@ -37,6 +38,7 @@ export interface OnlineDeps {
   nudge?: Nudge;
   /** XP on the results screen (omitted/off: no XP card). */
   account?: Account;
+  sound?: Sound;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
 }
@@ -54,6 +56,7 @@ const ONLINE_XP_LOOK_MS = 2000;
 const ONLINE_XP_RETRY_MS = 5000;
 const UNAVAILABLE = "Room not available — create your own room";
 const DOWN = "Online play is down or busy — try Quick Play";
+const TOO_MANY = "Too many tries on this network — wait a minute";
 
 export function createOnlineFlow(deps: OnlineDeps) {
   const { root, gs, controls, hud } = deps;
@@ -150,6 +153,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     primeXpCache(deps.account);
     view = api.runMatchView(gs, controls, hud, source, {
       subtitle: () => "Online match",
+      sound: deps.sound,
       xp: () => xp ?? undefined,
       onResult: (r) => {
         deps.nudge?.countGuestMatch();
@@ -281,10 +285,10 @@ export function createOnlineFlow(deps: OnlineDeps) {
       const c = await api.createRoom();
       if (g !== gen) return;
       enter(c);
-    } catch {
+    } catch (e) {
       if (g !== gen) return;
       friends.setBusy(false);
-      friends.setMessage(DOWN, true);
+      friends.setMessage(e instanceof TooManyRequestsError ? TOO_MANY : DOWN, true);
     }
   }
 
@@ -298,7 +302,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     if (r === "ok" || r === "IN_PROGRESS") enter(c);
     else {
       friends.setBusy(false);
-      friends.setMessage(r === "DOWN" ? DOWN : UNAVAILABLE, true);
+      friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : UNAVAILABLE, true);
     }
   }
 

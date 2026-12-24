@@ -15,6 +15,7 @@ import { localDate } from "../meta/localDate";
 import { LocalSource, LOCAL_ID } from "./localSource";
 import { runMatchView } from "./matchView";
 import type { XpPanelInput } from "../ui/xpPanel";
+import type { Sound } from "../audio/sound";
 import { cachedProgress, previewXp, primeXpCache, xpEnabled } from "./xpPreview";
 
 export interface QuickPlayOptions {
@@ -22,6 +23,7 @@ export interface QuickPlayOptions {
   account?: Account;
   soloQueue?: SoloQueue;
   nudge?: Nudge;
+  sound?: Sound;
   onHome: () => void;
   onChangeFighter: () => void;
 }
@@ -43,6 +45,7 @@ export function startQuickPlay(gs: GameScene, controls: Controls, hud: Hud, opts
   };
   primeXpCache(opts.account);
   const view = runMatchView(gs, controls, hud, new LocalSource(profile, seed), {
+    sound: opts.sound,
     xp: () => xp ?? undefined,
     onResult: (r) => {
       if (xpOn) {

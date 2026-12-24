@@ -13,6 +13,8 @@ export interface ProfileDeps {
   account: Account;
   storage: KeyValueStorage | null;
   appleLogin: boolean;
+  /** Speaker, kept in the top bar. */
+  soundButton?: HTMLElement;
   getProfile(): Profile;
   loadStats(): Promise<PlayerStats | null>;
   loadHistory(): Promise<HistoryRow[]>;
@@ -218,6 +220,7 @@ export function createProfileScreen(root: HTMLElement, deps: ProfileDeps): Profi
           </div>
         </div>
       </div>`;
+    if (deps.soundButton) el.querySelector(".pf-top")!.append(deps.soundButton);
     const sel = el.querySelector<HTMLSelectElement>(".pf-year");
     if (sel && keepYear) {
       sel.value = keepYear;

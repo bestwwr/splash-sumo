@@ -26,7 +26,7 @@ export function createFriendsScreen(root: HTMLElement, deps: FriendsDeps): Frien
       <div class="friends-or">or enter a code</div>
       <div class="friends-join-row">
         <input class="friends-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="Room code" />
-        <button class="btn friends-join" type="button" disabled>Join</button>
+        <button class="btn ghost friends-join" type="button" disabled>Join</button>
       </div>
       <p class="friends-msg" role="status"></p>
     </div>`;

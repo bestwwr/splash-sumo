@@ -357,6 +357,49 @@ describe("final review fixes", () => {
     expect(back.lastProcessedSeq).toBe(8);
   });
 
+  it("only seated players keep a room alive", () => {
+    const h = makeRoom();
+    h.join("c1", "tok1");
+    h.room.connect("quiet", h.now());
+    h.advance(CONFIG.NET_IDLE_ROOM_MS - 1);
+    h.send("quiet", { t: "nonsense" });
+    expect(h.room.isDead(CONFIG.NET_IDLE_ROOM_MS)).toBe(true);
+    h.send("quiet", { t: "join", token: "tok2", nickname: "B", character: "elephant" });
+    expect(h.room.isDead(CONFIG.NET_IDLE_ROOM_MS)).toBe(false);
+  });
+
+  it("closes connections that never join, counted from the leave for someone who left; players stay", () => {
+    const h = makeRoom();
+    h.join("c1", "tok1");
+    h.join("c2", "tok2");
+    h.room.connect("quiet", 0);
+    h.advance(5000);
+    h.send("c2", { t: "leave" });
+    expect(h.room.dropUnjoined(CONFIG.NET_JOIN_TIMEOUT_MS - 1)).toEqual([]);
+    expect(closes(h.room.dropUnjoined(CONFIG.NET_JOIN_TIMEOUT_MS)).map((c) => c.close)).toEqual(["quiet"]);
+    expect(closes(h.room.dropUnjoined(5000 + CONFIG.NET_JOIN_TIMEOUT_MS)).map((c) => c.close)).toEqual(["c2"]);
+    expect(h.room.dropUnjoined(CONFIG.NET_IDLE_ROOM_MS)).toEqual([]);
+    expect(h.room.memberTokenFor("c1")).toBe("tok1");
+  });
+
+  it("caps unjoined connections by closing the oldest; full rooms still take reconnects and second tabs", () => {
+    const h = startedRoom(4);
+    h.room.disconnect("c4", h.now());
+    for (let i = 0; i < CONFIG.NET_MAX_UNJOINED_CONNS; i++) {
+      expect(h.room.connect(`w${i}`, h.now())).toEqual([]);
+      h.advance(10);
+    }
+    // c4 comes back inside the reconnect window, then c1 opens a second tab
+    expect(closes(h.join("c4b", "tok4")).map((c) => c.close)).toEqual([]);
+    expect(h.room.memberTokenFor("c4b")).toBe("tok4");
+    expect(closes(h.join("c1b", "tok1"))).toEqual([{ close: "c1", code: "REPLACED" }]);
+    expect(h.room.memberTokenFor("c1b")).toBe("tok1");
+    // the reconnects took the places of the two longest-waiting connections, no player's
+    expect(h.send("w0", { t: "join", token: "x", nickname: "", character: "elephant" })).toEqual([]);
+    expect(closes(h.send("w2", { t: "join", token: "x", nickname: "", character: "elephant" }))).toEqual([{ close: "w2", code: "IN_PROGRESS" }]);
+    expect(h.room.memberTokenFor("c2")).toBe("tok2");
+  });
+
   it("I5: LOBBY and RESULTS rooms die after NET_IDLE_ROOM_MS without messages; matches do not", () => {
     const h = makeRoom();
     h.join("c1", "tok1");

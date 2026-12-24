@@ -6,7 +6,7 @@
   "scripts": {
     "test": "vitest run -c vitest.node.config.ts && vitest run -c vitest.config.ts",
     "typecheck": "tsc --noEmit",
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --var LOCAL_ORIGINS:on",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
