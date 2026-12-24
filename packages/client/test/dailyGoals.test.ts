@@ -125,12 +125,12 @@ describe("home levels", () => {
     expect(root.querySelector(".goals-btn")!.classList.contains("hidden")).toBe(true);
   });
 
-  it("shows Lv 4 for 450 xp and the hero level in the name chip", () => {
+  it("shows Lv 4 for 450 xp for the player and the fighter's own level by its name", () => {
     const { root, home } = makeHome("elephant");
     const p: Progress = { totalXp: 450, fighters: { elephant: { totalXp: 100, matches: 1 } } };
     home.setProgress(p, daily());
     expect(root.querySelector(".pb-lv")!.textContent).toBe("Lv 4");
-    expect(root.querySelector(".nick-text")!.textContent).toContain("· Lv 2");
+    expect(root.querySelector(".hf-lv")!.textContent).toBe("Lv 2");
   });
 
   it("player level is uncapped while the hero level caps at 30", () => {
@@ -138,7 +138,7 @@ describe("home levels", () => {
     home.setProgress({ totalXp: 30_000, fighters: { elephant: { totalXp: 1_000_000, matches: 1 } } }, null);
     const lv = Number(root.querySelector(".pb-lv")!.textContent!.replace("Lv ", ""));
     expect(lv).toBeGreaterThan(30);
-    expect(root.querySelector(".nick-text")!.textContent).toContain("· Lv 30");
+    expect(root.querySelector(".hf-lv")!.textContent).toBe("Lv 30");
   });
 
   it("a ready account with no rows legitimately shows Lv 1", () => {
