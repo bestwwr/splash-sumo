@@ -661,6 +661,7 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
 .lobby-slot.me { border-color: var(--lava-hot); }
 .lobby-slot.bot { opacity: 0.55; border-style: dashed; }
 .lobby-slot.dim { opacity: 0.4; }
+.lobby-portrait { position: relative; display: grid; flex: none; }
 .lobby-face { font-size: calc(48 * var(--u)); line-height: 1; }
 .lobby-name { font-size: calc(15 * var(--u)); font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lobby-row { display: flex; align-items: center; gap: calc(10 * var(--u)); flex: none; }

@@ -305,7 +305,10 @@ function resumeLoginOnce(returnUrl: URL) {
   });
 }
 
+/** One live fighter, shared by the screens that show it (never two at once). */
+const fighterPreview = createFighterPreview(gs.renderer);
 const online = createOnlineFlow({
+  preview: fighterPreview,
   accessToken: () => account.accessToken(),
   account,
   nudge,
@@ -334,7 +337,7 @@ const dailyGoals = createDailyGoalsScreen(ui, {
   },
 });
 const inventory = createInventoryScreen(ui, {
-  preview: createFighterPreview(gs.renderer),
+  preview: fighterPreview,
   getProfile: () => profile,
   setProfile: commitProfile,
   onBack: (missedMove) => {
@@ -422,6 +425,7 @@ function idle(now: number) {
   const t = now / 1000;
   if (homeActive) home.tick(t);
   inventory.tick(t);
+  online.tick(t);
   gs.arena.update(tiles, 0, t);
   gs.updateLava(t);
   gs.render(1 / 60);
