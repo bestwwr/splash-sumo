@@ -330,9 +330,9 @@ const inventory = createInventoryScreen(ui, {
   preview: createFighterPreview(gs.renderer),
   getProfile: () => profile,
   setProfile: commitProfile,
-  onBack: () => {
+  onBack: (missedMove) => {
     inventory.hide();
-    home.show();
+    home.show(missedMove);
     homeActive = true;
   },
 });

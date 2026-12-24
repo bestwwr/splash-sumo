@@ -7,7 +7,8 @@ import type { FighterPreview } from "../../render/fighterPreview";
 export interface InventoryDeps {
   getProfile(): Profile;
   setProfile(p: Profile): void;
-  onBack(): void;
+  /** `missedMove`: a different fighter is now equipped and the player has not seen its move here. */
+  onBack(missedMove: boolean): void;
   /** The live fighter shown in the detail panel's portrait. */
   preview: FighterPreview;
 }
@@ -53,6 +54,9 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
   const skinsPane = q<HTMLDivElement>(".skins-pane");
 
   let selectedId = "";
+  let equippedOnEntry = "";
+  /** Fighters whose move needs no second chance on Home: main pose seen, or ended by the player. */
+  const settled = new Set<string>();
   let progress: Progress | null = null;
 
   const heroLevel = (item: CatalogItem) => levelFromXp(progress?.fighters[item.fighterId!]?.totalXp ?? 0, HERO_LEVEL_CAP);
@@ -152,12 +156,14 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
     if (!b?.dataset.id) return;
     if (b.dataset.id === selectedId) {
       deps.preview.stop();
+      const current = cellFor(selectedId)?.fighterId;
+      if (current) settled.add(current);
       return;
     }
     selectedId = b.dataset.id;
     render();
     const fighter = cellFor(selectedId)?.fighterId;
-    if (fighter) deps.preview.show(fighter, true);
+    if (fighter) deps.preview.show(fighter, true, () => settled.add(fighter));
   });
   panel.addEventListener("click", (e) => {
     if (!(e.target as HTMLElement).closest(".inv-equip")) return;
@@ -169,12 +175,17 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
   });
   fightersTab.addEventListener("click", () => setTab("fighters"));
   skinsTab.addEventListener("click", () => setTab("skins"));
-  q<HTMLButtonElement>(".inv-back").addEventListener("click", () => deps.onBack());
+  q<HTMLButtonElement>(".inv-back").addEventListener("click", () => {
+    const { equippedFighter } = deps.getProfile();
+    deps.onBack(equippedFighter !== equippedOnEntry && !settled.has(equippedFighter));
+  });
 
   return {
     show() {
       const p = deps.getProfile();
       selectedId = CATALOG.find((c) => c.kind === "fighter" && c.fighterId === p.equippedFighter)?.id ?? "";
+      equippedOnEntry = p.equippedFighter;
+      settled.clear();
       setTab("fighters");
       render();
       deps.preview.show(p.equippedFighter, false);
