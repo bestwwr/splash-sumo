@@ -170,4 +170,23 @@ describe("worker", () => {
     await host.waitFor((m) => m.t === "lobby" && m.difficulty === "hard");
     host.ws.close();
   });
+
+  it("room messages reach every player but not a connection that has not joined or has left", async () => {
+    const code = await createRoom();
+    const [host, friend, visitor] = [await openWs(code, PROTOCOL_VERSION), await openWs(code, PROTOCOL_VERSION), await openWs(code, PROTOCOL_VERSION)];
+    host.ws.send(JSON.stringify(join));
+    await host.waitFor((m) => m.t === "lobby");
+    friend.ws.send(JSON.stringify({ ...join, token: "tok-2" }));
+    await friend.waitFor((m) => m.t === "lobby" && m.members.length === 2);
+    await host.waitFor((m) => m.t === "lobby" && m.members.length === 2);
+    host.ws.send(JSON.stringify({ t: "start" }));
+    await Promise.all([host, friend].map((c) => c.waitFor((m) => m.t === "snap")));
+    friend.ws.send(JSON.stringify({ t: "leave" }));
+    await host.waitFor((m) => m.t === "lobby" && m.members.some((x) => !x.connected));
+    const seen = friend.msgs.length;
+    await new Promise((r) => setTimeout(r, 200)); // about four more snapshots for the host
+    expect(friend.msgs.length).toBe(seen);
+    expect(visitor.msgs).toEqual([]);
+    for (const c of [host, friend, visitor]) c.ws.close();
+  });
 });
