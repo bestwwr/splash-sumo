@@ -71,7 +71,7 @@ Full rules and tuning values: **Appendix A**.
 | Availability | Best effort (~99% during launch weeks); a server restart may drop live matches but clients recover to the home screen gracefully |
 | Privacy | Guest account by default (random ID, nickname, game data); optional Google/Apple login adds the provider's account ID and email. 13+ to log in. Privacy page `/privacy.html`; delete account in-game (see DECISIONS D-ACC-1 v2) |
 | Cost | **≤ $20/month** during Phase B |
-| Accessibility | Danger cues use **shake + crack pattern + color** (not color alone); haptics where supported |
+| Accessibility | Danger cues use **shake + crack pattern + color** (not color alone); haptics where supported. The camera moves only for your own fall and sudden death (one soft dip), never with reduced motion |
 
 **Phase C gate** (within 4 weeks of public launch): ≥ 300 unique players · rematch rate ≥ 40% · ≥ 3 matches/session · D7 retention ≥ 10%.
 
@@ -429,7 +429,7 @@ Tile states: `SOLID → WARNING (1.0 s, cracks glow orange + shake, still walkab
 |---|---|---|
 | Edge shrink (outermost ring → WARNING, 0–0.3 s ripple stagger) | t = 10 s | every 10 s |
 | Random tile → WARNING (not outermost ring; never isolate all players in first 30 s) | t = 15 s | every 1.5 s |
-| **Eruption**: rumble + camera shake; 3–4 glowing target circles (r = 1.5 m) telegraphed 1.5 s; lava bombs → radial knockback ≈ 40% of a shove; hit tiles → WARNING | once, t ∈ [30, 50] s | — |
+| **Eruption**: rumble; 3–4 glowing target circles (r = 1.5 m) telegraphed 1.5 s; lava bombs → radial knockback ≈ 40% of a shove; hit tiles → WARNING | once, t ∈ [30, 50] s | — |
 | **Sudden death**: random-tile rate ×3, edge shrink every 4 s | t = 90 s | until 1 remains |
 
 Tie: if the final players are eliminated on the same tick → draw.

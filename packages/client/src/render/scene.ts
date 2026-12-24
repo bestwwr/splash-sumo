@@ -4,6 +4,7 @@ import { createLava } from "./lava";
 import { createFx } from "./fx";
 import type { FighterModel } from "./fighters";
 import { createSkillFx, type SkillFx } from "./skillFx";
+import { createCameraShake, type ShakeMoment } from "./cameraShake";
 
 export interface GameScene {
   renderer: THREE.WebGLRenderer;
@@ -13,7 +14,7 @@ export interface GameScene {
   fx: ReturnType<typeof createFx>;
   skillFx: SkillFx;
   updateLava(t: number): void;
-  shake(amount: number): void;
+  shake(moment: ShakeMoment): void;
   render(dt: number): void;
   resize(): void;
   /** Mounts a fighter at the arena center with a close camera framed left (~35% of width); null restores the match camera. */
@@ -67,7 +68,7 @@ export function createScene(canvas: HTMLCanvasElement, tileCount: number): GameS
   const fx = createFx(scene);
   const skillFx = createSkillFx(scene);
 
-  let shakeAmt = 0;
+  const cameraShake = createCameraShake();
   let showcase: FighterModel | null = null;
   const base = new THREE.Vector3();
   const footPos = new THREE.Vector3();
@@ -116,18 +117,10 @@ export function createScene(canvas: HTMLCanvasElement, tileCount: number): GameS
     fx,
     skillFx,
     updateLava: lava.update,
-    shake(a) {
-      shakeAmt = Math.max(shakeAmt, a);
-    },
+    shake: cameraShake.start,
     render(dt) {
-      if (shakeAmt > 0.001) {
-        camera.position.set(
-          base.x + (Math.random() - 0.5) * shakeAmt,
-          base.y + (Math.random() - 0.5) * shakeAmt,
-          base.z + (Math.random() - 0.5) * shakeAmt,
-        );
-        shakeAmt *= Math.exp(-dt * 9);
-      } else camera.position.copy(base);
+      camera.position.copy(base);
+      camera.translateY(-cameraShake.step(dt));
       fx.update(dt);
       renderer.render(scene, camera);
     },
