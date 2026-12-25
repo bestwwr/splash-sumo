@@ -85,6 +85,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
   let view: { stop(): void } | null = null;
   let net: NetSource | null = null;
   let hadLobby = false;
+  /** Takes "Reconnecting…" away; null while it is not on the screen. */
+  let hideReconnecting: (() => void) | null = null;
   /** Latest lobby facts, used for the XP preview (online rows are recorded by the server). */
   let lobbyHumans = 1;
   let lobbyDifficulty: "easy" | "medium" | "hard" = "medium";
@@ -93,8 +95,6 @@ export function createOnlineFlow(deps: OnlineDeps) {
   /** How the player came to the current room; `entered` once the server has let them in. */
   let via: RoomVia = "code";
   let entered = false;
-  /** Takes "Reconnecting…" away; null while it is not on the screen. */
-  let hideReconnecting: (() => void) | null = null;
 
   const send = (m: ClientMsg) => conn?.send(m);
 
