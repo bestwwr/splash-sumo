@@ -10,7 +10,7 @@ import { CONFIG } from "../config";
 import { maxSpeed, SKILL_OF } from "../characters";
 import { HEX_DIRECTIONS, hexToWorld, worldToHex } from "../hex";
 import { isDashing } from "../physics";
-import { isShelled } from "../skills";
+import { isShelled, sprayDepth } from "../skills";
 import { SkillPhase, TileState, type MatchState, type Player, type Tile } from "../types";
 
 export interface BotWeights {
@@ -25,6 +25,8 @@ export interface BotWeights {
   center: number;
   /** Attraction to the spot behind an opponent near the edge (push them out). */
   pressure: number;
+  /** Multiplies `pressure` for an opponent with slippery feet, who cannot stop in time (1 = no difference). */
+  slipPressure: number;
   /** Plain attraction to the nearest opponent. */
   chase: number;
   /** Avoid slam wind-ups, dash lines, eruption circles and incoming rocks. */
@@ -166,7 +168,7 @@ export function predict(p: Player, dirX: number, dirZ: number, t: number): { x: 
   const tx = stunned ? 0 : dirX * vmax;
   const tz = stunned ? 0 : dirZ * vmax;
   const fast = Math.hypot(p.vx, p.vz) > vmax * 1.05; // same over-speed test as physics.ts applyMovement
-  const k = stunned ? CONFIG.STUN_DECAY_RATE : fast ? CONFIG.KNOCKBACK_DECAY_RATE : CONFIG.ACCEL_RATE;
+  const k = stunned ? CONFIG.STUN_DECAY_RATE : fast ? CONFIG.KNOCKBACK_DECAY_RATE : p.slipMs > 0 ? CONFIG.SLIP_ACCEL_RATE : CONFIG.ACCEL_RATE;
   const f = (1 - Math.exp(-k * t)) / k;
   return { x: p.x + tx * t + (p.vx - tx) * f, z: p.z + tz * t + (p.vz - tz) * f };
 }
@@ -199,6 +201,10 @@ function threatPenalty(state: MatchState, p: Player, dirX: number, dirZ: number,
       // A winding-up elephant is rooted: a path through it is blocked, not an escape.
       const blocked = segmentDistance(o.x, o.z, p.x, p.z, pos.x, pos.z) < CONFIG.PLAYER_RADIUS * 2;
       pen += T.SLAM.MULT * (blocked ? 1 : ramp(Math.hypot(pos.x - o.x, pos.z - o.z), CONFIG.SLAM_RADIUS + T.SLAM.MARGIN));
+    } else if (o.skillPhase === SkillPhase.WINDUP && SKILL_OF[o.character] === "spray") {
+      // Deeper inside costs more, so the nearest edge wins: for most places a step sideways.
+      const pos = predict(p, dirX, dirZ, Math.max(o.skillPhaseMs / 1000 - delayS, T.SPRAY.MIN_HORIZON_S));
+      pen += T.SPRAY.MULT * Math.max(0, Math.min(1, sprayDepth(o, pos) + T.SPRAY.MARGIN));
     } else if (isDashing(o)) {
       const leftS = o.skillPhaseMs / 1000;
       const reach = (CONFIG.DASH_DISTANCE * o.skillPhaseMs) / CONFIG.DASH_DURATION_MS;
@@ -283,7 +289,8 @@ export function scoreDirection(
       const al = Math.hypot(ax, az);
       const gx = al > CONFIG.BOT_PRESSURE_SNAP_M ? ax / al : nx;
       const gz = al > CONFIG.BOT_PRESSURE_SNAP_M ? az / al : nz;
-      score += (w.pressure * danger * (dirX * gx + dirZ * gz)) / (1 + CONFIG.BOT_DISTANCE_FALLOFF * al);
+      const pressure = o.slipMs > 0 ? w.pressure * w.slipPressure : w.pressure;
+      score += (pressure * danger * (dirX * gx + dirZ * gz)) / (1 + CONFIG.BOT_DISTANCE_FALLOFF * al);
     }
     if (nearest && nearestD > EPS && !isShelled(nearest)) {
       score += (w.chase * (dirX * (nearest.x - p.x) + dirZ * (nearest.z - p.z))) / nearestD / (1 + CONFIG.BOT_DISTANCE_FALLOFF * nearestD);

@@ -15,6 +15,7 @@ import { createMatchCues } from "../audio/matchCues";
 import type { Sound } from "../audio/sound";
 import type { MatchPerf } from "../analytics/analytics";
 import { fpsStats } from "../analytics/fps";
+import type { FirstMatchHelp } from "./firstMatchHelp";
 
 /** Bumps come in quick runs: the phone gives at most one short pulse in this time (ms). */
 const BUMP_PULSE_GAP_MS = 500;
@@ -30,6 +31,8 @@ export interface MatchViewOptions {
   actions: Array<{ id: string; label: string; onClick: () => void }>;
   /** Sound effects and music (optional: the match never depends on them). */
   sound?: Sound;
+  /** The short lines a new player sees in their first match (optional). */
+  help?: FirstMatchHelp;
 }
 
 export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source: MatchSource, opts: MatchViewOptions) {
@@ -51,6 +54,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
 
   controls.setEnabled(true);
   const cues = opts.sound ? createMatchCues(opts.sound, localId) : null;
+  const help = opts.help?.start({ localId, camera: gs.camera, hud, controls }) ?? null;
 
   let last = performance.now();
   let lastPulse = -Infinity;
@@ -138,13 +142,15 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     if (dtMs > 250) dtMs = 250; // tab was hidden; don't fast-forward
     const dtSec = dtMs / 1000;
 
-    const events = source.advance(dtMs, controls.read());
+    const input = controls.read();
+    const events = source.advance(dtMs, input);
     const f = source.frame();
     state = f.cur;
     for (const batch of events) {
       for (const ev of batch.events) gs.skillFx.onEvent(ev, batch.state);
       handleEvents(batch.events, batch.state);
       cues?.events(batch.events, batch.state);
+      help?.events(batch.events);
     }
 
     // Rejoined into a finished match: no matchEnd event will ever arrive, so go by the state itself.
@@ -175,6 +181,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     } else {
       controls.setSkillState({ label: "THROW", cooldownFrac: me.rockCooldownMs / CONFIG.ROCK_COOLDOWN_MS, ready: me.rockCooldownMs <= 0 });
     }
+    help?.frame({ dtMs, state, countingDown: typeof n === "number", steering: input.dirX !== 0 || input.dirZ !== 0 });
     gs.updateLava(t);
     hud.update(state.players, state.timeMs, state.suddenDeath);
     gs.render(dtSec);
@@ -196,6 +203,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
   function stop() {
     running = false;
     cues?.stop();
+    help?.stop();
     cancelAnimationFrame(raf);
     gs.scene.remove(players.group);
     players.dispose();

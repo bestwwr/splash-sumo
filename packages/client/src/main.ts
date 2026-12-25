@@ -4,6 +4,7 @@ import { createScene } from "./render/scene";
 import { createFighterPreview } from "./render/fighterPreview";
 import { createControls } from "./input/input";
 import { createHud } from "./ui/hud";
+import { createFirstMatchHelp } from "./game/firstMatchHelp";
 import { startQuickPlay } from "./game/quickPlay";
 import { defaultRandomNick, loadProfile, saveProfile, type Profile } from "./meta/profile";
 import { createSplashScreen } from "./ui/screens/splash";
@@ -60,6 +61,12 @@ try {
 }
 // Off on the first visit; afterwards whatever the player last chose on this device.
 const sound = createPageSound(profileStore);
+const help = createFirstMatchHelp({
+  root: ui, // before the HUD, so the results cover it
+  storage: profileStore,
+  progress: () => lastProgress,
+  covered: () => rotate.classList.contains("show"),
+});
 const hud = createHud(ui, sound);
 let profile: Profile = loadProfile(profileStore, defaultRandomNick);
 saveProfile(profileStore, profile);
@@ -93,6 +100,7 @@ function startMatch() {
     nudge,
     sound,
     analytics,
+    help,
     onHome: () => {
       idleActive = true;
       homeActive = true;
@@ -306,6 +314,7 @@ const online = createOnlineFlow({
   nudge,
   sound,
   analytics,
+  help,
   root: ui,
   gs,
   controls,

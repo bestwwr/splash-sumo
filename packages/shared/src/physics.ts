@@ -26,6 +26,9 @@ function approach(rate: number, dtSec: number): number {
  */
 export function applyMovement(p: Player, input: PlayerInput | undefined, dtMs: number): void {
   const dt = dtMs / 1000;
+  const slipping = p.slipMs > 0;
+  // The last sliver is rounding (here or in a snapshot), not another tick of slipping.
+  if (slipping) p.slipMs = p.fallingMs < 0 && p.slipMs > dtMs + 1e-3 ? p.slipMs - dtMs : 0;
   if (isDashing(p)) {
     // Dash drives movement: constant speed along the locked direction, input ignored.
     const speed = CONFIG.DASH_DISTANCE / (CONFIG.DASH_DURATION_MS / 1000);
@@ -53,7 +56,7 @@ export function applyMovement(p: Player, input: PlayerInput | undefined, dtMs: n
     const { dirX, dirZ } = clampInput(input?.dirX ?? 0, input?.dirZ ?? 0);
     const vmax = maxSpeed(p.character);
     const speed = Math.hypot(p.vx, p.vz);
-    const rate = speed > vmax * 1.05 ? CONFIG.KNOCKBACK_DECAY_RATE : CONFIG.ACCEL_RATE;
+    const rate = speed > vmax * 1.05 ? CONFIG.KNOCKBACK_DECAY_RATE : slipping ? CONFIG.SLIP_ACCEL_RATE : CONFIG.ACCEL_RATE;
     const k = approach(rate, dt);
     p.vx += (dirX * vmax - p.vx) * k;
     p.vz += (dirZ * vmax - p.vz) * k;
@@ -122,11 +125,15 @@ function resolveShellHit(other: Player, shell: Player, nx: number, nz: number, n
   return [{ type: "hit", attackerId: other.id, victimId: shell.id, strength: speed }];
 }
 
+/** Slippery feet cannot brace against an ordinary shove. A dash is hard enough: a hit with one in it stays the same. */
+const slipKnockMult = (victim: Player, dashHit: boolean): number => (victim.slipMs > 0 && !dashHit ? CONFIG.SLIP_KNOCK_MULT : 1);
+
 /**
  * Resolve one pair of overlapping players: separate them, cancel their closing
  * motion (so they don't re-collide next tick), then apply the shove impulse in
  * both directions:
  *   impulse = BASE_KNOCK × powerMult(A) × max(closingSpeed, MIN_SPEED) / enduranceMult(B)
+ * times SLIP_KNOCK_MULT if B has slippery feet and nobody is dashing.
  * Returns hit events (attacker = the faster mover into the contact).
  */
 export function resolveCollision(a: Player, b: Player, nowMs: number): SimEvent[] {
@@ -171,8 +178,8 @@ export function resolveCollision(a: Player, b: Player, nowMs: number): SimEvent[
   // 4) Shove impulses, both directions.
   const aDash = isDashing(a);
   const bDash = isDashing(b);
-  const impulseOnB = (CONFIG.BASE_KNOCK * powerMult(a.character) * (aDash ? CONFIG.DASH_KNOCK_MULT : 1) * effective) / enduranceMult(b.character);
-  const impulseOnA = (CONFIG.BASE_KNOCK * powerMult(b.character) * (bDash ? CONFIG.DASH_KNOCK_MULT : 1) * effective) / enduranceMult(a.character);
+  const impulseOnB = (CONFIG.BASE_KNOCK * powerMult(a.character) * (aDash ? CONFIG.DASH_KNOCK_MULT : 1) * effective * slipKnockMult(b, aDash || bDash)) / enduranceMult(b.character);
+  const impulseOnA = (CONFIG.BASE_KNOCK * powerMult(b.character) * (bDash ? CONFIG.DASH_KNOCK_MULT : 1) * effective * slipKnockMult(a, aDash || bDash)) / enduranceMult(a.character);
   b.vx += nx * impulseOnB;
   b.vz += nz * impulseOnB;
   a.vx -= nx * impulseOnA;

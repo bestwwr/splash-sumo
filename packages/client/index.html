@@ -7,8 +7,22 @@
     <meta name="theme-color" content="#1a0d0a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="description" content="Sumo in a volcano — shove your friends into the lava. 90-second matches, one thumb." />
+    <meta name="description" content="Sumo in a volcano. Shove your friends into the lava! 90-second matches, one thumb." />
     <title>Splash Sumo</title>
+    <!-- The card that chat apps show for a shared link. They need the picture's full address. No og:url: some apps
+         would open that instead of the shared link, and a room invite would lose its room. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Splash Sumo" />
+    <meta property="og:title" content="Splash Sumo" />
+    <meta property="og:description" content="Sumo in a volcano. Shove your friends into the lava! 90-second matches, one thumb." />
+    <meta property="og:image" content="https://bestwwr.github.io/splash-sumo/splash-sumo-share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Splash Sumo. Ember Dash leaps over Magma Tank and Iron Gramp in a lava arena." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/splash-sumo-180.png" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%23ff6a1a' d='M0 90L35 25H65L100 90Z'/></svg>" />
     <!-- Loading screen styles live here (not style.css) so it paints before the game code arrives. -->
     <style>

@@ -85,6 +85,17 @@ const BASE = {
   SHELL_COOLDOWN_MS: 10_000,
   /** Multiplier on the full-force reflection a shelled turtle gives attackers. */
   SHELL_REFLECT_MULT: 1.0,
+  /** Pardon Me: a fan behind her, locked on the tap and checked once when the warning ends. */
+  SPRAY_WINDUP_MS: 400,
+  /** Center to center. */
+  SPRAY_REACH: 1.8,
+  SPRAY_ANGLE_DEG: 90,
+  SPRAY_COOLDOWN_MS: 5000,
+  SLIP_MS: 1000,
+  /** An ordinary shove hits someone with slippery feet this many times as hard, whoever shoves. A dash hit does not. 1 = no difference. */
+  SLIP_KNOCK_MULT: 2,
+  /** Replaces ACCEL_RATE while slipping. Below KNOCKBACK_DECAY_RATE, walking would slide more than a shove does. */
+  SLIP_ACCEL_RATE: 3.5,
 
   // --- Ember spirits & lava rocks ---
   SPIRIT_RING_RADIUS: 7.2,
@@ -142,6 +153,8 @@ const BASE = {
   BOT_THREAT: {
     SLAM: { MULT: 3, MARGIN: 0.5, MIN_HORIZON_S: 0.3 },
     DASH: { MULT: 2, MARGIN: 0.3, MIN_HORIZON_S: 0.2 },
+    /** MARGIN: meters outside the fan that still cost something. */
+    SPRAY: { MULT: 3, MARGIN: 0.3, MIN_HORIZON_S: 0.2 },
     ERUPTION: { MULT: 2, MARGIN: 0.4, MIN_HORIZON_S: 0.2 },
     ROCK: { MULT: 1.5, MARGIN: 0.3, MIN_HORIZON_S: 0.1 },
   },
@@ -162,6 +175,8 @@ const BASE = {
     DASH_ALIGN_MIN: 0.3,
     /** Dash target preference: alignment − this × distance. */
     DASH_DIST_PENALTY: 0.1,
+    /** Pardon Me when a target is inside the fan, with its reach + offset. */
+    SPRAY_REACH_OFFSET: { sloppy: 0.5, aimed: -0.1 },
     /** Sloppy shell: any opponent this close. */
     SHELL_SLOPPY_M: 1.2,
     /** Aimed shell: an opponent closing faster than CLOSING_MIN within CHARGE_M (+ closing × reaction). */
@@ -175,15 +190,15 @@ const BASE = {
   BOT_SPIRIT_RANGE_MARGIN: 0.3,
   BOT_WEIGHTS: {
     easy: {
-      floor: 2, warnSenseMs: 500, edge: 1, edgeCap: 1.5, center: 0.05, pressure: 0.3, chase: 0.25,
+      floor: 2, warnSenseMs: 500, edge: 1, edgeCap: 1.5, center: 0.05, pressure: 0.3, slipPressure: 1, chase: 0.25,
       threat: 0, threatLead: 0, wander: 0.6, inertia: 0.2, skillSmart: 0, speed: 0.7,
     },
     medium: {
-      floor: 4, warnSenseMs: 1000, edge: 1.4, edgeCap: 2.5, center: 0.25, pressure: 1.2, chase: 0.35,
+      floor: 4, warnSenseMs: 1000, edge: 1.4, edgeCap: 2.5, center: 0.25, pressure: 1.2, slipPressure: 2, chase: 0.35,
       threat: 1.5, threatLead: 0, wander: 0, inertia: 0.25, skillSmart: 1, speed: 1,
     },
     hard: {
-      floor: 5, warnSenseMs: 1800, edge: 1.8, edgeCap: 3, center: 0.2, pressure: 3, chase: 0.4,
+      floor: 5, warnSenseMs: 1800, edge: 1.8, edgeCap: 3, center: 0.2, pressure: 3, slipPressure: 2, chase: 0.4,
       threat: 4, threatLead: 1, wander: 0, inertia: 0.25, skillSmart: 2, speed: 1,
     },
   },

@@ -47,7 +47,7 @@ Decisions made while building, per SPEC §0. Spec-level decision records (D1–D
 ### D-SQP-1 · Utility-AI bots (Easy / Medium / Hard)
 - Code: `packages/shared/src/bots/` (`bot.ts` controller, `scoring.ts` direction scoring, `names.ts`). Pure and deterministic: each `BotController` has its own seeded `RngState`.
 - Every `BOT_THINK_MS` (100 ms) a bot scores 16 directions + "stand still" and picks the best after adding uniform noise `[0, BOT_NOISE)`. The decision is queued and takes effect `BOT_REACTION_MS` later (600 / 300 / 120 ms); each tick the bot outputs the active decision. Skill presses (and spirit rock throws) are one-tick rising edges.
-- Score = floor safety on the predicted path (7 samples over 0.8 s using the real steering model incl. current knockback; once a sample loses support the rest of the path counts as fallen) + distance from the edge (capped) − distance from the safe-floor centroid + pressure (aim for the spot behind an opponent who is near an edge, so the shove pushes them into it) + chase − threats (slam wind-up ring — a path through the rooted elephant counts as blocked — dash line, eruption circles in phase 1, incoming rocks).
+- Score = floor safety on the predicted path (7 samples over 0.8 s using the real steering model incl. current knockback; once a sample loses support the rest of the path counts as fallen) + distance from the edge (capped) − distance from the safe-floor centroid + pressure (aim for the spot behind an opponent who is near an edge, so the shove pushes them into it; Medium and Hard pull harder toward one with slippery feet) + chase − threats (slam wind-up ring — a path through the rooted elephant counts as blocked — dash line, eruption circles in phase 1, incoming rocks).
 - "Edge" is derived from the tiles, not the arena radius: distance to the nearest missing neighbor cell, SINKING/GONE tile, or warned tile that sinks within the bot's `warnSenseMs`. A larger `warnSenseMs` makes a bot both avoid warnings earlier and treat opponents near warning tiles as "near the edge" (Hard's baiting onto warning tiles).
 - Skills: Easy uses sloppy triggers at 8% per think; Medium uses "opponent in range" (current positions) at 50%; Hard times them and leads targets (slam only when a target is near an edge or two are in range and its own tile stays solid through the wind-up; dash only to push a near-edge target toward its hole, or to jump a sinking tile; shell against chargers, wind-ups, dashes, eruption circles and rocks, and only on floor that lasts the shell).
 - Dead bots play their ember spirit: aim at the living player in range who is nearest the edge, throw when the rock is ready.
@@ -65,6 +65,7 @@ Chosen tuning (`config.ts`; shared bot constants such as threat multipliers and 
 | edge / edgeCap | 1 / 1.5 m | 1.4 / 2.5 m | 1.8 / 3 m |
 | center | 0.05 | 0.25 | 0.2 |
 | pressure / chase | 0.3 / 0.25 | 1.2 / 0.35 | 3 / 0.4 |
+| slipPressure (× pressure) | 1 | 2 | 2 |
 | threat / threatLead | 0 / 0 | 1.5 / 0 | 4 / 1 |
 | wander / inertia | 0.6 / 0.2 | 0 / 0.25 | 0 / 0.25 |
 | skill timing / stick speed | sloppy / 0.7 | in range / 1 | timed + lead / 1 |
@@ -107,6 +108,36 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
   All shares after, Elephant / Monkey / Turtle: Hard 26.1 / 40.0 / 33.8%, Medium 36.0 / 16.0 / 48.0%. Bot difficulty gaps still pass (≥ 70%): Hard vs Easy 96.9%, Hard vs Medium 82.7%, Medium vs Easy 85.1%.
 - **Still open:** Hard is above the 30–36% target, and Medium is well below a fair third, so Ember Dash may feel weak to casual players. Bots are not people: decide from a playtest.
 - **Fallback if it feels weak:** keep `DASH_KNOCK_MULT` at 1.0 and put `DASH_DISTANCE` back to 4 (PM's sim: Hard 49.1%, Medium 19.7%).
+
+### D-SQP-5 · Miss Hush and Pardon Me: start values (2026-12-25)
+- **What:** a fourth fighter (power 3, agility 4, endurance 3) whose skill gives rivals behind her slippery feet. Not finished, so nobody can choose her.
+- **Goal:** at every bot level she wins no more often than the best of the other three.
+- **Evidence:** 4 bots of one level, one of each fighter, 800 matches per cell. Her share, next to the best of the other three in the same matches:
+
+  | Bots | No skill | Slip 1.0 s | Slip 1.5 s |
+  |---|---|---|---|
+  | Easy | 28.3 / 33.8% | **26.9 / 33.3%** | 27.6 / 34.4% |
+  | Medium | 15.2 / 45.8% | **18.5 / 42.0%** | 18.5 / 43.5% |
+  | Hard | 10.2 / 41.0% | **11.8 / 44.2%** | 13.1 / 41.6% |
+
+- **Chosen:** `SLIP_MS` 1000. The longer slip changed her share by 1.3 points at most, which is within chance, and it is more annoying for the one who slips.
+- **Room to spare:** even a much stronger spray (300 degrees, 2.5 m, 1.5 s, nobody avoids it) keeps her below the best of the others: 28.4 / 33.3%, 18.8 / 41.5%, 10.9 / 43.5%.
+- **Bots and a slipping rival:** Medium and Hard pull twice as hard toward a rival who slips near an edge or hole (`slipPressure`). Easy does not. Matches in which nobody slips play out exactly as before.
+- **It does not change her results:** in the same matches as above she wins 18.3% on Medium and 11.7% on Hard, and the best of the others 41.7% on both. Pulling 4 or 8 times as hard does not help either. Bots already bump nine in ten of the rivals they spray, but slippery feet alone rarely send anyone over the edge: 2 falls within 2 s of a spray per 100 matches on Medium, 6 on Hard.
+- **Stronger skill (PM, 2026-12-25):** an ordinary shove hits a rival with slippery feet twice as hard, whoever shoves (`SLIP_KNOCK_MULT` 2), and Pardon Me recharges in 5 s instead of 10 s (`SPRAY_COOLDOWN_MS`). Warning, reach, slip time and stats stay. The tables above were measured before this change.
+- **What stays at normal strength:** any hit with a dash in it, Ground Slam and the bounce off a Shell. A dash hit that counted double could carry a rival 9.2 m on a floor about 13 m wide. Slippery feet still skid at the end of any hit, as before: a dash hit carries a standing rival 0.5 to 0.7 m further if they slip.
+- **How far it carries:** a full-speed shove by Miss Hush moves a standing rival about 1.5 to 1.9 m, and 3.2 to 4 m with slippery feet.
+- **Evidence, bots:** the same 800 matches per level as above. Miss Hush / best of the other three: Easy 26.1 / 35.2%, Medium 19.7 / 41.0%, Hard 13.6 / 44.0%.
+- **Evidence, a very good player:** a stand-in whose every spray hits and who shoves right after, against three bots, next to an Ember Dash who uses the dash just as eagerly. Share of the decided matches, 600 per cell:
+
+  | Bots | Strong Miss Hush | Strong Ember Dash |
+  |---|---|---|
+  | Easy | 68.4% | 71.8% |
+  | Medium | 46.3% | 58.5% |
+  | Hard | 31.0% | 46.6% |
+
+- **Still open:** how it feels to be sprayed and shoved, and how real players compare with the stand-ins.
+- **Check:** `pnpm --filter @splash-sumo/shared sim` fails if she passes the best of the others among bots (`pardonMe.sim.test.ts`), or if a strong Miss Hush passes a strong Ember Dash on Medium or Hard (`pardonMeStrong.sim.test.ts`).
 
 ## Online multiplayer
 
@@ -161,6 +192,15 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 ### D-ACC-2: match duration rounded for stats (2026-11-30)
 - **Found on staging:** sim time advances in `1000/30` ms ticks, so `durationMs` is fractional and Postgres rejected it for the integer `duration_ms` column (`22P02`), so no solo or online match saved.
 - **Chosen:** `statLines` rounds to whole ms. Regression test in `packages/shared/test/matchStats.test.ts`.
+
+## First match (2026-12-25)
+
+### D-HELP-1: up to three short lines in a new player's first match
+- **Decision:** a new player sees one still line at a time: how to move (5 s at most), the skill once it is ready (4 s), the goal (3 s), and one last skill line after 15 s if the skill is unused and a rival is close. A line goes as soon as the player has done it. Everything is over 25 s after the controls open. No pause, no tap, no sound, no motion.
+- **Who:** only the first match on a device, solo or online, counted from the first moment the player can move (`splashsumo.helpShown`). Nobody who has finished a match before, on this device or with this account. No repeat after a rematch, a reload or a lost connection.
+- **Place:** the first free place from a short list per screen (`packages/client/src/ui/helpLine.ts`). The line never covers standing floor, the player row, a button or the thumb on the stick. On a wide screen it starts in the left margin, because the bottom centre is floor until the outer ring falls. With no free place it waits.
+- **Built as:** `helpTimeline.ts` (when), `firstMatchHelp.ts` (who, and what counts as done), `ui/helpLine.ts` (where).
+- **Cost if wrong:** remove the `help` option passed to the matches; nothing in the game reads anything from it.
 
 ## Audio (2026-12-24)
 

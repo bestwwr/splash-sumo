@@ -2,7 +2,7 @@
  * Plain-data simulation state. Mirrors the Colyseus schema in SPEC §3.2 so the
  * server can copy fields across 1:1 in Milestone 2.
  */
-import type { CharacterId, SkillId } from "./characters";
+import type { FighterId, SkillId } from "./characters";
 
 export enum TileState {
   SOLID = 0,
@@ -45,7 +45,7 @@ export interface Tile {
 export interface Player {
   id: string;
   nickname: string;
-  character: CharacterId;
+  character: FighterId;
   slot: number;
   isBot: boolean;
   alive: boolean;
@@ -55,6 +55,8 @@ export interface Player {
   vz: number;
   facing: number;
   hitStunMs: number;
+  /** ms of slippery feet left (Pardon Me); 0 = normal grip. */
+  slipMs: number;
   /** ms spent unsupported; -1 while standing on a tile. */
   fallingMs: number;
   lastHitById: string | null;
@@ -149,6 +151,7 @@ export type SimEvent =
   | { type: "eliminated"; playerId: string; cause: EliminationCause; byId: string | null }
   | { type: "skillUsed"; playerId: string; skill: SkillId }
   | { type: "slamImpact"; playerId: string; x: number; z: number; hitIds: string[] }
+  | { type: "sprayImpact"; playerId: string; x: number; z: number; facing: number; hitIds: string[] }
   | { type: "lavaRockThrown"; fromId: string; targetX: number; targetZ: number; landAtMs: number }
   | { type: "rockImpact"; fromId: string; x: number; z: number; hitIds: string[] }
   | { type: "eruptionIncoming"; targets: { x: number; z: number }[]; impactAtMs: number }

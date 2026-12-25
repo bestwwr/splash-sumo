@@ -81,26 +81,17 @@ html, body {
 }
 .turntable:active { cursor: grabbing; }
 .turntable:focus-visible { outline: 2px solid var(--lava-hot); outline-offset: -4px; }
-.turn-hint {
-  grid-column: 1 / -1;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-dim);
-  text-shadow: 0 1px 4px black;
-  pointer-events: none;
-}
 .home-fighter {
   left: var(--showcase-x, 35%);
   top: calc(var(--showcase-y, 70%) + 5vh);
   transform: translateX(-50%);
-  display: grid;
-  grid-template-columns: minmax(0, auto) auto;
+  display: flex;
+  align-items: center;
   width: max-content;
-  max-width: 60vw;
   gap: 8px;
+  pointer-events: none !important; /* dragging over the name still turns the fighter */
 }
-.nick-chip { overflow: hidden; text-overflow: ellipsis; }
+.hf-name { font-size: 22px; font-weight: 900; line-height: 1.1; white-space: nowrap; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); }
 .chip {
   font: inherit;
   font-weight: 800;
@@ -115,16 +106,16 @@ html, body {
   white-space: nowrap;
 }
 .chip:focus-visible { outline: 3px solid var(--lava-hot); outline-offset: 2px; }
-.change-chip { background: rgba(255, 106, 26, 0.4); }
+.change-chip { margin-left: 6px; background: rgba(255, 106, 26, 0.4); pointer-events: auto; }
 .nick-input {
-  position: static !important;
+  position: relative;
   font: inherit;
   font-weight: 800;
-  font-size: 16px;
-  min-height: 44px;
-  width: 180px;
-  text-align: center;
-  padding: 0 14px;
+  font-size: 16px; /* smaller text makes iPhones zoom in */
+  height: 36px;
+  width: 144px;
+  min-width: 0;
+  padding: 0 12px;
   border-radius: 999px;
   border: 2px solid var(--lava);
   background: rgba(0, 0, 0, 0.7);
@@ -254,7 +245,7 @@ html, body {
   font-size: 13px;
 }
 .portrait.me .avatar { box-shadow: 0 0 0 2px #fff; }
-.pname { font-size: 11px; font-weight: 700; max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.pname { font-size: 11px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; }
 .portrait.out { opacity: 0.45; }
 .portrait.out .avatar::after {
   content: "✕";
@@ -317,6 +308,27 @@ html, body {
 .banner.show { opacity: 1; transform: translate(-50%, 0); }
 .banner.hazard { border: 2px dashed var(--lava-hot); }
 .banner.hazard.show + .news { top: calc(22% + 56px); } /* other news waits below the warning */
+
+/* First-match help: one still line, no motion on purpose (ui/helpLine.ts picks the place). */
+.help-line {
+  position: absolute;
+  padding: 8px 14px;
+  border: 1.5px solid #ffc766;
+  border-radius: 999px;
+  background: rgba(26, 13, 10, 0.94);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none !important;
+}
+.help-line[data-slot="top"] { top: max(82px + var(--safe-t), var(--row-end, 0px) + 8px); left: 50%; transform: translateX(-50%); }
+.help-line[data-slot="bottom"] { bottom: calc(20px + var(--safe-b)); left: 50%; transform: translateX(-50%); }
+.help-line[data-slot="left"] { bottom: calc(132px + var(--safe-b)); left: calc(14px + var(--safe-l)); }
+.help-line[data-slot^="right"] { bottom: calc(132px + var(--safe-b)); right: calc(14px + var(--safe-r)); }
+.help-line[data-slot^="corner"] { bottom: calc(28px + var(--safe-b)); left: calc(14px + var(--safe-l)); }
+.help-line[data-slot$="-folded"] { max-width: 164px; border-radius: 18px; white-space: normal; text-align: center; text-wrap: balance; }
 
 /* ---------- Results ---------- */
 .results {
@@ -552,6 +564,22 @@ html, body {
 .inv-equip:disabled { opacity: 0.85; cursor: default; background: rgba(255, 255, 255, 0.1); box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.25); }
 .inv-empty { margin: auto; text-align: center; color: var(--ink-dim); font-weight: 700; max-width: calc(340 * var(--u)); }
 
+/* Upright phones: the fighter's details go under the grid. */
+@media (orientation: portrait) {
+  .inv-back, .inv-tab { padding: calc(8 * var(--u)); }
+  .inv-body { flex-direction: column; }
+  .inv-grid { flex: 0 1 calc(320 * var(--u)); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .inv-panel { flex: none; align-self: stretch; }
+}
+/* Short ones have no room for the empty places, and need smaller pictures to keep Equip on screen. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .inv-grid { flex-basis: auto; }
+  .inv-cell { padding: calc(8 * var(--u)) 0; }
+  .inv-cell.empty { display: none; }
+  .inv-cell img.inv-face { width: calc(64 * var(--u)); height: calc(64 * var(--u)); }
+  .inv-head img.inv-big { width: calc(84 * var(--u)); height: calc(84 * var(--u)); }
+}
+
 /* ---------- Quick Play setup ---------- */
 .setup-screen {
   --u: max(1px, min(0.1185vw, 0.2564vh)); /* 1px at 844x390; scales up on bigger windows */
@@ -621,6 +649,17 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
 }
 .setup-fight { margin-left: auto; min-height: calc(64 * var(--u)); padding: 0 calc(40 * var(--u)); font-size: calc(24 * var(--u)); }
 
+/* Upright phones: three cards side by side under each label, and FIGHT! on its own row. */
+@media (orientation: portrait) {
+  .setup-row { flex-wrap: wrap; gap: calc(6 * var(--u)); }
+  .setup-label { width: 100%; }
+  .setup-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: calc(8 * var(--u)); }
+  .setup-card { flex-direction: column; justify-content: center; gap: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(4 * var(--u)); text-align: center; }
+  .setup-seg { width: 100%; }
+  .setup-diff { flex: 1; min-width: 0; padding: 0 calc(4 * var(--u)); }
+  .setup-fight { width: 100%; margin: calc(8 * var(--u)) 0 0; }
+}
+
 /* ---------- Online: friends + lobby ---------- */
 .friends-screen, .lobby-screen {
   --u: max(1px, min(0.1185vw, 0.2564vh));
@@ -669,10 +708,21 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
 .lobby-fighter { font-size: calc(24 * var(--u)); }
 .lobby-fighter:has(img.lobby-pick) { padding: calc(3 * var(--u)) calc(8 * var(--u)); }
 img.lobby-face { width: calc(72 * var(--u)); height: calc(72 * var(--u)); border-radius: calc(14 * var(--u)); }
-img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: calc(8 * var(--u)); }
+img.lobby-pick { margin: auto; width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: calc(8 * var(--u)); }
 .lobby-host .setup-seg { flex: 1; }
 .lobby-start { min-height: calc(52 * var(--u)); padding: 0 calc(28 * var(--u)); font-size: calc(20 * var(--u)); }
 .lobby-wait, .lobby-note { margin: 0; text-align: center; color: var(--ink-dim); font-weight: 700; font-size: calc(13 * var(--u)); flex: none; }
+
+/* Upright phones: the room code gets its own row, players sit two by two, and START is under the bots. */
+@media (orientation: portrait) {
+  .lobby-top, .lobby-host { flex-wrap: wrap; }
+  .lobby-codebox { order: 1; flex: 1 0 100%; }
+  .lobby-share { margin-left: auto; }
+  .lobby-slots { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+  .lobby-fighters { flex: 1; }
+  .lobby-screen .setup-diff { flex: 1; min-width: 0; padding: 0 calc(4 * var(--u)); }
+  .lobby-start { width: 100%; }
+}
 
 .toast {
   position: fixed; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 50;
@@ -685,23 +735,33 @@ img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border
   padding: 2px 6px; border-radius: 6px; pointer-events: none; opacity: 0.9;
 }
 
-/* ---------- Home: Profile button ---------- */
-.home-top { top: calc(12px + var(--safe-t)); right: calc(16px + var(--safe-r)); display: flex; align-items: center; gap: 10px; }
-.profile-btn {
+/* ---------- Home: player profile. The button fills the bar; the pencil sits on top of it. ---------- */
+.home-top {
+  top: calc(12px + var(--safe-t)); right: calc(16px + var(--safe-r)); display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 48px - 7.2 * clamp(24px, 4vw, 38px) - var(--safe-l) - var(--safe-r)); /* stays clear of the title: long nicknames are cut */
+}
+.profile-bar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 14px 0 6px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(0, 0, 0, 0.55);
-  color: var(--ink);
-  font: inherit;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px 0 8px;
   font-weight: 800;
-  font-size: 14px;
-  cursor: pointer;
+  font-size: 15px;
 }
+.profile-bar > span { position: relative; flex: none; pointer-events: none; white-space: nowrap; }
+.profile-bar > .pb-nick { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.profile-btn {
+  position: absolute; inset: 0; padding: 0; cursor: pointer;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(0, 0, 0, 0.55);
+}
+.nick-edit {
+  position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -8px; padding: 0;
+  border: 0; border-radius: 999px; background: none; color: var(--ink); cursor: pointer;
+}
+.nick-edit:focus-visible { outline: 3px solid var(--lava-hot); outline-offset: -4px; }
 .profile-btn:focus-visible { outline: 3px solid var(--lava-hot); outline-offset: 2px; }
 .pb-initial { width: 32px; height: 32px; border-radius: 999px; background: #3f8f3a; display: grid; place-items: center; font-weight: 900; }
 .pb-badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
@@ -815,8 +875,7 @@ img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border
 }
 
 /* ---------- Levels: Home, Inventory, Profile ---------- */
-.pb-lv, .inv-lv-pill, .pf-lv { font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: var(--lava-hot); color: #1a0d0a; }
-.nick-text { white-space: nowrap; }
+.pb-lv, .hf-lv, .inv-lv-pill, .pf-lv { font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: var(--lava-hot); color: #1a0d0a; }
 .goals-btn { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .goals-count { color: var(--ink-dim); font-weight: 800; }
 .fw-pill { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: #ffb020; color: #1a0d0a; }
@@ -856,18 +915,25 @@ img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border
 .dg-note { margin: 0; color: var(--ink-dim); font-weight: 700; text-align: center; }
 
 @media (max-height: 480px) {
-  .home-fighter { gap: 4px; }
+  .hf-name { font-size: 18px; }
   .home .chip { font-size: 13px; padding: 0 10px; }
   .home-menu { top: 56%; }
   .home-menu .btn { min-height: 42px; padding: 7px; font-size: 14px; }
 }
+@media (aspect-ratio >= 1/1) and (max-width: 700px) {
+  .home-top { gap: 6px; }
+  .profile-bar { gap: 6px; padding-right: 10px; }
+  .profile-bar .pb-badge { display: none; }
+}
+@media (aspect-ratio < 1/1) and (max-width: 359px) {
+  .home-fighter { gap: 6px; }
+  .hf-name { font-size: 18px; }
+}
 @media (aspect-ratio < 1/1) {
   .home-title { font-size: clamp(18px, 5vw, 30px); top: calc(23px + var(--safe-t)); }
-  .home .profile-btn { gap: 4px; padding-right: 8px; }
-  .profile-btn .pb-badge { display: none; }
+  .profile-bar .pb-badge { display: none; }
   .turntable { inset: 0 0 38%; }
   .home-fighter { top: calc(var(--showcase-y) + 3vh); }
-  .home-fighter { max-width: 94vw; }
   .home .chip { font-size: 13px; padding: 0 10px; }
   .home-menu { top: auto; bottom: calc(16px + var(--safe-b)); right: 6%; width: 88%; transform: none; gap: 8px; }
   .home-menu .btn { min-height: 44px; padding: 8px; }
@@ -919,8 +985,7 @@ img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border
 .results-sound .sound-panel { top: 0; right: 56px; }
 @media (aspect-ratio >= 1/1) and (max-width: 1000px) { .results { padding-left: calc(16px + var(--safe-l)); padding-right: calc(72px + var(--safe-r)); } }
 @media (aspect-ratio < 1/1) {
-  .home-top { flex-direction: column; align-items: flex-end; }
-  .home-top .profile-btn { order: -1; }
+  .home-top { flex-direction: column; align-items: flex-end; max-width: calc(100vw - 32px); }
   .results { padding-top: calc(72px + var(--safe-t)); }
   .results-sound { flex-direction: row; }
   .results-sound .sound-panel { top: calc(100% + 8px); right: 0; }
@@ -933,6 +998,7 @@ img.lobby-pick { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border
   .hud-top { gap: 6px; }
   .portraits { gap: 4px; }
   .portrait { width: 44px; }
+  .pname { font-size: 10px; }
   .hud-right .timer { padding: 4px 8px; }
   .hud-right .timer-label { letter-spacing: 0; font-size: 9px; }
 }

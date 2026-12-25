@@ -22,6 +22,8 @@ export interface Hud {
   countdown(n: number | "GO!" | null): void;
   /** `hazard` banners have their own line, so other news never hides a warning. */
   banner(text: string, ms?: number, hazard?: boolean): void;
+  /** Is any banner up right now? */
+  bannerUp(): boolean;
   showResults(
     result: MatchResult,
     players: Player[],
@@ -35,9 +37,13 @@ export interface Hud {
   hideResults(): void;
   /** A one-line dismissible prompt on the results screen (no-op when results are not showing). */
   showNudge(text: string, onOpen: () => void): void;
+  /** Does nothing unless the page was opened with ?fps. */
   setFps(fps: number): void;
   setVisible(on: boolean): void;
 }
+
+/** For us, not for players: the frame rate shows only when the page is opened with ?fps in the address. */
+const fpsWanted = (): boolean => new URLSearchParams(location.search).has("fps");
 
 export function createHud(root: HTMLElement, sound?: Sound): Hud {
   const el = document.createElement("div");
@@ -47,7 +53,7 @@ export function createHud(root: HTMLElement, sound?: Sound): Hud {
       <div class="portraits"></div>
       <div class="hud-right"><div class="timer"><span class="timer-value">1:30</span><small class="timer-label">to sudden death</small></div></div>
     </div>
-    <div class="fps"></div>
+    ${fpsWanted() ? '<div class="fps"></div>' : ""}
     <div class="center-text"></div>
     <div class="banner hazard"></div>
     <div class="banner news"></div>
@@ -58,7 +64,7 @@ export function createHud(root: HTMLElement, sound?: Sound): Hud {
   const timerValue = el.querySelector<HTMLSpanElement>(".timer-value")!;
   const timerLabel = el.querySelector<HTMLElement>(".timer-label")!;
   const timer = el.querySelector<HTMLDivElement>(".timer")!;
-  const fpsEl = el.querySelector<HTMLDivElement>(".fps")!;
+  const fpsEl = el.querySelector<HTMLDivElement>(".fps");
   const center = el.querySelector<HTMLDivElement>(".center-text")!;
   const banners = [".news", ".hazard"].map((c) => ({ el: el.querySelector<HTMLDivElement>(`.banner${c}`)!, timer: 0 }));
   const results = el.querySelector<HTMLDivElement>(".results")!;
@@ -111,6 +117,7 @@ export function createHud(root: HTMLElement, sound?: Sound): Hud {
       clearTimeout(b.timer);
       b.timer = window.setTimeout(() => b.el.classList.remove("show"), ms);
     },
+    bannerUp: () => banners.some((b) => b.el.classList.contains("show")),
     showResults(result, players, localId, actions, subtitle, xp) {
       const byId = new Map(players.map((p) => [p.id, p]));
       const mine = result.placements.find((p) => p.playerId === localId);
@@ -194,7 +201,7 @@ export function createHud(root: HTMLElement, sound?: Sound): Hud {
       results.classList.add("has-nudge");
     },
     setFps(fps) {
-      fpsEl.textContent = `${Math.round(fps)} fps`;
+      if (fpsEl) fpsEl.textContent = `${Math.round(fps)} fps`;
     },
     setVisible(on) {
       el.classList.toggle("hidden", !on);
