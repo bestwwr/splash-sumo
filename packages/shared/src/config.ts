@@ -224,8 +224,12 @@ const BASE = {
   /** Corrections bigger than this (a big shove, a respawn) jump instead of sliding. */
   NET_PREDICT_SNAP_M: 2,
   NET_COUNTDOWN_MS: 3000,
-  NET_RECONNECT_MS: 15_000,
+  /** A room with nobody connected closes after this long... */
   NET_EMPTY_ROOM_MS: 30_000,
+  /** ...but waits this long for players whose connection dropped: sending the link or taking a call takes a while. */
+  NET_AWAY_ROOM_MS: 300_000,
+  /** How long the page keeps trying to get back into the room while the player looks at it. */
+  NET_REJOIN_TRY_MS: 30_000,
   NET_MAX_HUMANS: 4,
   /** Connections per room that have not joined (yet); one more closes the longest-waiting of them. */
   NET_MAX_UNJOINED_CONNS: 8,

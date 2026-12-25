@@ -53,7 +53,7 @@ Inspirations: King of Opera (shove off a stage), Fall Guys Hex-A-Gone (collapsin
 | F6 | Eliminated players become ember spirits that can **throw lava rocks** (small knockback, no direct kill) |
 | F7 | Results screen with placement and cause of elimination; **Play again** keeps the same room |
 | F8 | Controls: floating joystick (left) + one skill button (right); keyboard fallback on desktop (WASD/arrows + Space) |
-| F9 | Reconnect to an in-progress match within 15 s; otherwise a bot takes over the slot |
+| F9 | A player whose connection drops gets their place back for as long as the match runs; a bot plays it meanwhile |
 | F10 | Analytics events (Appendix B) are captured for every session and match |
 
 Full rules and tuning values: **Appendix A**.

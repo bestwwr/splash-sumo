@@ -90,7 +90,8 @@ export interface RoomConnection {
 }
 
 const BACKOFF_MS = [500, 1000, 2000, 4000];
-const GIVE_UP_MS = 15_000;
+/** A first connection that never works is given up sooner than a room the player was already in. */
+const FIRST_TRY_MS = 15_000;
 /** Server errors after which retrying cannot help. */
 const TERMINAL = new Set(["REPLACED", "KICKED", "FULL", "IN_PROGRESS", "NOT_FOUND", "UPDATE_REQUIRED"]);
 
@@ -107,8 +108,30 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
   let attempt = 0;
   let deadline = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let wasIn = false;
+  const tryUntil = () => Date.now() + (wasIn ? CONFIG.NET_REJOIN_TRY_MS : FIRST_TRY_MS);
+  /** Time ran out while the page was in the background: the next try is when the player looks at it again. */
+  let parked = false;
+
+  /** The player is back on the page, or the phone is back online: try at once, with the full time again. */
+  function wake() {
+    if (document.hidden || deadline === 0) return;
+    deadline = tryUntil();
+    if (timer === null && !parked) return; // a try is already running
+    if (timer) clearTimeout(timer);
+    attempt = 0;
+    open();
+  }
+  function stopListening() {
+    document.removeEventListener("visibilitychange", wake);
+    window.removeEventListener("online", wake);
+  }
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("online", wake);
 
   function open() {
+    timer = null;
+    parked = false;
     const sock = new WebSocket(url);
     ws = sock;
     let done = false;
@@ -127,6 +150,7 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
       clearTimeout(connectTimer);
       attempt = 0;
       deadline = 0;
+      wasIn = true;
       const sendJoin = (accessToken: string | null) => {
         if (ws !== sock || sock.readyState !== 1) return;
         // A token the server's parser would reject would fail the whole join (and loop reconnects): join unverified.
@@ -147,7 +171,10 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
       } catch {
         return;
       }
-      if (m.t === "error" && TERMINAL.has(m.code)) terminal = true;
+      if (m.t === "error" && TERMINAL.has(m.code)) {
+        terminal = true;
+        stopListening();
+      }
       handlers.onMsg(m);
     };
     sock.onclose = () => onDown();
@@ -156,9 +183,14 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
       if (done) return;
       done = true;
       if (ws !== sock || closed || terminal) return;
-      if (deadline === 0) deadline = Date.now() + GIVE_UP_MS;
+      if (deadline === 0) deadline = tryUntil();
       const left = deadline - Date.now();
       if (left <= 0) {
+        if (wasIn && document.hidden) {
+          parked = true;
+          return;
+        }
+        stopListening();
         handlers.onState("lost");
         return;
       }
@@ -176,6 +208,7 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
     },
     close() {
       closed = true;
+      stopListening();
       if (timer) clearTimeout(timer);
       try {
         ws?.close();
