@@ -1,10 +1,10 @@
 /**
  * The card after a match: how far both tubs came, or how fast they got home, what each fighter did best, and the
- * button for the next match.
+ * ways to go on.
  */
 import { PAYLOAD, type PayloadMatch, type PayloadSetup, type RoundResult } from "@splash-sumo/shared/src/payload";
 import { FIGHTER_ART } from "../meta/catalog";
-import { YOU, type SoloMatches } from "./solo";
+import { YOU } from "./solo";
 
 const team = (name: string, side: "us" | "them") => `
   <div class="pl-team" data-side="${side}">
@@ -14,18 +14,31 @@ const team = (name: string, side: "us" | "them") => `
 const fighter = ({ id, character }: PayloadSetup, line: string) => `
   <li><img src="${FIGHTER_ART[character]}" alt="${character}">${id === YOU ? '<i class="pl-you">YOU</i>' : ""}${line}</li>`;
 
+export interface ResultLinks {
+  /** One line about each fighter, by id. */
+  highlights(): Map<string, string>;
+  rematch(): void;
+  changeFighter(): void;
+  home(): void;
+}
+
 export function createResult(
   ui: HTMLElement,
-  { highlights, rematch }: Pick<SoloMatches, "highlights" | "rematch">,
+  { highlights, rematch, changeFighter, home }: ResultLinks,
 ): (match: PayloadMatch, open: boolean) => void {
   const card = document.createElement("div");
   card.className = "pl-result";
   card.hidden = true;
-  card.innerHTML = `${team("Your team", "us")}${team("Rivals", "them")}<button class="btn primary" type="button">Rematch</button>`;
+  card.innerHTML = `${team("Your team", "us")}${team("Rivals", "them")}
+    <div class="pl-ways">
+      <button class="btn primary" type="button">Rematch</button>
+      <button class="btn ghost" type="button">Change fighter</button>
+      <button class="btn ghost" type="button">Home</button>
+    </div>`;
   ui.append(card);
   const teams = [...card.querySelectorAll<HTMLElement>(".pl-team")];
-  const button = card.querySelector("button")!;
-  button.onclick = rematch;
+  const buttons = card.querySelectorAll("button");
+  [rematch, changeFighter, home].forEach((goOn, i) => (buttons[i]!.onclick = goOn));
 
   return ({ results, setups }, open) => {
     if (open !== card.hidden) return;
@@ -37,7 +50,7 @@ export function createResult(
       const fighters = setups.filter((s) => s.team === i);
       box.querySelector("ul")!.innerHTML = fighters.map((s) => fighter(s, lines.get(s.id)!)).join("");
     });
-    button.focus({ preventScroll: true });
+    buttons[0]!.focus({ preventScroll: true });
   };
 }
 

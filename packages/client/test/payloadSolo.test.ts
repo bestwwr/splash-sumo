@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CONFIG } from "@splash-sumo/shared";
 import * as rules from "@splash-sumo/shared/src/payload";
-import { createSoloMatches, PAUSE_MS, YOU, type Moment, type SoloMatches } from "../src/payload/solo";
+import { createSoloMatches, PAUSE_MS, YOU, type Me, type Moment, type SoloMatches } from "../src/payload/solo";
 
 // Only to see which bots a match gets.
 vi.mock("@splash-sumo/shared/src/payload", async (original) => {
@@ -14,9 +14,9 @@ const NOTHING = { dirX: 0, dirZ: 0, skill: false };
 const FRAME_MS = 1000 / 60;
 const COUNTDOWN = CONFIG.SOLO_COUNTDOWN_MS;
 
-function newMatches(): SoloMatches {
+function newMatches(player: () => Me = () => PLAYER): SoloMatches {
   let seed = 7;
-  return createSoloMatches(PLAYER, () => seed++);
+  return createSoloMatches(player, () => seed++);
 }
 
 /** Frame by frame, until `isDone`. */
@@ -69,8 +69,9 @@ describe("payload matches against bots", () => {
     }
   }, 30_000);
 
-  it("waits after the match until the player wants another one, against other bots", () => {
-    const matches = newMatches();
+  it("waits after the match until the player wants another one, maybe with another fighter, against other bots", () => {
+    let player: Me = PLAYER;
+    const matches = newMatches(() => player);
     const first = matches.frame();
     playUntil(matches, () => rules.winnerOf(matches.frame()) !== null, () => {
       if (matches.frame().round.timeMs < 1000) matches.rematch(); // too early
@@ -82,9 +83,11 @@ describe("payload matches against bots", () => {
     expect(end.phase).toBe("over");
     expect(matches.countdown()).toBe(null);
 
+    player = { ...PLAYER, character: "turtle" };
     matches.rematch();
     const next = matches.frame();
     expect(next).toMatchObject({ phase: "round", results: [], round: { pushing: 1, timeMs: 0, tubAt: 0 } });
+    expect(next.setups[0]).toMatchObject({ id: YOU, character: "turtle" });
     expect(next.seed).not.toBe(first.seed);
     expect(matches.countdown()).toBe(3);
     const [, , step] = vi.mocked(rules.createPayloadBots).mock.lastCall!;

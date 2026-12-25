@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { CONFIG, cooldownOf, SKILL_OF, SkillPhase } from "@splash-sumo/shared";
-import { isProtected, winnerOf, type PayloadFighter, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { isProtected, winnerOf, type PayloadMatch } from "@splash-sumo/shared/src/payload";
 import type { Sound } from "../audio/sound";
 import type { Controls, SkillButtonState } from "../input/input";
 import { SKILL_INFO } from "../meta/catalog";
@@ -15,7 +15,7 @@ import { createFollow } from "./follow";
 import { createGoal } from "./goal";
 import { createResult } from "./result";
 import { backIn, createSigns } from "./signs";
-import { createSoloMatches, YOU } from "./solo";
+import { createSoloMatches, YOU, type Me } from "./solo";
 import { createSounds } from "./sounds";
 import { createStage } from "./stage";
 import { createTags } from "./tags";
@@ -38,11 +38,18 @@ export interface PayloadPage {
   /** The element that holds what lies above the picture. */
   ui: HTMLElement;
   sound: Sound;
-  player: { nickname: string; character: PayloadFighter };
+  player(): Me;
+  /** Where the card after a match leads to, apart from the rematch. The mode is closed by then. */
+  onHome(): void;
+  onChangeFighter(): void;
 }
 
-/** Opens the payload mode: one player and five bots, rematch after rematch, until the page is closed. */
-export function openPayload({ renderer, controls, ui, sound, player }: PayloadPage): void {
+/**
+ * Gets the payload mode ready, once for the whole visit, and returns what opens it: one player and five bots,
+ * rematch after rematch, until the player goes back to the menus. The next time it goes on from there, so the bots
+ * still know how well the player does.
+ */
+export function createPayload({ renderer, controls, ui, sound, player, onHome, onChangeFighter }: PayloadPage): () => void {
   const lessMotion = prefersReducedMotion();
   const matches = createSoloMatches(player, () => Math.floor(Math.random() * 2 ** 32));
   const { tiles } = matches.frame().round;
@@ -53,6 +60,7 @@ export function openPayload({ renderer, controls, ui, sound, player }: PayloadPa
   const endings = createEndings(tub, lessMotion, (ending) => sound.play(clips[ending]));
   stage.scene.add(tub.group, goal.group, endings.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
+  const pageLayers = [...ui.children];
   const showSigns = createSigns(ui);
   const showTags = createTags(ui); // behind the signs
   const showCountdown = createCountdown(ui);
@@ -62,12 +70,15 @@ export function openPayload({ renderer, controls, ui, sound, player }: PayloadPa
       sound.stopAll();
       matches.rematch();
     },
+    changeFighter: () => leave(onChangeFighter),
+    home: () => leave(onHome),
   });
   const playSounds = createSounds(sound, clips);
   const buzz = createBuzz();
   const speaker = createSoundControls(sound);
   speaker.classList.add("pl-sound");
   ui.append(speaker);
+  const layers = [...ui.children].filter((layer) => !pageLayers.includes(layer));
 
   const points = mapPoints(tiles);
   let view!: View;
@@ -81,14 +92,13 @@ export function openPayload({ renderer, controls, ui, sound, player }: PayloadPa
       shoot = () => wholeMap;
     } else shoot = createFollow(view, clearOfNotch(CLOSE[way]), clearOfNotch(EDGES));
   }
-  window.addEventListener("resize", resize);
-  resize();
   renderer.compile(stage.scene, stage.camera); // also what shows up later, so that nothing stutters then
 
-  let last = performance.now();
+  let next = 0;
+  let last = 0;
   let sinceEnd = 0;
   function frame(now: number) {
-    requestAnimationFrame(frame);
+    next = requestAnimationFrame(frame);
     const ms = Math.min(Math.max(0, now - last), 250); // a page in the background does not play on
     last = now;
     const moments = matches.advance(ms, view.steer(controls.read()));
@@ -118,7 +128,23 @@ export function openPayload({ renderer, controls, ui, sound, player }: PayloadPa
     stage.update(now / 1000);
     renderer.render(stage.scene, stage.camera);
   }
-  requestAnimationFrame(frame);
+
+  function leave(goOn: () => void) {
+    cancelAnimationFrame(next);
+    window.removeEventListener("resize", resize);
+    for (const layer of layers) layer.classList.add("hidden");
+    sound.stopAll();
+    goOn();
+  }
+
+  return () => {
+    matches.rematch(); // the first time, a match is waiting already
+    for (const layer of layers) layer.classList.remove("hidden");
+    window.addEventListener("resize", resize);
+    resize();
+    last = performance.now();
+    next = requestAnimationFrame(frame);
+  };
 }
 
 /** The margins, and at each edge what a notch or a round corner covers (--safe-… in style.css). */

@@ -98,10 +98,12 @@
 .pl-team li { display: flex; align-items: center; gap: 7px; }
 .pl-team img { width: 22px; height: 22px; border-radius: 6px; }
 .pl-team .pl-you { font-size: 11px; font-style: normal; line-height: 1; }
-.pl-result .btn { justify-self: center; min-width: 200px; margin-top: 4px; }
+.pl-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 8px; margin-top: 4px; }
+.pl-ways .primary { flex: 1 1 200px; }
+.pl-ways .ghost { padding: 10px 16px; font-size: 16px; }
 @media (min-aspect-ratio: 1/1) {
   .pl-result { right: auto; left: calc(16px + var(--safe-l)); grid-template-columns: 1fr 1fr; width: min(500px, 100% - 32px); margin: 0; }
-  .pl-result .btn { grid-column: 1 / -1; }
+  .pl-ways { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .pl-result { animation: pl-in 0.3s ease-out; }
