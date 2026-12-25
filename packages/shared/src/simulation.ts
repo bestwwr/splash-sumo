@@ -7,7 +7,7 @@
  * collisions → event impulses (lava rocks) → tile states → support/eliminations → win.
  */
 import { CONFIG } from "./config";
-import type { CharacterId } from "./characters";
+import type { CharacterId, FighterId } from "./characters";
 import { createTiles, isSupportive, updateCollapse } from "./collapse";
 import { hexKey, worldToHex } from "./hex";
 import { nextRange } from "./rng";
@@ -28,10 +28,11 @@ import {
   type Tile,
 } from "./types";
 
-export interface PlayerSetup {
+/** Matches that people play only take fighters they can choose. Tests can ask for any fighter. */
+export interface PlayerSetup<C extends FighterId = CharacterId> {
   id: string;
   nickname: string;
-  character: CharacterId;
+  character: C;
   isBot: boolean;
 }
 
@@ -41,7 +42,7 @@ export function spawnPoint(slot: number, count: number): { x: number; z: number 
   return { x: Math.cos(angle) * CONFIG.SPAWN_RADIUS, z: Math.sin(angle) * CONFIG.SPAWN_RADIUS };
 }
 
-export function createMatch(seed: number, setups: PlayerSetup[]): MatchState {
+export function createMatch(seed: number, setups: PlayerSetup<FighterId>[]): MatchState {
   const players: Player[] = setups.map((s, slot) => {
     const sp = spawnPoint(slot, Math.max(4, setups.length));
     return {
@@ -57,6 +58,7 @@ export function createMatch(seed: number, setups: PlayerSetup[]): MatchState {
       vz: 0,
       facing: Math.atan2(-sp.x, -sp.z), // face the center
       hitStunMs: 0,
+      slipMs: 0,
       fallingMs: -1,
       lastHitById: null,
       lastHitAtMs: -Infinity,

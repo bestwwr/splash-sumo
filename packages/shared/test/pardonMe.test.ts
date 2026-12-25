@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import { pickBotSetup } from "../src/bots/names";
+import { CHARACTER_IDS, CHARACTERS } from "../src/characters";
+import { CONFIG } from "../src/config";
+import { parseClientMsg } from "../src/protocol";
+import { createMatch, step } from "../src/simulation";
+import { applySnap, encodeSnap } from "../src/snapshot";
+import { SkillPhase, TileState, type Inputs, type MatchState, type Player, type PlayerInput, type SimEvent } from "../src/types";
+import { makePlayer } from "./helpers";
+
+const WINDUP_TICKS = Math.round(CONFIG.SPRAY_WINDUP_MS / CONFIG.TICK_MS);
+const SLIP_TICKS = Math.round(CONFIG.SLIP_MS / CONFIG.TICK_MS);
+const press = (dirX = 0, dirZ = 0): PlayerInput => ({ seq: 1, dirX, dirZ, skill: true });
+const steer = (dirX: number, dirZ = 0): PlayerInput => ({ seq: 1, dirX, dirZ, skill: false });
+
+/** She stands at the origin and faces +x, so her fan points at -x. */
+const hush = (opts: Partial<Player> = {}) => makePlayer("h", 0, 0, { character: "skunk", facing: Math.PI / 2, ...opts });
+/** A rival `dist` away, `deg` off the line straight behind her. */
+const behind = (id: string, dist: number, deg = 0, opts: Partial<Player> = {}) => {
+  const a = Math.PI + (deg * Math.PI) / 180;
+  return makePlayer(id, Math.cos(a) * dist, Math.sin(a) * dist, opts);
+};
+
+function arena(...players: Player[]): MatchState {
+  const s = createMatch(1, players.map((p) => ({ id: p.id, nickname: p.id, character: p.character, isBot: false })));
+  s.players = players.map((p, slot) => ({ ...p, slot }));
+  return s;
+}
+function run(s: MatchState, ticks: number, inputs: Inputs | ((i: number) => Inputs) = {}) {
+  const events: SimEvent[] = [];
+  for (let i = 0; i < ticks; i++) {
+    const r = step(s, typeof inputs === "function" ? inputs(i) : inputs);
+    s = r.state;
+    events.push(...r.events);
+  }
+  return { s, events, get: (id: string) => s.players.find((p) => p.id === id)! };
+}
+const spray = (events: SimEvent[]) => events.find((e) => e.type === "sprayImpact");
+/** Tap, then wait for the spray. */
+const fire = (s: MatchState, inputs: Inputs = {}) => run(s, WINDUP_TICKS + 1, (i) => ({ ...inputs, h: i === 0 ? press() : inputs.h }));
+
+describe("Pardon Me", () => {
+  it("fires 0.40 s after the tap, once, and then needs 10 s", () => {
+    const early = run(arena(hush(), behind("r", 1.5)), WINDUP_TICKS, { h: press() });
+    expect(early.events.filter((e) => e.type === "skillUsed")).toHaveLength(1);
+    expect(spray(early.events)).toBeUndefined();
+    expect(early.get("r").slipMs).toBe(0);
+
+    const { events, get } = run(early.s, 1, { h: press() });
+    expect(spray(events)).toMatchObject({ playerId: "h", x: 0, z: 0, facing: Math.PI / 2, hitIds: ["r"] });
+    expect(get("r").slipMs).toBeGreaterThan(0);
+    expect(get("h").skillPhase).toBe(SkillPhase.NONE);
+    expect(get("h").skillCooldownMs).toBeCloseTo(CONFIG.SPRAY_COOLDOWN_MS - CONFIG.SPRAY_WINDUP_MS, 3);
+  });
+
+  it("reaches 1.80 m, 45 degrees to each side of straight behind her, edges included", () => {
+    const hits = (dist: number, deg: number) => fire(arena(hush(), behind("r", dist, deg))).get("r").slipMs > 0;
+    for (const [dist, deg] of [[1.8, 0], [1.8, 45], [1.8, -45], [0.95, 45]] as const) expect(hits(dist, deg)).toBe(true);
+    for (const [dist, deg] of [[1.82, 0], [1.5, 47], [1.5, -47], [1.5, 180]] as const) expect(hits(dist, deg)).toBe(false);
+  });
+
+  it("does not push anyone and takes no credit for a fall", () => {
+    const { get } = fire(arena(hush(), behind("r", 1.5)));
+    expect(get("r")).toMatchObject({ x: -1.5, vx: 0, vz: 0, hitStunMs: 0, lastHitById: null });
+  });
+
+  it("she stops on the tap, stays put and cannot turn the fan", () => {
+    const { events, get } = run(arena(hush({ vx: 5 }), behind("r", 1.5)), WINDUP_TICKS + 1, (i) => ({ h: i === 0 ? press(1) : steer(0, 1) }));
+    expect(spray(events)).toMatchObject({ x: 0, z: 0, facing: Math.PI / 2, hitIds: ["r"] });
+    expect(get("h").x).toBe(0);
+  });
+
+  it("follows the stick held at the moment of the tap, like Dash", () => {
+    const { events } = run(arena(hush(), makePlayer("r", 0, -1.5)), WINDUP_TICKS + 1, { h: press(0, 1) });
+    expect(spray(events)).toMatchObject({ facing: 0, hitIds: ["r"] });
+  });
+
+  it("a shove during the warning moves her and the fan, but the direction stays", () => {
+    const { events, get } = run(arena(hush(), behind("r", 1.5), makePlayer("e", 0, -1.2, { vz: 4.5 })), WINDUP_TICKS + 1, { h: press() });
+    const hit = spray(events);
+    expect(get("h").z).toBeGreaterThan(0.4);
+    expect(hit).toMatchObject({ facing: Math.PI / 2 });
+    if (hit?.type === "sprayImpact") expect(hit.z).toBeGreaterThan(0.4);
+  });
+
+  it("tapping does not cancel a shove she is already carrying", () => {
+    const { get } = run(arena(hush({ vx: 8 }), behind("r", 3)), 2, { h: press() });
+    expect(get("h").vx).toBeGreaterThan(7);
+  });
+
+  it("is cancelled when she falls during the warning", () => {
+    const s = arena(hush(), behind("r", 1.5));
+    for (const t of s.tiles) if (t.q === 0 && t.r === 0) t.state = TileState.GONE;
+    const { events, get } = fire(s);
+    expect(spray(events)).toBeUndefined();
+    expect(get("r").slipMs).toBe(0);
+  });
+
+  it("an active Shell blocks it", () => {
+    const shell = { character: "turtle", skillPhase: SkillPhase.ACTIVE, skillPhaseMs: CONFIG.SHELL_DURATION_MS } as const;
+    const { events, get } = fire(arena(hush(), behind("t", 1.5, 0, shell)));
+    expect(spray(events)).toMatchObject({ hitIds: [] });
+    expect(get("t").slipMs).toBe(0);
+  });
+
+  it("a second spray neither adds time nor starts it again", () => {
+    const alone = fire(arena(hush(), behind("r", 1.5, 0, { slipMs: 800 })));
+    expect(spray(alone.events)).toMatchObject({ hitIds: [] });
+    expect(alone.get("r").slipMs).toBeCloseTo(800 - (WINDUP_TICKS + 1) * CONFIG.TICK_MS, 3);
+  });
+});
+
+describe("slippery feet", () => {
+  const slider = (slipMs: number, opts: Partial<Player> = {}) =>
+    arena(makePlayer("r", 0, 0, { character: "monkey", slipMs, ...opts }), makePlayer("far", -4, 0));
+  const slide = (slipMs: number) => run(slider(slipMs, { character: "skunk", vx: 5.5 }), 60, {}).get("r").x;
+
+  it("last exactly SLIP_MS", () => {
+    const { s, get } = run(slider(CONFIG.SLIP_MS), SLIP_TICKS - 1);
+    expect(get("r").slipMs).toBeGreaterThan(0);
+    expect(run(s, 1).get("r").slipMs).toBe(0);
+  });
+
+  it("double the slide after letting go of the stick", () => {
+    expect(slide(0)).toBeCloseTo(0.7, 1);
+    expect(slide(2000) / slide(0)).toBeCloseTo(2, 0);
+  });
+
+  it("keep top speed, steering and how far a shove carries", () => {
+    const push = (slipMs: number) => run(slider(slipMs, { vx: 9 }), 1, { r: steer(1) }).get("r");
+    expect(push(1000).vx).toBe(push(0).vx);
+    const turned = run(slider(1000, { vx: 6 }), 25, { r: steer(0, 1) }).get("r");
+    expect(turned.facing).toBe(0);
+    expect(turned.vz).toBeGreaterThan(5);
+    expect(turned.vz).toBeLessThanOrEqual(6);
+  });
+
+  it("still allow skills", () => {
+    const { events } = run(slider(1000), 1, { r: press(1) });
+    expect(events).toContainEqual({ type: "skillUsed", playerId: "r", skill: "dash" });
+  });
+
+  it("end on a fall", () => {
+    const s = slider(1000);
+    for (const t of s.tiles) if (t.q === 0 && t.r === 0) t.state = TileState.GONE;
+    expect(run(s, 2).get("r").slipMs).toBe(0);
+  });
+
+  it("travel to online players, and cost nothing when nobody slips", () => {
+    const s = slider(700);
+    const { players } = encodeSnap(s, null, []);
+    expect(players.map((p) => p.slipMs)).toEqual([700, undefined]);
+    expect(players[1]).not.toHaveProperty("slipMs");
+    const seen = applySnap(slider(0), encodeSnap(s, null, []));
+    expect(seen.players[0]!.slipMs).toBe(700);
+    expect(applySnap(seen, encodeSnap(slider(0), null, [])).players[0]!.slipMs).toBe(0);
+  });
+});
+
+describe("Miss Hush is not selectable yet", () => {
+  it("has 10 stat points like the others, but no picker, message or bot can choose her", () => {
+    const { power, agility, endurance } = CHARACTERS.skunk.stats;
+    expect([power, agility, endurance]).toEqual([3, 4, 3]);
+    expect(CHARACTER_IDS).toEqual(["elephant", "monkey", "turtle"]);
+    expect(parseClientMsg({ t: "pick", character: "monkey" })).not.toBeNull();
+    expect(parseClientMsg({ t: "pick", character: "skunk" })).toBeNull();
+    for (let seed = 0; seed < 200; seed++) {
+      expect(pickBotSetup(seed, 3).map((b) => b.character)).not.toContain("skunk");
+    }
+  });
+});

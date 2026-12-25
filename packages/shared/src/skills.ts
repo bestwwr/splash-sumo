@@ -21,6 +21,8 @@ export function cooldownOf(skill: SkillId): number {
       return CONFIG.SLAM_COOLDOWN_MS;
     case "dash":
       return CONFIG.DASH_COOLDOWN_MS;
+    case "spray":
+      return CONFIG.SPRAY_COOLDOWN_MS;
     case "shell":
       return CONFIG.SHELL_COOLDOWN_MS;
   }
@@ -76,6 +78,7 @@ export function updateSkills(state: MatchState, inputs: Inputs, events: SimEvent
         if (p.skillPhaseMs <= EPS) {
           p.skillPhase = SkillPhase.NONE;
           p.skillPhaseMs = 0;
+          if (skill === "spray") sprayImpact(state.players, p, events);
         }
       }
     }
@@ -104,6 +107,13 @@ export function updateSkills(state: MatchState, inputs: Inputs, events: SimEvent
         }
         p.skillPhase = SkillPhase.ACTIVE;
         p.skillPhaseMs = CONFIG.DASH_DURATION_MS;
+      } else if (skill === "spray") {
+        const { dirX, dirZ } = clampInput(input?.dirX ?? 0, input?.dirZ ?? 0);
+        if (Math.hypot(dirX, dirZ) > EPS) p.facing = Math.atan2(dirX, dirZ);
+        // Feet planted: her own steps stop here, a shove she is carrying does not.
+        if (Math.hypot(p.vx, p.vz) <= maxSpeed(p.character) * 1.05) p.vx = p.vz = 0;
+        p.skillPhase = SkillPhase.WINDUP;
+        p.skillPhaseMs = CONFIG.SPRAY_WINDUP_MS;
       } else {
         p.skillPhase = SkillPhase.ACTIVE;
         p.skillPhaseMs = CONFIG.SHELL_DURATION_MS;
@@ -114,4 +124,24 @@ export function updateSkills(state: MatchState, inputs: Inputs, events: SimEvent
       events.push({ type: "skillUsed", playerId: p.id, skill });
     }
   }
+}
+
+/** True when `v` stands in the fan behind `p`, edges included. */
+export function inSpray(p: Pick<Player, "x" | "z" | "facing">, v: Pick<Player, "x" | "z">): boolean {
+  const dx = v.x - p.x;
+  const dz = v.z - p.z;
+  const d = Math.hypot(dx, dz);
+  const back = -(dx * Math.sin(p.facing) + dz * Math.cos(p.facing));
+  return d <= CONFIG.SPRAY_REACH + EPS && back >= d * Math.cos((CONFIG.SPRAY_ANGLE_DEG * Math.PI) / 360) - EPS;
+}
+
+/** Slippery feet for everyone in the fan: no push and no credit, and no longer for someone already slipping. */
+function sprayImpact(players: Player[], p: Player, events: SimEvent[]): void {
+  const hitIds: string[] = [];
+  for (const v of players) {
+    if (v === p || !v.alive || v.fallingMs >= 0 || v.slipMs > 0 || isShelled(v) || !inSpray(p, v)) continue;
+    v.slipMs = CONFIG.SLIP_MS;
+    hitIds.push(v.id);
+  }
+  events.push({ type: "sprayImpact", playerId: p.id, x: p.x, z: p.z, facing: p.facing, hitIds });
 }

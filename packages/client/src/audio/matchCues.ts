@@ -83,7 +83,7 @@ export function createMatchCues(sound: Sound, localId: string): MatchCues {
         const at = by(state, p);
         if (e.skill === "dash") sound.play("dash", at);
         else if (e.skill === "shell") sound.play("shell", at);
-        else {
+        else if (e.skill === "slam") {
           stopWindup(p.id);
           const threat = p.id !== localId && at.tier === TIER.NEARBY;
           windups.set(p.id, { stop: sound.play("slamWindup", threat ? { tier: TIER.WARNING, duck: true } : at), seen: false });

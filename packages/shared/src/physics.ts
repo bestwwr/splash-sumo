@@ -26,6 +26,9 @@ function approach(rate: number, dtSec: number): number {
  */
 export function applyMovement(p: Player, input: PlayerInput | undefined, dtMs: number): void {
   const dt = dtMs / 1000;
+  const slipping = p.slipMs > 0;
+  // The last sliver is rounding (here or in a snapshot), not another tick of slipping.
+  if (slipping) p.slipMs = p.fallingMs < 0 && p.slipMs > dtMs + 1e-3 ? p.slipMs - dtMs : 0;
   if (isDashing(p)) {
     // Dash drives movement: constant speed along the locked direction, input ignored.
     const speed = CONFIG.DASH_DISTANCE / (CONFIG.DASH_DURATION_MS / 1000);
@@ -53,7 +56,7 @@ export function applyMovement(p: Player, input: PlayerInput | undefined, dtMs: n
     const { dirX, dirZ } = clampInput(input?.dirX ?? 0, input?.dirZ ?? 0);
     const vmax = maxSpeed(p.character);
     const speed = Math.hypot(p.vx, p.vz);
-    const rate = speed > vmax * 1.05 ? CONFIG.KNOCKBACK_DECAY_RATE : CONFIG.ACCEL_RATE;
+    const rate = speed > vmax * 1.05 ? CONFIG.KNOCKBACK_DECAY_RATE : slipping ? CONFIG.SLIP_ACCEL_RATE : CONFIG.ACCEL_RATE;
     const k = approach(rate, dt);
     p.vx += (dirX * vmax - p.vx) * k;
     p.vz += (dirZ * vmax - p.vz) * k;
