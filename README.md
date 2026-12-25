@@ -61,7 +61,7 @@ To test online play locally, use two browser windows on different origins (e.g. 
 packages/
   shared/   pure deterministic simulation (no DOM, no Date.now, seeded RNG); used by client and server
     src/    config · rng · hex · characters · types · physics · collapse · simulation
-    test/   hex, rng, physics/shove, collapse schedule, simulation
+    test/   hex, rng, physics/shove, collapse schedule, simulation, recorded matches
   client/   Vite + Three.js
     src/    render/ (scene, arena, lava, players, fx) · input/ · ui/ · game/ (local loop, dummy AI)
 ```

@@ -1,0 +1,88 @@
+player1: Sizzle, elephant
+bot1: Scoria, turtle
+bot2: Caldera, elephant
+bot3: Magma Mo, turtle
+1.5 hit {"attackerId":"bot3","victimId":"player1","strength":0.936}
+1.633333 skillUsed {"playerId":"bot2","skill":"slam"}
+2.033333 slamImpact {"playerId":"bot2","x":0.2018,"z":-1.085046,"hitIds":["player1","bot3"]}
+2.1 hit {"attackerId":"bot1","victimId":"bot3","strength":0.924016}
+2.433333 hit {"attackerId":"bot2","victimId":"bot1","strength":3.213293}
+2.666667 skillUsed {"playerId":"bot1","skill":"shell"}
+2.733333 skillUsed {"playerId":"bot3","skill":"shell"}
+4 skillUsed {"playerId":"player1","skill":"slam"}
+4.4 slamImpact {"playerId":"player1","x":1.592488,"z":4.625634,"hitIds":[]}
+4.533333 hit {"attackerId":"bot2","victimId":"bot3","strength":2.30446}
+--- 5 s, random 1831565814, edge ring 5, rocks 0
+floor 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+player1 alive true, x 1.46153, z 5.603041, vx -0.810471, vz -0.41, facing -2.815992, hitStunMs 0, fallingMs -1, lastHitById "bot2", lastHitAtMs 2033.333333, lastHitCause 1, skillCooldownMs 7000, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot1 alive true, x 1.042046, z -1.096886, vx -1.133865, vz -2.338213, facing -1.917398, hitStunMs 0, fallingMs -1, lastHitById "bot2", lastHitAtMs 2433.333333, lastHitCause 1, skillCooldownMs 7666.666667, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot2 alive true, x 2.883147, z 2.924824, vx -1.968448, vz 1.73427, facing -0.731863, hitStunMs 0, fallingMs -1, lastHitById "bot3", lastHitAtMs 4533.333333, lastHitCause 1, skillCooldownMs 4633.333333, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot3 alive true, x 1.961592, z 1.331755, vx 0.088694, vz -2.341762, facing -2.747945, hitStunMs 0, fallingMs -1, lastHitById "bot2", lastHitAtMs 4533.333333, lastHitCause 1, skillCooldownMs 7733.333333, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+5.866667 hit {"attackerId":"player1","victimId":"bot2","strength":3.649311}
+6.1 hit {"attackerId":"bot2","victimId":"bot3","strength":3.146072}
+8.166667 hit {"attackerId":"player1","victimId":"bot1","strength":1.015303}
+9.666667 hit {"attackerId":"bot3","victimId":"bot1","strength":2.045919}
+10 edgeShrink {"ring":5}
+--- 10 s, random 943965356, edge ring 4, rocks 0
+floor 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+player1 alive true, x -1.573993, z 0.240696, vx 1.164463, vz 1.610042, facing 0.664274, hitStunMs 0, fallingMs -1, lastHitById "bot1", lastHitAtMs 8166.666667, lastHitCause 1, skillCooldownMs 2000, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot1 alive true, x -1.477507, z -3.672074, vx 1.871073, vz -0.19127, facing 1.601789, hitStunMs 0, fallingMs -1, lastHitById "bot3", lastHitAtMs 9666.666667, lastHitCause 1, skillCooldownMs 2666.666667, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot2 alive true, x 1.714057, z 3.347065, vx 0.220334, vz -0.502925, facing 3.109525, hitStunMs 0, fallingMs -1, lastHitById "bot3", lastHitAtMs 6100, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot3 alive true, x -1.769323, z -2.123503, vx 1.180548, vz -1.410599, facing 2.616725, hitStunMs 0, fallingMs -1, lastHitById "bot1", lastHitAtMs 9666.666667, lastHitCause 1, skillCooldownMs 2733.333333, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+10.466667 hit {"attackerId":"bot3","victimId":"bot1","strength":0.702}
+11.4 hit {"attackerId":"player1","victimId":"bot2","strength":1.256871}
+12.266667 hit {"attackerId":"bot2","victimId":"bot1","strength":4.108931}
+12.333333 fall {"playerId":"player1"}
+12.633333 skillUsed {"playerId":"bot2","skill":"slam"}
+12.866667 skillUsed {"playerId":"bot1","skill":"shell"}
+12.866667 eliminated {"playerId":"player1","cause":1,"byId":"bot2"}
+13.033333 slamImpact {"playerId":"bot2","x":1.416732,"z":-0.931381,"hitIds":["bot1"]}
+13.433333 hit {"attackerId":"bot2","victimId":"bot1","strength":2.641998}
+--- 15 s, random 2775531169, edge ring 4, rocks 0
+floor 0000000000001000000000000000000000000000000000000000000000000333333333333333333333333333333
+player1 alive false, x 0.441133, z 6.321172, vx -0.559593, vz 1.926099, facing -0.28623, hitStunMs 0, fallingMs 533.333333, lastHitById "bot2", lastHitAtMs 11400, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 1.09798, rockCooldownMs 0
+bot1 alive true, x 3.493497, z -2.304806, vx -1.352159, vz -2.205585, facing -1.97268, hitStunMs 0, fallingMs -1, lastHitById "bot2", lastHitAtMs 12266.666667, lastHitCause 1, skillCooldownMs 7866.666667, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot2 alive true, x -0.146727, z -2.289675, vx -0.571415, vz 0.720612, facing -0.025281, hitStunMs 0, fallingMs -1, lastHitById "bot1", lastHitAtMs 13433.333333, lastHitCause 1, skillCooldownMs 5633.333333, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot3 alive true, x -3.562027, z 0.009956, vx -1.2496, vz -2.840604, facing -2.687673, hitStunMs 0, fallingMs -1, lastHitById "bot1", lastHitAtMs 10466.666667, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+15.733333 lavaRockThrown {"fromId":"player1","targetX":4.984972,"targetZ":-6.304221,"landAtMs":16333.333333}
+16 fall {"playerId":"bot2"}
+16.333333 rockImpact {"fromId":"player1","x":4.984972,"z":-6.304221,"hitIds":[]}
+16.533333 eliminated {"playerId":"bot2","cause":2,"byId":null}
+17.333333 lavaRockThrown {"fromId":"bot2","targetX":-2.480807,"targetZ":-1.983056,"landAtMs":17933.333333}
+17.933333 rockImpact {"fromId":"bot2","x":-2.480807,"z":-1.983056,"hitIds":["bot1"]}
+--- 20 s, random 312129686, edge ring 4, rocks 0
+floor 0000000000003000000000000000300000000000000000000000000000000333333333333333333333333333333
+player1 alive false, x 0.441133, z 6.321172, vx -0.559593, vz 1.926099, facing -0.28623, hitStunMs 0, fallingMs 533.333333, lastHitById "bot2", lastHitAtMs 11400, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -1.704006, rockCooldownMs 0
+bot1 alive true, x -0.976597, z -2.810292, vx -1.654497, vz 0.364772, facing -1.742597, hitStunMs 0, fallingMs -1, lastHitById "bot2", lastHitAtMs 17933.333333, lastHitCause 4, skillCooldownMs 2866.666667, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot2 alive false, x 1.766031, z -1.909886, vx -0.058895, vz -0.548069, facing -2.027372, hitStunMs 0, fallingMs 533.333333, lastHitById "bot1", lastHitAtMs 13433.333333, lastHitCause 1, skillCooldownMs 4100, skillPhase 0, skillPhaseMs 0, spiritAngle -3.069044, rockCooldownMs 1333.333333
+bot3 alive true, x -1.970444, z -3.019974, vx 0.140531, vz 1.939543, facing 0.272117, hitStunMs 0, fallingMs -1, lastHitById "bot1", lastHitAtMs 10466.666667, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+20.033333 lavaRockThrown {"fromId":"player1","targetX":-2.253479,"targetZ":-16.042273,"landAtMs":20633.333333}
+20.1 hit {"attackerId":"bot1","victimId":"bot3","strength":0.702}
+20.633333 rockImpact {"fromId":"player1","x":-2.253479,"z":-16.042273,"hitIds":[]}
+21.533333 skillUsed {"playerId":"bot3","skill":"shell"}
+23.866667 hit {"attackerId":"bot1","victimId":"bot3","strength":0.702}
+23.933333 lavaRockThrown {"fromId":"bot2","targetX":-2.345646,"targetZ":-1.456609,"landAtMs":24533.333333}
+24.533333 rockImpact {"fromId":"bot2","x":-2.345646,"z":-1.456609,"hitIds":[]}
+25 fall {"playerId":"bot1"}
+--- 25 s, random 3975261312, edge ring 4, rocks 0
+floor 0000000000003000000030000000302000000000000000000000000000000333333333333333333333333333333
+player1 alive false, x 0.441133, z 6.321172, vx -0.559593, vz 1.926099, facing -0.28623, hitStunMs 0, fallingMs 533.333333, lastHitById "bot2", lastHitAtMs 11400, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -1.566732, rockCooldownMs 0
+bot1 alive true, x -0.519697, z -2.785322, vx 0.914249, vz 1.29005, facing 0.445228, hitStunMs 0, fallingMs 0, lastHitById "bot3", lastHitAtMs 23866.666667, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+bot2 alive false, x 1.766031, z -1.909886, vx -0.058895, vz -0.548069, facing -2.027372, hitStunMs 0, fallingMs 533.333333, lastHitById "bot1", lastHitAtMs 13433.333333, lastHitCause 1, skillCooldownMs 4100, skillPhase 0, skillPhaseMs 0, spiritAngle -2.605004, rockCooldownMs 2933.333333
+bot3 alive true, x -1.54307, z -2.869291, vx 2.474005, vz 0.538491, facing 1.392991, hitStunMs 0, fallingMs -1, lastHitById "bot1", lastHitAtMs 23866.666667, lastHitCause 1, skillCooldownMs 6533.333333, skillPhase 0, skillPhaseMs 0, spiritAngle 0, rockCooldownMs 0
+---
+25.166667 fall {"playerId":"bot3"}
+25.533333 eliminated {"playerId":"bot1","cause":1,"byId":"bot3"}
+25.7 eliminated {"playerId":"bot3","cause":1,"byId":"bot1"}
+25.7 matchEnd {"result":{"draw":false,"winnerId":"bot3","placements":[{"playerId":"bot3","place":1,"cause":1,"byId":"bot1"},{"playerId":"bot1","place":2,"cause":1,"byId":"bot3"},{"playerId":"bot2","place":3,"cause":2,"byId":null},{"playerId":"player1","place":4,"cause":1,"byId":"bot2"}],"durationMs":25700}}
+--- 25.7 s, random 3975261312, edge ring 4, rocks 0
+floor 0000000000003000000030000000303000000000000000000000000000000333333333333333333333333333333
+player1 alive false, x 0.441133, z 6.321172, vx -0.559593, vz 1.926099, facing -0.28623, hitStunMs 0, fallingMs 533.333333, lastHitById "bot2", lastHitAtMs 11400, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -1.466944, rockCooldownMs 0
+bot1 alive false, x -0.192384, z -2.323468, vx 0.410798, vz 0.579657, facing 0.445228, hitStunMs 0, fallingMs 533.333333, lastHitById "bot3", lastHitAtMs 23866.666667, lastHitCause 1, skillCooldownMs 0, skillPhase 0, skillPhaseMs 0, spiritAngle -1.550597, rockCooldownMs 0
+bot2 alive false, x 1.766031, z -1.909886, vx -0.058895, vz -0.548069, facing -2.027372, hitStunMs 0, fallingMs 533.333333, lastHitById "bot1", lastHitAtMs 13433.333333, lastHitCause 1, skillCooldownMs 4100, skillPhase 0, skillPhaseMs 0, spiritAngle -2.652623, rockCooldownMs 2233.333333
+bot3 alive false, x -0.54465, z -2.561394, vx 0.761529, vz 0.240034, facing 1.193318, hitStunMs 0, fallingMs 533.333333, lastHitById "bot1", lastHitAtMs 23866.666667, lastHitCause 1, skillCooldownMs 5833.333333, skillPhase 0, skillPhaseMs 0, spiritAngle -1.780314, rockCooldownMs 0
+---
