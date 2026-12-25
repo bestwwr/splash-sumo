@@ -15,7 +15,7 @@ import { updatePayloadFloor, type PayloadFloor } from "./floor";
 import { createPayloadTiles, pathPoint, rowAcross } from "./map";
 import { updateFalls, type PayloadEvent } from "./returns";
 import { canHit, isProtected, resolveContacts, type PayloadPlayer, type PayloadSetup, type Team } from "./teams";
-import { updateTub } from "./tub";
+import { rollTub, updateTub } from "./tub";
 
 export interface PayloadRound extends PayloadFloor {
   tick: number;
@@ -53,10 +53,28 @@ export function createPayloadRound(seed: number, setups: PayloadSetup[], pushing
 
 /** Play one tick. */
 export function stepPayloadRound(prev: PayloadRound, inputs: Inputs): { state: PayloadRound; events: PayloadEvent[] } {
-  const state = { ...prev, players: prev.players.map((p) => ({ ...p })), tiles: prev.tiles.map((t) => ({ ...t })) };
+  const tick = prev.tick + 1;
+  const timeMs = Math.round((tick * 1000) / CONFIG.TICK_HZ); // whole numbers, so "3 seconds later" is exact
+  return advance({ ...prev, tick, timeMs }, inputs, updateTub);
+}
+
+/**
+ * One tick after the end of the round. The clock stands still and nobody can do anything any more, but whoever
+ * slides comes to a stop, and whoever falls goes on falling. The tub rolls by itself at this speed.
+ */
+export function settlePayloadRound(prev: PayloadRound, tubSpeed: number): { state: PayloadRound; events: PayloadEvent[] } {
+  // As in the first second back: no shoves and no skills, in both directions.
+  const players = prev.players.map((p) => ({ ...p, protectedUntilMs: prev.timeMs + 1 }));
+  return advance({ ...prev, players }, {}, (state, before) => rollTub(state, tubSpeed, before));
+}
+
+function advance(
+  start: PayloadRound,
+  inputs: Inputs,
+  moveTub: (state: PayloadRound, before: PayloadPlayer[]) => void,
+): { state: PayloadRound; events: PayloadEvent[] } {
+  const state = { ...start, players: start.players.map((p) => ({ ...p })), tiles: start.tiles.map((t) => ({ ...t })) };
   const events: SimEvent[] = [];
-  state.tick += 1;
-  state.timeMs = Math.round((state.tick * 1000) / CONFIG.TICK_HZ); // whole numbers, so "3 seconds later" is exact
   const now = state.timeMs;
 
   for (const p of state.players) {
@@ -70,7 +88,7 @@ export function stepPayloadRound(prev: PayloadRound, inputs: Inputs): { state: P
   events.push(...resolveContacts(state.players, now));
   updatePayloadFloor(state, pathPoint(state.tubAt), state.players, now);
   const falls = updateFalls(state);
-  updateTub(state, prev.players);
+  moveTub(state, start.players);
 
   return { state, events: [...events, ...falls] };
 }

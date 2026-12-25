@@ -28,13 +28,18 @@ export function countAtTub(round: PayloadRound): { pushers: number; defenders: n
   return { pushers, defenders: there.length - pushers };
 }
 
-/** Roll the tub for one tick and keep everyone out of it. `before` are the same fighters one tick ago. */
+/** The fighters at the tub decide how fast it rolls in this tick. `before` are the same fighters one tick ago. */
 export function updateTub(round: PayloadRound, before: readonly Place[]): void {
   const { pushers, defenders } = countAtTub(round);
   const wanted = PAYLOAD.TUB_SPEEDS[Math.max(0, pushers - defenders)]!;
   const change = PAYLOAD.TUB_SPEED_CHANGE * SECONDS;
-  round.tubSpeed = Math.max(round.tubSpeed - change, Math.min(round.tubSpeed + change, wanted));
-  round.tubAt = Math.min(PAYLOAD.PATH_LENGTH, round.tubAt + round.tubSpeed * SECONDS);
+  rollTub(round, Math.max(round.tubSpeed - change, Math.min(round.tubSpeed + change, wanted)), before);
+}
+
+/** Roll the tub for one tick and keep everyone out of it. */
+export function rollTub(round: PayloadRound, speed: number, before: readonly Place[]): void {
+  round.tubSpeed = speed;
+  round.tubAt = Math.min(PAYLOAD.PATH_LENGTH, round.tubAt + speed * SECONDS);
 
   const tub = pathPoint(round.tubAt);
   round.players.forEach((p, i) => {

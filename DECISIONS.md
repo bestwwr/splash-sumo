@@ -232,3 +232,11 @@ A second mode, three against three, built in small steps next to today's game.
 - **Body:** nobody can walk or be shoved into the tub. Whoever is in its way slides aside at 1 m/s or less. That is no hit: it does not stun or throw, and nobody gets the credit when that fighter falls later. A fighter exactly in front of the tub is pushed along the path. A dash goes across.
 - **The tub never pushes anyone into the lava:** from its middle to its rim there is only path, along the whole way, and path never breaks.
 - **Cost if wrong:** the tub fits the path with almost no room to spare. A wider tub needs a new drawing in `payload/map.ts`; the tub tests fail until it is there.
+
+### D-PL-6: how a round ends, and what counts
+- **One decimal, cut:** meters and seconds are cut to one decimal, never rounded up, and those numbers are compared. So a tub that stops 4 cm before the finish shows 19.9 m and is not home, and a team has passed the mark only when it shows more than the mark.
+- **Extra time:** it starts only if a pusher is at the tub in the very tick in which the 60 seconds are over. "At the tub" is the same count that moves the tub, so a pusher who falls or has just come back does not count, and more defenders do not end it.
+- **After a delivery in the first round:** the second round runs until its clock has passed that time, so a draw stays possible to the end. It does not stop earlier, although now and then nobody could make it any more: a round that stops while the clock still shows time looks like a mistake.
+- **Same luck:** both rounds use the same seed.
+- **After the end:** the clock stands and nobody can shove or use a skill, but the picture does not freeze. Whoever slides comes to a stop, and whoever falls goes on falling. To the rules, everyone is in their protected second then, so the screen must show that sign only while a round is on.
+- **Cost if wrong:** small. All of it is in `payload/match.ts`, and it does not know how long a break is or who begins with the tub: the caller decides.

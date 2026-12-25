@@ -9,3 +9,4 @@ export * from "./teams";
 export * from "./tub";
 export * from "./returns";
 export * from "./round";
+export * from "./match";
