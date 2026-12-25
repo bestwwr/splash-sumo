@@ -88,3 +88,10 @@ export function pathPoint(s: number): PathPoint {
   const dirZ = (b.z - a.z) / (b.s - a.s);
   return { x: a.x + dirX * (s - a.s), z: a.z + dirZ * (s - a.s), dirX, dirZ };
 }
+
+/** Three places side by side across the path: the middle first. Fighters there look ahead, or back to the start. */
+export function rowAcross(s: number, look: "ahead" | "back"): { x: number; z: number; facing: number }[] {
+  const { x, z, dirX, dirZ } = pathPoint(s);
+  const facing = look === "ahead" ? Math.atan2(dirX, dirZ) : Math.atan2(-dirX, -dirZ);
+  return [0, PAYLOAD.SIDE_STEP, -PAYLOAD.SIDE_STEP].map((side) => ({ x: x - dirZ * side, z: z + dirX * side, facing }));
+}

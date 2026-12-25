@@ -5,7 +5,7 @@
 import { CONFIG } from "./config";
 import { enduranceMult, maxSpeed, powerMult, SKILL_OF, type SkillId } from "./characters";
 import { applyRadialImpulse, clampInput } from "./physics";
-import { SkillPhase, type Inputs, type MatchState, type Player, type SimEvent } from "./types";
+import { SkillPhase, type Inputs, type Player, type SimEvent } from "./types";
 
 const EPS = 1e-6;
 
@@ -28,10 +28,19 @@ export function cooldownOf(skill: SkillId): number {
   }
 }
 
-function slamImpact(state: MatchState, p: Player, events: SimEvent[]): void {
+/** The part of a match that skills read and change. */
+interface SkillState<P extends Player> {
+  players: P[];
+  timeMs: number;
+}
+
+/** May this fighter hit that one? */
+export type CanHit<P extends Player> = (attacker: P, victim: P) => boolean;
+
+function slamImpact<P extends Player>(state: SkillState<P>, p: P, events: SimEvent[], canHit: CanHit<P>): void {
   const hitIds: string[] = [];
   for (const v of state.players) {
-    if (v === p || !v.alive || v.fallingMs >= 0) continue;
+    if (v === p || !v.alive || v.fallingMs >= 0 || !canHit(p, v)) continue;
     if (Math.hypot(v.x - p.x, v.z - p.z) > CONFIG.SLAM_RADIUS) continue;
     const speed = (CONFIG.SLAM_KNOCK_SPEED * powerMult(p.character)) / enduranceMult(v.character);
     applyRadialImpulse(v, p.x, p.z, speed, CONFIG.HIT_STUN_MS, p.id, state.timeMs);
@@ -40,7 +49,13 @@ function slamImpact(state: MatchState, p: Player, events: SimEvent[]): void {
   events.push({ type: "slamImpact", playerId: p.id, x: p.x, z: p.z, hitIds });
 }
 
-export function updateSkills(state: MatchState, inputs: Inputs, events: SimEvent[]): void {
+/** Without `canHit`, everyone can hit everyone. A mode with teams leaves teammates out. */
+export function updateSkills<P extends Player>(
+  state: SkillState<P>,
+  inputs: Inputs,
+  events: SimEvent[],
+  canHit: CanHit<P> = () => true,
+): void {
   const dtMs = CONFIG.TICK_MS;
   for (const p of state.players) {
     if (!p.alive) continue;
@@ -61,7 +76,7 @@ export function updateSkills(state: MatchState, inputs: Inputs, events: SimEvent
         if (p.skillPhaseMs <= EPS) {
           p.skillPhase = SkillPhase.NONE;
           p.skillPhaseMs = 0;
-          slamImpact(state, p, events);
+          slamImpact(state, p, events, canHit);
         }
       } else if (skill === "dash") {
         // applyMovement consumes skillPhaseMs while moving; finish once it runs out.

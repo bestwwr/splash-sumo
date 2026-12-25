@@ -232,3 +232,10 @@ A second mode, three against three, built in small steps next to today's game.
 - **Map:** the floor is a small drawing in `payload/map.ts`, one mark per tile, and the tub follows a line over it. A floor calculated from that line left corners where the tub or a returning fighter stood on a tile that can sink. In the drawing, those corners are path.
 - **Same on every device:** the line is made without `Math.sin`, which rounds differently on each kind of processor (see D-PL-1).
 - **Cost if wrong:** a longer path means a new drawing. The map tests say what no longer fits.
+
+### D-PL-3: teams need one change in shared code
+- **The change:** `updateSkills` can be told who may hit whom. Today's game does not tell it anything, so there everyone can still hit everyone.
+- **Shoves needed no change:** the payload mode goes through the pairs of fighters itself. Rivals get today's shove. Teammates only make room for each other, half the way each.
+- **Fighters in this mode:** they are listed in `payload/config.ts`. A new fighter in today's game does not appear in this mode by itself.
+- **Clock:** this mode counts whole milliseconds. Today's clock counts thirds of a millisecond, and with those a wait of 3 seconds ends one tick late now and then.
+- **Cost if wrong:** a change to how today's game goes through the pairs (`resolveCollisions`) has to be made in `payload/teams.ts` too.

@@ -44,6 +44,14 @@ describe("elephant slam", () => {
     expect(s.players[0]!.skillPhase).toBe(SkillPhase.NONE);
   });
 
+  it("does not hit someone who is already falling", () => {
+    const scene = slamScene();
+    scene.players[1]!.fallingMs = 0;
+    const { s, events } = run(scene, WINDUP_TICKS + 1, { e: press() });
+    expect(events.find((e) => e.type === "slamImpact")).toMatchObject({ hitIds: [] });
+    expect(s.players[1]).toMatchObject({ alive: true, vx: 0, lastHitById: null });
+  });
+
   it("slammer cannot move during wind-up", () => {
     let s = slamScene();
     for (let i = 0; i < WINDUP_TICKS - 2; i++) {

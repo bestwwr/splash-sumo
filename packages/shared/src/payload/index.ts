@@ -5,3 +5,5 @@
 export * from "./config";
 export * from "./map";
 export * from "./floor";
+export * from "./teams";
+export * from "./round";
