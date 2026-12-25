@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { HEX_SIZE, hexToWorld, type Tile } from "@splash-sumo/shared";
+import type { InputState } from "../input/input";
 
 /** How high above the floor the camera looks from. */
 const ANGLE = THREE.MathUtils.degToRad(38);
@@ -32,14 +33,16 @@ export interface View {
   fit(points: readonly THREE.Vector3[], margins: Margins): Shot;
   /** Puts the camera there. */
   aim(camera: THREE.PerspectiveCamera, shot: Shot): void;
+  /** Turns a direction on the screen into the same direction on the floor. */
+  steer(input: InputState): InputState;
 }
 
 export function createView(width: number, height: number): View {
   const upright = height > width;
   // The three directions of the picture. The path leads along +x.
   const right = upright ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
-  const away = upright ? new THREE.Vector3(-1, 0, 0) : new THREE.Vector3(0, 0, 1);
-  away.multiplyScalar(Math.cos(ANGLE)).setY(Math.sin(ANGLE));
+  const down = upright ? new THREE.Vector3(-1, 0, 0) : new THREE.Vector3(0, 0, 1); // on the floor, to the camera
+  const away = down.clone().multiplyScalar(Math.cos(ANGLE)).setY(Math.sin(ANGLE));
   const up = new THREE.Vector3().crossVectors(away, right);
   const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, away));
   /** What the lens takes in per meter of distance, from the middle of the screen to its edge. */
@@ -81,6 +84,11 @@ export function createView(width: number, height: number): View {
       camera.position.addScaledVector(right, shot.right).addScaledVector(up, shot.up).addScaledVector(away, shot.away);
       camera.updateProjectionMatrix();
     },
+    steer: ({ dirX, dirZ, skill }) => ({
+      dirX: right.x * dirX + down.x * dirZ,
+      dirZ: right.z * dirX + down.z * dirZ,
+      skill,
+    }),
   };
 }
 

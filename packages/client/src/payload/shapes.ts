@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Flat, see-through things on the floor are drawn in this order, and the fighters' shadows and rings come last. */
+export const ON_FLOOR = { CRACKS: -3, LINES: -2, TUB: -1 };
+
 export function shape(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(x, y, z);

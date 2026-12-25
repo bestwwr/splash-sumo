@@ -1,0 +1,68 @@
+/**
+ * The six fighters, drawn with what today's mode has: its figures, the sparks of a shove, the rings and glows of
+ * the skills, and a puff when somebody has fallen. The player's team is blue, the rivals are red.
+ */
+import * as THREE from "three";
+import { createMatch } from "@splash-sumo/shared";
+import type { PayloadMatch, PayloadSetup } from "@splash-sumo/shared/src/payload";
+import { createFx } from "../render/fx";
+import { createPlayers, type PlayersView } from "../render/players";
+import { createSkillFx } from "../render/skillFx";
+import type { Floor } from "./floor";
+import { YOU, type Moment } from "./solo";
+
+/** The colors of today's four players: 1 is blue, 0 is red. */
+const COLOR_OF_TEAM = [1, 0] as const;
+
+export interface Fighters {
+  /** Everyone at their place in this match. `seconds` keep the figures moving. */
+  update(match: PayloadMatch, seconds: number, sinceLast: number): void;
+  /** Shows what has just happened. */
+  show(moment: Moment): void;
+}
+
+export function createFighters(scene: THREE.Scene, floor: Floor): Fighters {
+  const fx = createFx(scene);
+  const skillFx = createSkillFx(scene);
+  /** The skill effects expect one of today's matches. This one has no rocks and no eruption. */
+  const today = createMatch(0, []);
+  let figures: PlayersView | undefined;
+  let teams: PayloadSetup[] | undefined;
+
+  function enter({ setups, round }: PayloadMatch): void {
+    if (figures) {
+      scene.remove(figures.group);
+      figures.dispose();
+    }
+    figures = createPlayers(round.players.map((p) => ({ ...p, slot: COLOR_OF_TEAM[p.team] })), YOU);
+    scene.add(figures.group);
+    teams = setups;
+  }
+
+  return {
+    update(match, seconds, sinceLast) {
+      if (match.setups !== teams) enter(match);
+      const { players } = match.round;
+      figures!.update(players, players, 1, seconds, sinceLast, floor.heightAt);
+      // Without those who are out: today's mode shows them as spirits.
+      skillFx.update({ ...today, players: players.filter((p) => p.alive) }, seconds * 1000, sinceLast);
+      fx.update(sinceLast);
+    },
+    show({ events, match }) {
+      const find = (id: string) => match.round.players.find((p) => p.id === id)!;
+      for (const e of events) {
+        if (e.type === "returned") continue;
+        skillFx.onEvent(e, today);
+        if (e.type === "hit") {
+          const [a, b] = [find(e.attackerId), find(e.victimId)];
+          fx.bonk(new THREE.Vector3((a.x + b.x) / 2, 0, (a.z + b.z) / 2), e.strength);
+          figures?.squash(a.id, b.x - a.x, b.z - a.z);
+          figures?.squash(b.id, a.x - b.x, a.z - b.z);
+        } else if (e.type === "eliminated") {
+          const { x, z } = find(e.playerId);
+          fx.poof(new THREE.Vector3(x, 0, z));
+        }
+      }
+    },
+  };
+}

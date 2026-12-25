@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { TileState } from "@splash-sumo/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HEX_DIRECTIONS, TileState, hexToWorld } from "@splash-sumo/shared";
 import { createPayloadTiles } from "@splash-sumo/shared/src/payload";
-import { tileLook } from "../src/payload/floor";
+import { createFloor, tileLook } from "../src/payload/floor";
 
 const whole = createPayloadTiles()[0]!;
 const STILL = { sunk: 0, split: 0, visible: true };
@@ -29,5 +29,31 @@ describe("how a payload tile looks", () => {
     expect(low).toBeCloseTo(end!);
     expect(higher).toBeLessThan(low!);
     expect(back).toBe(0);
+  });
+});
+
+describe("where fighters stand on the payload map", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is about the same on every tile, and stays so above a hole", () => {
+    // The floor draws its cracks on a canvas, and there is none here.
+    const pen = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const tiles = createPayloadTiles();
+    const floor = createFloor(tiles);
+    const height = (tile: { q: number; r: number }) => {
+      const { x, z } = hexToWorld(tile);
+      return floor.heightAt(x, z);
+    };
+    const before = tiles.map(height);
+    // A higher step than this looks like a drop to render/players.ts.
+    for (const tile of tiles) {
+      for (const { q, r } of HEX_DIRECTIONS) {
+        const next = tiles.find((t) => t.q === tile.q + q && t.r === tile.r + r);
+        if (next) expect(Math.abs(height(next) - height(tile))).toBeLessThanOrEqual(0.1);
+      }
+    }
+    floor.update(tiles.map((tile) => ({ ...tile, state: TileState.GONE })), 9000);
+    expect(tiles.map(height)).toEqual(before);
   });
 });

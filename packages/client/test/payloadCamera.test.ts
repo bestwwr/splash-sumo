@@ -56,4 +56,24 @@ describe("the payload camera", () => {
     const tall = ends.map((p) => onScreen(p, wholeMap(390, 844).camera, 390, 844));
     expect(tall[0]!.y - tall[1]!.y).toBeGreaterThan(300);
   });
+
+  it.each(SCREENS)("steers to where the thumb points on a screen of %i x %i", (width, height) => {
+    const { camera } = wholeMap(width, height);
+    const view = createView(width, height);
+    // In the middle of the screen, where nothing leans.
+    const from = new THREE.Raycaster();
+    from.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const middle = from.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0)), new THREE.Vector3())!;
+    const move = (dirX: number, dirZ: number) => {
+      const to = view.steer({ dirX, dirZ, skill: true });
+      expect(to.skill).toBe(true);
+      expect(Math.hypot(to.dirX, to.dirZ)).toBeCloseTo(Math.hypot(dirX, dirZ));
+      const at = onScreen(middle.clone().add(new THREE.Vector3(to.dirX, 0, to.dirZ)), camera, width, height);
+      return { right: at.x - width / 2, down: at.y - height / 2 };
+    };
+    expect(move(1, 0).right).toBeGreaterThan(5);
+    expect(move(1, 0).down).toBeCloseTo(0);
+    expect(move(0, -0.5).down).toBeLessThan(-1);
+    expect(move(0, -0.5).right).toBeCloseTo(0);
+  });
 });
