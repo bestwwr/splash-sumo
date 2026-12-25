@@ -6,6 +6,7 @@ import {
   isPath,
   startSecondRound,
   stepPayloadMatch,
+  timeLeft,
   winnerOf,
   type PayloadEvent,
   type PayloadMatch,
@@ -15,19 +16,11 @@ import {
   type Team,
 } from "../../src/payload";
 import { SkillPhase, type Inputs } from "../../src/types";
-import { around, randomThumbs, TEAMS } from "./helpers";
+import { around, matchAt, randomThumbs, TEAMS } from "./helpers";
 
 const SECOND = CONFIG.TICK_HZ;
 /** Who is at the tub, and what is special about them. */
 type AtTub = Partial<Record<string, Partial<PayloadPlayer>>>;
-
-/** You, bot2 and bot4 push the tub, and it is already here. Whoever is not in `changes` stands at their start line. */
-function matchAt(seconds: number, tubAt: number, changes: Record<string, Partial<PayloadPlayer>> = {}): PayloadMatch {
-  const match = createPayloadMatch(1, TEAMS, 0);
-  const players = match.round.players.map((p) => ({ ...p, ...changes[p.id] }));
-  const now = { tick: Math.round(seconds * SECOND), timeMs: Math.round(seconds * 1000), nextCrackAtMs: Math.ceil(seconds + 0.001) * 1000 };
-  return { ...match, round: { ...match.round, ...now, tubAt, players } };
-}
 
 /** The same in the second round. The other team has got this far, or it was home after this time. */
 function chaseAt(first: { meters: number } | { seconds: number }, ...now: Parameters<typeof matchAt>): PayloadMatch {
@@ -197,6 +190,18 @@ describe("the second round, when the first tub got home after 50.0 s", () => {
 
   it("in the extra time, the time to beat counts as well", () => {
     expect(playRound(chaseAt({ seconds: 64 }, 59, 8), oneStays).round.tick).toBe(1923); // 64.1 s
+  });
+});
+
+describe("how much time is left", () => {
+  it.each<[string, PayloadMatch, number]>([
+    ["in the first round, until 60 s", matchAt(20, 5), 40_000],
+    ["in the extra time, less than nothing", matchAt(63, 5), -3000],
+    ["in the second round, until 60 s when the first tub did not get home", chaseAt({ meters: 12.3 }, 20, 5), 40_000],
+    ["in the second round, or else until the time to beat", chaseAt({ seconds: 45.5 }, 20, 5), 25_500],
+    ["in the second round, never more than 60 s", chaseAt({ seconds: 66 }, 20, 5), 40_000],
+  ])("%s", (_, match, ms) => {
+    expect(timeLeft(match)).toBe(ms);
   });
 });
 

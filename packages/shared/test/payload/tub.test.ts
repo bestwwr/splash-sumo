@@ -5,6 +5,7 @@ import {
   countAtTub,
   createPayloadRound,
   isPath,
+  makesADifference,
   pathPoint,
   stepPayloadRound,
   updateTub,
@@ -139,6 +140,32 @@ describe("who is at the tub", () => {
     const sunk = { ...round, tiles: round.tiles.filter((t) => t.q !== tile.q || t.r !== tile.r) };
     expect(stepPayloadRound(round, {}).state.tubSpeed).toBe(0);
     expect(stepPayloadRound(sunk, {}).state.tubSpeed).toBeGreaterThan(0);
+  });
+});
+
+describe("one more fighter at the tub", () => {
+  /** How many pushers and defenders are there without them. */
+  it.each<["pusher" | "defender", string, boolean, [number, number][]]>([
+    ["pusher", "changes its speed, except when there are more defenders", true, [[0, 0], [1, 0], [2, 0], [1, 1], [2, 1], [2, 2]]],
+    ["pusher", "changes nothing when there are more defenders", false, [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]],
+    ["defender", "changes its speed when there are more pushers", true, [[1, 0], [2, 0], [3, 0], [2, 1], [3, 1], [3, 2]]],
+    ["defender", "changes nothing when it stands still already", false, [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2], [2, 2]]],
+  ])("a %s %s", (side, _, changes, others) => {
+    const pushing = side === "pusher" ? 0 : 1;
+    for (const [pushers, defenders] of others) {
+      const round = { ...createPayloadRound(1, TEAMS, pushing), tubAt: 9 };
+      const more = round.players.slice(1);
+      const there = [
+        ...more.filter((p) => p.team === pushing).slice(0, pushers),
+        ...more.filter((p) => p.team !== pushing).slice(0, defenders),
+      ];
+      there.forEach((p, i) => Object.assign(p, around(9, i * 60, 1.2)));
+      expect(countAtTub(round)).toEqual({ pushers, defenders });
+      // It does not matter whether they are there already.
+      expect(makesADifference(round, you(round)), `${pushers} pushers, ${defenders} defenders`).toBe(changes);
+      Object.assign(you(round), around(9, 330, 1.2));
+      expect(makesADifference(round, you(round)), `${pushers} pushers, ${defenders} defenders`).toBe(changes);
+    }
   });
 });
 

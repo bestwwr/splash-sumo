@@ -28,10 +28,22 @@ export function countAtTub(round: PayloadRound): { pushers: number; defenders: n
   return { pushers, defenders: there.length - pushers };
 }
 
+/** How fast the tub rolls (m/s) with so many of each side at it. */
+export function speedWith(pushers: number, defenders: number): number {
+  return PAYLOAD.TUB_SPEEDS[Math.max(0, pushers - defenders)]!;
+}
+
+/** Does the tub roll faster or slower with this fighter at it than without them? */
+export function makesADifference(round: PayloadRound, fighter: PayloadPlayer): boolean {
+  const { pushers, defenders } = countAtTub({ ...round, players: round.players.filter((p) => p !== fighter) });
+  const isPusher = fighter.team === round.pushing;
+  return speedWith(pushers + (isPusher ? 1 : 0), defenders + (isPusher ? 0 : 1)) !== speedWith(pushers, defenders);
+}
+
 /** The fighters at the tub decide how fast it rolls in this tick. `before` are the same fighters one tick ago. */
 export function updateTub(round: PayloadRound, before: readonly Place[]): void {
   const { pushers, defenders } = countAtTub(round);
-  const wanted = PAYLOAD.TUB_SPEEDS[Math.max(0, pushers - defenders)]!;
+  const wanted = speedWith(pushers, defenders);
   const change = PAYLOAD.TUB_SPEED_CHANGE * SECONDS;
   rollTub(round, Math.max(round.tubSpeed - change, Math.min(round.tubSpeed + change, wanted)), before);
 }
