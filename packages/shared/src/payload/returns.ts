@@ -45,18 +45,21 @@ function goOut(p: PayloadPlayer, nowMs: number): PayloadEvent {
   return { type: "eliminated", playerId: p.id, cause: p.eliminatedCause, byId: p.eliminatedById };
 }
 
-function comeBack(round: PayloadRound, p: PayloadPlayer): void {
+/** Where this player would come back right now. */
+export function returnPlace(round: PayloadRound, { team }: PayloadPlayer): { x: number; z: number; facing: number } {
   const places =
-    p.team === round.pushing
+    team === round.pushing
       ? rowAcross(Math.max(PAYLOAD.PUSHERS_START, round.tubAt - PAYLOAD.PUSHERS_RETURN), "ahead")
       : rowAcross(PAYLOAD.DEFENDERS_RETURN, "back");
   // The place with the most room. A teammate on the spot matters less than a rival.
   const others = round.players.filter((o) => o.alive && o.fallingMs < 0);
   const room = (place: { x: number; z: number }): number =>
-    Math.min(PAYLOAD.RETURN_ROOM, ...others.map((o) => Math.hypot(o.x - place.x, o.z - place.z) + (o.team === p.team ? 1 : 0)));
-  places.sort((a, b) => room(b) - room(a));
+    Math.min(PAYLOAD.RETURN_ROOM, ...others.map((o) => Math.hypot(o.x - place.x, o.z - place.z) + (o.team === team ? 1 : 0)));
+  return places.sort((a, b) => room(b) - room(a))[0]!;
+}
 
-  Object.assign(p, places[0]);
+function comeBack(round: PayloadRound, p: PayloadPlayer): void {
+  Object.assign(p, returnPlace(round, p));
   p.vx = 0;
   p.vz = 0;
   p.alive = true;

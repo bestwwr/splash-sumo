@@ -31,7 +31,8 @@ export function createLandmarks(): THREE.Group {
   add(spring(water), 0);
   for (const meters of NARROW_PLACES) {
     const inside = meters < HALFWAY ? water : dark;
-    for (const side of [-2.35, 2.35]) add(pipe(copper, inside), meters, side, 0.12);
+    // As low as the floor, so that nobody's feet are hidden behind the one in front.
+    for (const side of [-2.35, 2.35]) add(pipe(copper, inside), meters, side, -0.25);
   }
   add(drain(copper), PAYLOAD.PATH_LENGTH);
   const lines = merge(rails());
@@ -72,10 +73,10 @@ function drain(copper: THREE.Material): THREE.Group {
 function pipe(copper: THREE.Material, inside: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const lying = (radius: number, length: number) => new THREE.CylinderGeometry(radius, radius, length, 18).rotateZ(Math.PI / 2);
-  g.add(shape(lying(0.34, 1.5), copper));
+  g.add(shape(lying(0.34, 1.2), copper));
   for (const end of [-1, 1]) {
-    g.add(shape(lying(0.43, 0.2), copper, end * 0.75));
-    g.add(shape(new THREE.CircleGeometry(0.3, 18).rotateY((end * Math.PI) / 2), inside, end * 0.856));
+    g.add(shape(lying(0.43, 0.2), copper, end * 0.6));
+    g.add(shape(new THREE.CircleGeometry(0.3, 18).rotateY((end * Math.PI) / 2), inside, end * 0.706));
     g.add(shape(new THREE.CylinderGeometry(0.1, 0.14, 2.2, 8), copper, end * 0.4, -1.1));
   }
   return g;

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG, SkillPhase } from "@splash-sumo/shared";
 import { createPayloadMatch, PAYLOAD, pickPayloadTeams, type PayloadMatch, type PayloadPlayer } from "@splash-sumo/shared/src/payload";
+import type { Shot, View } from "../src/payload/camera";
 import { openPayload, skillState } from "../src/payload/open";
 import { YOU } from "../src/payload/solo";
 
@@ -14,22 +15,34 @@ vi.mock("../src/payload/stage", () => ({ createStage: () => stage }));
 vi.mock("../src/payload/fighters", () => ({ createFighters: () => fighters }));
 
 describe("the payload page", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
-  it("counts down, and then the thumb moves the player", () => {
+  /** Opens the page with the thumb to the right. What it returns plays on, frame by frame. */
+  function openPage() {
+    vi.spyOn(Math, "random").mockReturnValue(0.5); // always the same match
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => frames.push(next));
     const renderer = { render: vi.fn() };
     const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }) };
+    document.body.replaceChildren();
     openPayload({ renderer, controls, ui: document.body, player: PLAYER } as never);
-    expect(controls.setEnabled).toHaveBeenCalledWith(true);
-
     let now = performance.now();
     const play = (ms: number) => {
       for (const end = now + ms; now < end; ) frames.shift()!((now += 20));
       const [match] = fighters.update.mock.lastCall as [PayloadMatch];
-      return { count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)! };
+      const [, shot] = stage.look.mock.lastCall as [View, Shot];
+      return { count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)!, shot };
     };
+    return { renderer, controls, play };
+  }
+
+  it("counts down, and then the thumb moves the player", () => {
+    const { renderer, controls, play } = openPage();
+    expect(controls.setEnabled).toHaveBeenCalledWith(true);
+
     const start = play(100);
     expect(start.count).toBe("3");
     expect(play(CONFIG.SOLO_COUNTDOWN_MS).count).toBe("GO!");
@@ -39,6 +52,22 @@ describe("the payload page", () => {
     expect(later.me.x).toBeGreaterThan(start.me.x + 1);
     expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
     expect(controls.setSkillState).toHaveBeenLastCalledWith({ label: "Dash", cooldownFrac: 0, ready: true });
+  });
+
+  it("has a camera that goes along, or stands still for whoever wants less motion", () => {
+    const wayOfCamera = (lessMotion: boolean) => {
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: lessMotion && q === "(prefers-reduced-motion: reduce)" }));
+      const { play } = openPage();
+      const from = play(CONFIG.SOLO_COUNTDOWN_MS).shot;
+      const to = play(10_000).shot;
+      return { from, moved: Math.hypot(to.right - from.right, to.up - from.up, to.away - from.away) };
+    };
+    const normal = wayOfCamera(false);
+    const still = wayOfCamera(true);
+    expect(normal.moved).toBeGreaterThan(0.5);
+    expect(still.moved).toBe(0);
+    // It shows the whole map, so it stands farther away.
+    expect(still.from.away).toBeGreaterThan(normal.from.away * 1.2);
   });
 });
 

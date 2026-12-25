@@ -10,6 +10,8 @@ import type { InputState } from "../input/input";
 const ANGLE = THREE.MathUtils.degToRad(38);
 /** How much the lens takes in from top to bottom, in degrees. */
 export const LENS = 38;
+/** A close-up shows this much from edge to edge of the screen's shorter side, in meters. */
+const CLOSE_UP = 7.2;
 /** A fighter with some air above the head, in meters. */
 const FIGHTER_HEIGHT = 1.4;
 
@@ -31,6 +33,10 @@ export interface Shot {
 export interface View {
   /** The closest shot that keeps every point inside the margins. */
   fit(points: readonly THREE.Vector3[], margins: Margins): Shot;
+  /** A close shot of this point, in the middle between the margins. */
+  closeUp(point: THREE.Vector3, margins: Margins): Shot;
+  /** This shot, changed only as much as it takes to keep every point inside the margins. */
+  keep(shot: Shot, points: readonly THREE.Vector3[], margins: Margins): Shot;
   /** Puts the camera there. */
   aim(camera: THREE.PerspectiveCamera, shot: Shot): void;
   /** Turns a direction on the screen into the same direction on the floor. */
@@ -66,15 +72,32 @@ export function createView(width: number, height: number): View {
       /** At this distance only one place is left. */
       closest: (from - to) / (low + high),
       middle: (distance: number) => (from - high * distance + to + low * distance) / 2,
+      nearest: (place: number, distance: number) => Math.max(from - high * distance, Math.min(to + low * distance, place)),
+    };
+  }
+
+  function rooms(points: readonly THREE.Vector3[], margins: Margins) {
+    return {
+      x: room(points, right, wide * (1 - (2 * margins.left) / width), wide * (1 - (2 * margins.right) / width)),
+      y: room(points, up, tall * (1 - (2 * margins.bottom) / height), tall * (1 - (2 * margins.top) / height)),
     };
   }
 
   return {
-    fit(points, { left, right: rightEdge, top, bottom }) {
-      const x = room(points, right, wide * (1 - (2 * left) / width), wide * (1 - (2 * rightEdge) / width));
-      const y = room(points, up, tall * (1 - (2 * bottom) / height), tall * (1 - (2 * top) / height));
+    fit(points, margins) {
+      const { x, y } = rooms(points, margins);
       const distance = Math.max(x.closest, y.closest);
       return { right: x.middle(distance), up: y.middle(distance), away: distance };
+    },
+    closeUp(point, margins) {
+      const { x, y } = rooms([point], margins);
+      const distance = point.dot(away) + CLOSE_UP / (2 * Math.min(wide, tall));
+      return { right: x.middle(distance), up: y.middle(distance), away: distance };
+    },
+    keep(shot, points, margins) {
+      const { x, y } = rooms(points, margins);
+      const distance = Math.max(shot.away, x.closest, y.closest);
+      return { right: x.nearest(shot.right, distance), up: y.nearest(shot.up, distance), away: distance };
     },
     aim(camera, shot) {
       camera.fov = LENS;

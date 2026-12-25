@@ -4,15 +4,18 @@ import { isProtected, type PayloadFighter, type PayloadMatch } from "@splash-sum
 import type { Controls, SkillButtonState } from "../input/input";
 import { SKILL_INFO } from "../meta/catalog";
 import { prefersReducedMotion } from "../ui/resultsMotion";
-import { createView, mapPoints } from "./camera";
+import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
 import { createFighters } from "./fighters";
+import { createFollow } from "./follow";
 import { createSoloMatches, YOU } from "./solo";
 import { createStage } from "./stage";
 import { createTub } from "./tub";
 
 /** Room for the clock above the map and for the thumbs below it, in screen points. */
-const UPRIGHT = { left: 8, right: 8, top: 96, bottom: 170 };
-const SIDEWAYS = { left: 24, right: 24, top: 52, bottom: 90 };
+const WHOLE_MAP = { upright: { left: 8, right: 8, top: 96, bottom: 170 }, sideways: { left: 24, right: 24, top: 52, bottom: 90 } };
+/** The same around the tub and the player when the camera is close. */
+const CLOSE = { upright: { left: 12, right: 12, top: 120, bottom: 170 }, sideways: { left: 70, right: 70, top: 62, bottom: 26 } };
+const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
 
 export interface PayloadPage {
   /** The page's own renderer. The mode has a scene of its own. */
@@ -35,21 +38,16 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   controls.setEnabled(true);
 
   const points = mapPoints(tiles);
-  let view = createView(window.innerWidth, window.innerHeight);
-  /** The whole map, from a camera that stands still. */
+  let view!: View;
+  let shoot!: (match: PayloadMatch, seconds: number) => Shot;
   function resize() {
     const { innerWidth: width, innerHeight: height } = window;
-    const { left, right, top, bottom } = height > width ? UPRIGHT : SIDEWAYS;
+    const way = height > width ? "upright" : "sideways";
     view = createView(width, height);
-    stage.look(
-      view,
-      view.fit(points, {
-        left: left + covered("l"),
-        right: right + covered("r"),
-        top: top + covered("t"),
-        bottom: bottom + covered("b"),
-      }),
-    );
+    if (prefersReducedMotion()) {
+      const wholeMap = view.fit(points, clearOfNotch(WHOLE_MAP[way]));
+      shoot = () => wholeMap;
+    } else shoot = createFollow(view, clearOfNotch(CLOSE[way]), clearOfNotch(EDGES));
   }
   window.addEventListener("resize", resize);
   resize();
@@ -71,15 +69,18 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     fighters.update(match, now / 1000, ms / 1000);
     showCountdown(matches.countdown());
     controls.setSkillState(skillState(match));
+    stage.look(view, shoot(match, ms / 1000));
     stage.update(now / 1000);
     renderer.render(stage.scene, stage.camera);
   }
   requestAnimationFrame(frame);
 }
 
-/** How much of the screen a notch or a round corner covers at this edge (--safe-… in style.css). */
-function covered(edge: "l" | "r" | "t" | "b"): number {
-  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${edge}`)) || 0;
+/** The margins, and at each edge what a notch or a round corner covers (--safe-… in style.css). */
+function clearOfNotch({ left, right, top, bottom }: Margins): Margins {
+  const style = getComputedStyle(document.documentElement);
+  const covered = (edge: "l" | "r" | "t" | "b") => parseFloat(style.getPropertyValue(`--safe-${edge}`)) || 0;
+  return { left: left + covered("l"), right: right + covered("r"), top: top + covered("t"), bottom: bottom + covered("b") };
 }
 
 /** The skill button is lit when the skill can be used and, as in today's game, also in the countdown. */
