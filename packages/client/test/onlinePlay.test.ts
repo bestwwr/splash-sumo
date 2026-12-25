@@ -330,7 +330,7 @@ describe("the way back into a room", () => {
     await t.tick();
     expect(t.conns.length).toBe(2);
     t.conns[1]!.handlers.onMsg({ t: "error", code: "FULL" });
-    expect(t.el(".friends-msg").textContent).toContain("Room not available");
+    expect(t.el(".friends-msg").textContent).toContain("This room is full");
   });
 });
 
