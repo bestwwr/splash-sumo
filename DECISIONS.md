@@ -124,8 +124,20 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 - **Room to spare:** even a much stronger spray (300 degrees, 2.5 m, 1.5 s, nobody avoids it) keeps her below the best of the others: 28.4 / 33.3%, 18.8 / 41.5%, 10.9 / 43.5%.
 - **Bots and a slipping rival:** Medium and Hard pull twice as hard toward a rival who slips near an edge or hole (`slipPressure`). Easy does not. Matches in which nobody slips play out exactly as before.
 - **It does not change her results:** in the same matches as above she wins 18.3% on Medium and 11.7% on Hard, and the best of the others 41.7% on both. Pulling 4 or 8 times as hard does not help either. Bots already bump nine in ten of the rivals they spray, but slippery feet alone rarely send anyone over the edge: 2 falls within 2 s of a spray per 100 matches on Medium, 6 on Hard.
-- **Still open:** how to make the skill worth more. People may get more out of it than bots do.
-- **Check:** `test/sim/pardonMe.sim.test.ts` (`pnpm --filter @splash-sumo/shared sim`) fails if she passes the best of the others.
+- **Stronger skill (PM, 2026-12-25):** an ordinary shove hits a rival with slippery feet twice as hard, whoever shoves (`SLIP_KNOCK_MULT` 2), and Pardon Me recharges in 5 s instead of 10 s (`SPRAY_COOLDOWN_MS`). Warning, reach, slip time and stats stay. The tables above were measured before this change.
+- **What stays at normal strength:** any hit with a dash in it, Ground Slam and the bounce off a Shell. A dash hit that counted double could carry a rival 9.2 m on a floor about 13 m wide. Slippery feet still skid at the end of any hit, as before: a dash hit carries a standing rival 0.5 to 0.7 m further if they slip.
+- **How far it carries:** a full-speed shove by Miss Hush moves a standing rival about 1.5 to 1.9 m, and 3.2 to 4 m with slippery feet.
+- **Evidence, bots:** the same 800 matches per level as above. Miss Hush / best of the other three: Easy 26.1 / 35.2%, Medium 19.7 / 41.0%, Hard 13.6 / 44.0%.
+- **Evidence, a very good player:** a stand-in whose every spray hits and who shoves right after, against three bots, next to an Ember Dash who uses the dash just as eagerly. Share of the decided matches, 600 per cell:
+
+  | Bots | Strong Miss Hush | Strong Ember Dash |
+  |---|---|---|
+  | Easy | 68.4% | 71.8% |
+  | Medium | 46.3% | 58.5% |
+  | Hard | 31.0% | 46.6% |
+
+- **Still open:** how it feels to be sprayed and shoved, and how real players compare with the stand-ins.
+- **Check:** `pnpm --filter @splash-sumo/shared sim` fails if she passes the best of the others among bots (`pardonMe.sim.test.ts`), or if a strong Miss Hush passes a strong Ember Dash on Medium or Hard (`pardonMeStrong.sim.test.ts`).
 
 ## Online multiplayer
 

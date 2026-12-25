@@ -90,8 +90,10 @@ const BASE = {
   /** Center to center. */
   SPRAY_REACH: 1.8,
   SPRAY_ANGLE_DEG: 90,
-  SPRAY_COOLDOWN_MS: 10_000,
+  SPRAY_COOLDOWN_MS: 5000,
   SLIP_MS: 1000,
+  /** An ordinary shove hits someone with slippery feet this many times as hard, whoever shoves. A dash hit does not. 1 = no difference. */
+  SLIP_KNOCK_MULT: 2,
   /** Replaces ACCEL_RATE while slipping. Below KNOCKBACK_DECAY_RATE, walking would slide more than a shove does. */
   SLIP_ACCEL_RATE: 3.5,
 
