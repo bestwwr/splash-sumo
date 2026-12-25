@@ -105,6 +105,19 @@ describe("the endings on the map", () => {
     return lines.join("\n");
   }
 
+  it("tells for how long an ending has been there", () => {
+    const seconds = (still: boolean, ...matches: PayloadMatch[]) => {
+      const endings = createEndings(createTub(), still);
+      return matches.map((match) => endings.update(match, 0.5));
+    };
+    const round = matchWith("round");
+    expect(seconds(false, round, round, SPLASH, SPLASH, SPLASH, round, HOLD, HOLD)).toEqual([0, 0, 0, 0.5, 1, 0, 0, 0.5]);
+    // The splash comes after the ride. For whoever wants less motion, it is there at once.
+    const home = { ...RIDE, phase: "over" as const };
+    expect(seconds(false, round, RIDE, RIDE, home, home)).toEqual([0, 0, 0, 0, 0.5]);
+    expect(seconds(true, round, RIDE, RIDE, home, home)).toEqual([0, 0, 0.5, 1, 1.5]);
+  });
+
   it("shows nothing at the drain during a round, and on the ride home", () => {
     const { tub, group, play } = open();
     for (const match of [matchWith("round"), RIDE]) {

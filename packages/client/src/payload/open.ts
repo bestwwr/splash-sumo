@@ -1,6 +1,6 @@
 import type * as THREE from "three";
-import { cooldownOf, SKILL_OF, SkillPhase } from "@splash-sumo/shared";
-import { isProtected, type PayloadFighter, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { CONFIG, cooldownOf, SKILL_OF, SkillPhase } from "@splash-sumo/shared";
+import { isProtected, winnerOf, type PayloadFighter, type PayloadMatch } from "@splash-sumo/shared/src/payload";
 import type { Controls, SkillButtonState } from "../input/input";
 import { SKILL_INFO } from "../meta/catalog";
 import { prefersReducedMotion } from "../ui/resultsMotion";
@@ -9,6 +9,7 @@ import { createEndings } from "./endings";
 import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
 import { createGoal } from "./goal";
+import { createResult } from "./result";
 import { backIn, createSigns } from "./signs";
 import { createSoloMatches, YOU } from "./solo";
 import { createStage } from "./stage";
@@ -21,6 +22,9 @@ const WHOLE_MAP = { upright: { left: 8, right: 8, top: 138, bottom: 170 }, sidew
 /** The same around the tub and the player when the camera is close. */
 const CLOSE = { upright: { left: 12, right: 12, top: 138, bottom: 170 }, sideways: { left: 70, right: 70, top: 62, bottom: 30 } };
 const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
+/** The card with the result comes when one has seen the ending. Without motion, there is less to see (s). */
+const RESULT_AFTER = 2.4;
+const RESULT_AFTER_STILL = CONFIG.RESULTS_DELAY_MS / 1000;
 
 export interface PayloadPage {
   /** The page's own renderer. The mode has a scene of its own. */
@@ -31,7 +35,7 @@ export interface PayloadPage {
   player: { nickname: string; character: PayloadFighter };
 }
 
-/** Opens the payload mode: one player and five bots, match after match, until the page is closed. */
+/** Opens the payload mode: one player and five bots, rematch after rematch, until the page is closed. */
 export function openPayload({ renderer, controls, ui, player }: PayloadPage): void {
   const lessMotion = prefersReducedMotion();
   const matches = createSoloMatches(player, () => Math.floor(Math.random() * 2 ** 32));
@@ -45,7 +49,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   const showSigns = createSigns(ui);
   const showTags = createTags(ui); // behind the signs
   const showCountdown = createCountdown(ui);
-  controls.setEnabled(true);
+  const showResult = createResult(ui, matches.rematch);
 
   const points = mapPoints(tiles);
   let view!: View;
@@ -78,10 +82,13 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     stage.floor.update(round.tiles, round.timeMs + sinceEnd);
     tub.place(round.tubAt);
     goal.show(match);
-    endings.update(match, ms / 1000);
+    const seen = endings.update(match, ms / 1000);
     fighters.update(match, now / 1000, ms / 1000);
     showSigns(match);
     showCountdown(matches.countdown());
+    const isWon = winnerOf(match) !== null;
+    showResult(match, isWon && seen >= (lessMotion ? RESULT_AFTER_STILL : RESULT_AFTER));
+    controls.setEnabled(!isWon); // the thumb now has buttons to tap where the stick was
     controls.setSkillState(skillState(match));
     stage.look(view, shoot(match, ms / 1000));
     showTags(match, fighters.feet, stage.camera);

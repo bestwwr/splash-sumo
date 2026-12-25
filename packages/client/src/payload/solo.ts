@@ -1,4 +1,4 @@
-/** Payload matches of one player and five bots, one after the other, played on this device at 30 ticks a second. */
+/** Payload matches of one player and five bots, played on this device at 30 ticks a second. */
 import { CONFIG, type Inputs } from "@splash-sumo/shared";
 import {
   createPayloadBots,
@@ -19,8 +19,8 @@ import type { InputState } from "../input/input";
 
 /** The id of the player in every match. The player is always in team 0. */
 export const YOU = "you";
-/** So long after the end of a round, the next one comes by itself (ms). */
-export const PAUSE_MS = 3000;
+/** So long after the first round, the second one comes by itself (ms). By then, the ending on the map is over. */
+export const PAUSE_MS = 3500;
 
 /** One tick in which something happened, and the match right after it. */
 export interface Moment {
@@ -35,6 +35,8 @@ export interface SoloMatches {
   frame(): PayloadMatch;
   /** Before each round. */
   countdown(): number | "GO!" | null;
+  /** The next match, as soon as this one is won: the bots get better or worse, and the other team pushes first. */
+  rematch(): void;
 }
 
 export function createSoloMatches(player: { nickname: string; character: PayloadFighter }, pickSeed: () => number): SoloMatches {
@@ -57,14 +59,8 @@ export function createSoloMatches(player: { nickname: string; character: Payload
     return createPayloadMatch(seed, setups, pushing);
   }
 
-  /** The second round, or the next match: the bots get better or worse, and the other team pushes first. */
-  function goOn(): void {
-    if (match.phase === "break") match = startSecondRound(match);
-    else {
-      step = nextStep(step, winnerOf(match)!);
-      match = newMatch(match.results[0]!.team === 0 ? 1 : 0);
-    }
-    before = match;
+  function begin(next: PayloadMatch): void {
+    before = match = next;
     sinceGo = -CONFIG.SOLO_COUNTDOWN_MS;
     sinceEnd = 0;
     rest = 0;
@@ -84,10 +80,10 @@ export function createSoloMatches(player: { nickname: string; character: Payload
     advance(frameMs, input) {
       sinceGo += frameMs;
       if (sinceGo < 0) return [];
-      if (match.phase === "break" || match.phase === "over") {
+      if (match.phase === "break") {
         sinceEnd += frameMs;
         if (sinceEnd >= PAUSE_MS) {
-          goOn();
+          begin(startSecondRound(match));
           return [];
         }
       }
@@ -104,6 +100,12 @@ export function createSoloMatches(player: { nickname: string; character: Payload
     countdown() {
       if (sinceGo < 0) return Math.ceil(-sinceGo / 1000);
       return sinceGo < CONFIG.GO_DISPLAY_MS ? "GO!" : null;
+    },
+    rematch() {
+      const winner = winnerOf(match);
+      if (winner === null) return;
+      step = nextStep(step, winner);
+      begin(newMatch(match.results[0]!.team === 0 ? 1 : 0));
     },
   };
 }

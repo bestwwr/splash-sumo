@@ -53,29 +53,54 @@ describe("payload matches against bots", () => {
     expect(secondsAfter(1000)).toBeLessThan(0.3);
   });
 
-  it("goes from round to round and from match to match by itself, after a pause", () => {
+  it("starts the second round by itself, after a pause, in every match", () => {
     const matches = newMatches();
-    const rounds = [matches.frame()];
-    const pauses: number[] = [];
-    let pause = 0;
-    playUntil(matches, () => rounds.length === 3, () => {
-      const match = matches.frame();
-      if (match.phase !== "round") pause += FRAME_MS;
-      else if (pause > 0) {
-        pauses.push(pause);
-        pause = 0;
-        rounds.push(match);
-        expect(matches.countdown()).toBe(3);
-      }
+    const phase = () => matches.frame().phase;
+    for (const first of [0, 1]) {
+      const { seed, round } = matches.frame();
+      expect(round.pushing).toBe(first); // the player's team in the first match, and then they take turns
+      let pause = 0;
+      playUntil(matches, () => pause > 0 && phase() === "round", () => (pause += phase() === "break" ? FRAME_MS : 0));
+      expect(pause).toBeGreaterThan(PAUSE_MS - 2 * FRAME_MS);
+      expect(matches.countdown()).toBe(3);
+      expect(matches.frame()).toMatchObject({ seed, round: { pushing: 1 - first } });
+      playUntil(matches, () => phase() === "over");
+      matches.rematch();
+    }
+  }, 30_000);
+
+  it("waits after the match until the player wants another one, against other bots", () => {
+    const matches = newMatches();
+    const first = matches.frame();
+    playUntil(matches, () => rules.winnerOf(matches.frame()) !== null, () => {
+      if (matches.frame().round.timeMs < 1000) matches.rematch(); // too early
     });
-    for (const ms of pauses) expect(ms).toBeGreaterThan(PAUSE_MS - FRAME_MS);
-    // The player's team begins, and then the sides swap. In the next match the rivals begin.
-    expect(rounds.map((m) => m.round.pushing)).toEqual([0, 1, 1]);
-    expect(rounds[1]!.seed).toBe(rounds[0]!.seed);
-    expect(rounds[2]!.seed).not.toBe(rounds[0]!.seed);
-    const [first, next] = vi.mocked(rules.createPayloadBots).mock.calls.slice(-2).map(([, , step]) => step);
-    expect(first).toBe(rules.PAYLOAD.FIRST_STEP);
-    expect(next).not.toBe(first);
+    playUntil(matches, () => matches.frame().phase === "over");
+    expect(matches.frame().seed).toBe(first.seed);
+    for (let ms = 0; ms < 2 * PAUSE_MS; ms += FRAME_MS) matches.advance(FRAME_MS, NOTHING);
+    const end = matches.frame();
+    expect(end.phase).toBe("over");
+    expect(matches.countdown()).toBe(null);
+
+    matches.rematch();
+    const next = matches.frame();
+    expect(next).toMatchObject({ phase: "round", results: [], round: { pushing: 1, timeMs: 0, tubAt: 0 } });
+    expect(next.seed).not.toBe(first.seed);
+    expect(matches.countdown()).toBe(3);
+    const [, , step] = vi.mocked(rules.createPayloadBots).mock.lastCall!;
+    expect(step).toBe(rules.nextStep(rules.PAYLOAD.FIRST_STEP, rules.winnerOf(end)!));
+    expect(step).not.toBe(rules.PAYLOAD.FIRST_STEP);
+  }, 30_000);
+
+  it("does not make the player wait until the tub of the winners has ridden home", () => {
+    const matches = newMatches();
+    const phase = () => matches.frame().phase;
+    playUntil(matches, () => phase() === "ride", () => {
+      if (phase() === "over") matches.rematch();
+    });
+    matches.rematch();
+    expect(phase()).toBe("round");
+    expect(matches.countdown()).toBe(3);
   }, 30_000);
 
   it("puts whoever comes back at the new place at once", () => {

@@ -24,8 +24,8 @@ const TO_PLAYER = (-3 * Math.PI) / 4;
 
 export interface Endings {
   group: THREE.Group;
-  /** Shows the match as it is now, `seconds` after the last time. */
-  update(match: PayloadMatch, seconds: number): void;
+  /** Shows the match as it is now, `seconds` after the last time. Returns for how long the ending is on (s). */
+  update(match: PayloadMatch, seconds: number): number;
 }
 
 /** With the tub at home, maybe after a ride, or with the plug in the drain. Null while the round is on. */
@@ -56,7 +56,7 @@ export function createEndings(tub: Tub, still: boolean): Endings {
     update(match, seconds) {
       // First the tub rides home, and then comes the splash.
       const ending = match.phase === "ride" && !still ? null : endingOf(match);
-      since = ending === shown ? since + seconds : 0;
+      since = ending !== null && ending === shown ? since + seconds : 0;
       shown = ending;
       const t = still ? Infinity : since;
 
@@ -76,6 +76,7 @@ export function createEndings(tub: Tub, still: boolean): Endings {
       plug.visible = held && t > PLUG_FALLS;
       plug.position.y = 6 * (1 - rise(t, PLUG_FALLS, PLUG_LANDS) ** 2);
       puff.show(held ? (still ? PUFF_STANDS : t - PLUG_LANDS) : null);
+      return since;
     },
   };
 }

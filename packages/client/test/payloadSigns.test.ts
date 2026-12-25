@@ -56,7 +56,7 @@ function read(ui: HTMLElement) {
     notch: find(".pl-notch").hidden ? null : find(".pl-course").style.getPropertyValue("--mark"),
     beat: text(".pl-beat"),
     setBy: find(".pl-course").classList.contains("ours") ? "us" : "them",
-    count: find(".pl-count").hidden ? null : [...ui.querySelectorAll(".pl-slot")].map((slot) => (slot.classList.contains("on") ? "x" : ".")).join(""),
+    count: [...ui.querySelectorAll(".pl-slot")].map((slot) => (slot.classList.contains("on") ? "x" : ".")).join(""),
     hint: text(".pl-hint"),
   };
 }
@@ -71,25 +71,21 @@ describe("the signs of the payload mode", () => {
     ["at the start", 0, {}, "1:00 ROUND 1"],
     ["after 18.6 seconds", 18.6, {}, "0:42 ROUND 1"],
     ["just before the end", 59.9, {}, "0:01 ROUND 1"],
-    ["when the time is up", 60, { phase: "break" }, "0:00 ROUND 1"],
     ["when a pusher is at the tub in that moment", 60, { pushers: 1 }, "0:10 EXTRA TIME"],
     ["in extra time", 63.2, { pushers: 1 }, "0:07 EXTRA TIME"],
     ["in the second round", 0, { first: {} }, "1:00 ROUND 2"],
     ["against a distance, in extra time", 60, { pushers: 1, first: { seconds: 63 } }, "0:10 EXTRA TIME"],
     ["against 45 seconds", 0, { first: { home: true, seconds: 45 } }, "0:45 ROUND 2"],
     ["against 45 seconds, later", 44.5, { first: { home: true, seconds: 45 } }, "0:01 ROUND 2"],
-    ["when 45 seconds have passed", 45.1, { phase: "over", first: { home: true, seconds: 45 } }, "0:00 ROUND 2"],
     ["against 64.2 seconds", 0, { first: { home: true, seconds: 64.2 } }, "1:00 ROUND 2"],
     ["against 64.2 seconds, in extra time", 61, { pushers: 1, first: { home: true, seconds: 64.2 } }, "0:04 EXTRA TIME"],
-    ["after the first round, where it stopped", 45, { phase: "break", first: { home: true, seconds: 45 } }, "0:15 ROUND 1"],
-    ["after the second round, where it stopped", 40, { phase: "over", first: { home: true, seconds: 45 } }, "0:05 ROUND 2"],
   ] as const)("show the time that is left %s", (_, seconds, moment, time) => {
     expect(signsAt(seconds, moment).time).toBe(time);
   });
 
   it("mark how far the first team came, or how fast it was, in the color of that team", () => {
-    const show = (pushing: Team, first?: Partial<RoundResult>, phase: PayloadMatch["phase"] = "round") => {
-      const { notch, beat, setBy } = signsAt(5, { pushing, first, phase });
+    const show = (pushing: Team, first?: Partial<RoundResult>) => {
+      const { notch, beat, setBy } = signsAt(5, { pushing, first });
       return first ? { notch, beat, setBy } : { notch, beat };
     };
     expect(show(US)).toEqual({ notch: null, beat: null });
@@ -97,8 +93,6 @@ describe("the signs of the payload mode", () => {
     expect(show(THEM, { meters: 0 })).toEqual({ notch: "0.000", beat: null, setBy: "us" });
     expect(show(US, { home: true, seconds: 45 })).toEqual({ notch: null, beat: "TO BEAT 45.0 s", setBy: "them" });
     expect(show(THEM, { home: true, seconds: 64.2 })).toEqual({ notch: null, beat: "TO BEAT 64.2 s", setBy: "us" });
-    // It is there as soon as the first round is over. The team that has just pushed has set it.
-    expect(show(US, { team: US, meters: 12.4 }, "break")).toEqual({ notch: "0.620", beat: null, setBy: "us" });
   });
 
   it("make the last ten seconds stand out", () => {
@@ -133,8 +127,23 @@ describe("the signs of the payload mode", () => {
     expect([isOut({}), isOut({ me }), isOut({ me, phase: "break" })]).toEqual([false, true, false]);
   });
 
-  it.each(["break", "ride", "over"] as const)("do not count at the tub any more in the phase %s", (phase) => {
-    expect(signsAt(55, { pushers: 2, defenders: 1, phase, first: {} })).toMatchObject({ count: null, hint: null });
+  it("give their place to a headline after a round, in the color of the team that did well", () => {
+    const ui = document.createElement("div");
+    const show = createSigns(ui);
+    const headline = ui.querySelector<HTMLElement>(".pl-headline")!;
+    const look = (match: PayloadMatch) => {
+      show(match);
+      const isThere = ui.querySelector(".pl-signs")!.classList.contains("after");
+      return isThere ? [headline.dataset.by, ...[...headline.children].map((line) => line.textContent)] : null;
+    };
+    const [our, their] = [{ team: US, meters: 12.4 }, { team: THEM, home: true, seconds: 45 }];
+    expect(look(matchAt(60, {}))).toBe(null);
+    expect(look(matchAt(60, { phase: "break", first: our }))).toEqual(["us", "You pushed it 12.4 m", "Next, you guard."]);
+    expect(look(matchAt(0, { pushing: THEM, first: our }))).toBe(null);
+    expect(look(matchAt(45, { phase: "break", first: their }))).toEqual(["them", "They got home in 45.0 s", "Next, you push."]);
+
+    const over = matchAt(60, { phase: "over", first: our });
+    expect(look({ ...over, results: [over.results[0]!, { ...over.results[0]!, team: THEM }] })).toEqual(["nobody", "Draw!", "Both tubs came just as far."]);
   });
 
   it.each([

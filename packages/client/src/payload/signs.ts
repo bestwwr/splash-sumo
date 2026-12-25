@@ -1,9 +1,10 @@
 /**
- * The signs at the top of the screen: push or guard, the clock, how far the tub has come, and who stands at it.
- * As on the floor, turquoise is the player's team and coral the rivals. The shapes say the rest: an arrow pushes
- * the tub, a brake stops it. Nothing here moves by itself, blinks or fades.
+ * The signs at the top of the screen: push or guard, the clock, how far the tub has come, and who stands at it. After
+ * a round, a headline takes their place. As on the floor, turquoise is the player's team and coral the rivals. The
+ * shapes say the rest: an arrow pushes the tub, a brake stops it. Nothing here moves by itself, blinks or fades.
  */
 import { countAtTub, PAYLOAD, type PayloadMatch, type RoundResult } from "@splash-sumo/shared/src/payload";
+import { headlineOf } from "./headline";
 import { YOU } from "./solo";
 
 const ARROW = '<svg class="pl-arrow" viewBox="0 0 16 16"><path d="M3 11l5-6 5 6"/></svg>';
@@ -26,10 +27,13 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
         <span class="pl-course"><i class="pl-way"></i><i class="pl-notch"></i><small class="pl-beat"></small><i class="pl-duck"></i></span>
       </div>
       <div class="pl-count">${slots(ARROW)}<i class="pl-gap"></i>${slots(BRAKE)}</div>
+      <div class="pl-headline"><b></b><span></span></div>
     </div>
     <div class="help-line pl-hint"></div>`;
   ui.prepend(layer); // behind the buttons
   const find = (what: string) => layer.querySelector<HTMLElement>(what)!;
+  const headline = find(".pl-headline");
+  const [title, text] = headline.children as unknown as [HTMLElement, HTMLElement];
   const role = find(".pl-role span");
   const time = find(".pl-time");
   const clock = find(".pl-time b");
@@ -37,14 +41,22 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
   const course = find(".pl-course");
   const notch = find(".pl-notch");
   const beat = find(".pl-beat");
-  const count = find(".pl-count");
   const hint = find(".pl-hint");
-  const slotsOfCount = [...count.querySelectorAll(".pl-slot")];
+  const slotsOfCount = [...layer.querySelectorAll(".pl-slot")];
 
   return (match) => {
-    const { phase, round } = match;
-    const push = isPushing(match);
     ui.classList.toggle("pl-out", backIn(match) > 0);
+    const news = headlineOf(match);
+    layer.classList.toggle("after", news !== null);
+    if (news) {
+      write(title, news.title);
+      write(text, news.text);
+      headline.dataset.by = news.by === null ? "nobody" : news.by === 0 ? "us" : "them";
+      return;
+    }
+
+    const { round } = match;
+    const push = isPushing(match);
     layer.dataset.role = push ? "push" : "guard";
     write(role, push ? "PUSH" : "GUARD");
     const seconds = secondsLeft(match);
@@ -53,7 +65,7 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
     write(part, partOf(match));
     course.style.setProperty("--at", partOfCourse(round.tubAt));
 
-    const mark = match.results[0]; // there as soon as the first round is over
+    const mark = markOf(match);
     notch.hidden = !mark || mark.home;
     beat.hidden = !mark?.home;
     if (mark) {
@@ -62,7 +74,6 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
       write(beat, `TO BEAT ${mark.seconds.toFixed(1)} s`);
     }
 
-    count.hidden = phase !== "round";
     const there = countAtTub(round);
     slotsOfCount.forEach((slot, i) => slot.classList.toggle("on", i < 3 ? i < there.pushers : i - 3 < there.defenders));
 
@@ -85,7 +96,7 @@ function isPushing({ round }: PayloadMatch): boolean {
 const isExtraTime = ({ pusherAtMs }: PayloadMatch) => pusherAtMs >= PAYLOAD.ROUND_MS;
 
 /** In the second round: what the first team reached. */
-const markOf = ({ phase, results: [first] }: PayloadMatch) => (phase === "break" ? undefined : first);
+const markOf = ({ results }: PayloadMatch): RoundResult | undefined => results[0];
 
 /** How many seconds are left. In extra time they count down once more, from 10. */
 function secondsLeft(match: PayloadMatch): number {
@@ -106,8 +117,7 @@ export function backIn({ phase, round }: PayloadMatch): number {
 
 /** One short line of help at the start, and at the end, where it matters who is at the tub when the time is up. */
 function hintOf(match: PayloadMatch): string {
-  const { phase, round } = match;
-  if (phase !== "round") return "";
+  const { round } = match;
   const push = isPushing(match);
   if (round.timeMs < FIRST_HELP_MS) return goalOf(push, markOf(match));
   if (isExtraTime(match)) return push ? "Extra time! Stay by the tub!" : "Extra time! Get them off the tub!";
