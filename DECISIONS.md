@@ -298,3 +298,10 @@ A second mode, three against three, built in small steps next to today's game.
 - **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). The tub got home in 45% of the first rounds, it stood still for 18 seconds or longer in 4% of them, and the team that began won 49%.
 - **Only first rounds count for that:** a second round stops as soon as it is decided, often long before its tub could get home.
 - **Cost if wrong:** small. All numbers are in `payload/config.ts`. But bots are no people: what is fair and fun for real players is only known after they have tried it.
+
+### D-PL-8: a screen of its own, opened from the map picker
+- **Own screen:** `packages/client/src/payload` has its own scene, camera, signs and frame loop. It uses today's renderer, controls, sound and fighters. It loads only when somebody opens it (about 23 kB, compressed) and is made once per visit. The first load grows by about 3 kB of 4.8 MB.
+- **Camera:** it looks from the front and a bit from above, slides with the tub, and keeps the tub and the player on the screen. It never shakes. For whoever wants less motion, it stands still and shows the whole map.
+- **In the picker:** only dev and test builds have the map (`PAYLOAD` in `ui/screens/setup.ts`), and `assertNoPayload` stops every other build that contains the mode. The map is not in `ARENAS`: what is in that list can be saved in the profile, also on the server, and starts today's match. So the choice lasts until the page is closed, and a match changes nothing in the profile.
+- **No level to choose:** the bots look for the right one on their own (D-PL-7).
+- **Cost if wrong:** small. When the mode becomes a part of the game, its map moves into `ARENAS`, and the two guards go away.
