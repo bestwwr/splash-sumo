@@ -10,6 +10,15 @@ export const PAYLOAD = {
   PUSHERS_START: -3,
   DEFENDERS_START: 4,
 
+  // --- Rounds ---
+  ROUND_MS: 60_000,
+  /** With a pusher at the tub when the time runs out, the round goes on for this long at most. */
+  EXTRA_MS: 10_000,
+  /** The extra time ends this long after the last pusher has left the tub. */
+  EXTRA_LEFT_MS: 1000,
+  /** A team that wins by distance sees its tub ride the rest of the way in this time. */
+  RIDE_HOME_MS: 3000,
+
   // --- The tub ---
   /** How fast it rolls with 0, 1, 2 or 3 more pushers than defenders at it. */
   TUB_SPEEDS: [0, 0.6, 0.8, 1],

@@ -14,20 +14,12 @@ import {
 } from "../../src/payload";
 import { isDashing } from "../../src/physics";
 import { SkillPhase, type PlayerInput } from "../../src/types";
-import { randomThumbs, TEAMS } from "./helpers";
+import { around, randomThumbs, TEAMS } from "./helpers";
 
 const SECOND = CONFIG.TICK_HZ;
 const IDLE: PlayerInput = { seq: 0, dirX: 0, dirZ: 0, skill: false };
 /** Half the tub (0.6 m) and half a fighter (0.45 m): nobody stands closer to the middle of the tub. */
 const RIM = 1.05;
-
-/** A place around a tub that has come `tubAt` meters. 0° is straight ahead of it, 180° is behind it. */
-function around(tubAt: number, degrees: number, meters: number): { x: number; z: number } {
-  const { x, z, dirX, dirZ } = pathPoint(tubAt);
-  const turn = (degrees * Math.PI) / 180;
-  const [ahead, aside] = [Math.cos(turn) * meters, Math.sin(turn) * meters];
-  return { x: x + dirX * ahead - dirZ * aside, z: z + dirZ * ahead + dirX * aside };
-}
 
 /** You, bot2 and bot4 push, bot1, bot3 and bot5 defend. Whoever is not in `changes` stands at their start line. */
 function roundAt(tubAt: number, changes: Record<string, Partial<PayloadPlayer>>, more: Partial<PayloadRound> = {}): PayloadRound {
