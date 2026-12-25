@@ -66,3 +66,35 @@ describe("player and fighter on Home", () => {
     expect(onProfile).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the way back into a room on Home", () => {
+  it("shows one button on top while the room is there, and only a tap takes it", async () => {
+    document.body.innerHTML = "";
+    let offered = true;
+    const go = vi.fn();
+    const check = vi.fn(async () => {});
+    const noop = () => {};
+    const home = createHomeScreen(document.body, {
+      gs: { setShowcase() {} } as never,
+      getProfile: () => loadProfile(null, () => "Rando42"),
+      setProfile: noop, onQuickPlay: noop, onInventory: noop, onFriends: noop, onDailyGoals: noop, onProfile: noop,
+      accountBadge: () => "",
+      wayBack: { offered: () => offered, check, go },
+    });
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now - 1000);
+    home.show();
+    vi.restoreAllMocks();
+    const button = document.querySelector<HTMLButtonElement>(".home-menu button")!;
+    expect([button.textContent, button.classList.contains("hidden")]).toEqual(["Back to your room", false]);
+    expect(go).not.toHaveBeenCalled();
+    button.click();
+    expect(go).toHaveBeenCalledTimes(1);
+
+    check.mockImplementationOnce(async () => void (offered = false)); // the server says the room is closed
+    home.show();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(button.classList.contains("hidden")).toBe(true);
+  });
+});

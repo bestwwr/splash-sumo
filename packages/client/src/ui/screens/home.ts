@@ -25,6 +25,8 @@ export interface HomeDeps {
   onFriends(): void;
   onDailyGoals(): void;
   onProfile(): void;
+  /** The way back into the room this visit was in: offer it, check that the room is still there, take it. */
+  wayBack?: { offered(): boolean; check(): Promise<void>; go(): void };
   /** Short account label for the Profile button: "Guest", "Saved", or "" when accounts are unavailable. */
   accountBadge(): string;
   /** Speaker and sound settings, shown beside the Profile button. */
@@ -53,6 +55,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
       <span class="pb-badge" aria-hidden="true"></span>
     </div></div>
     <div class="home-menu">
+      <button class="btn primary way-back hidden" type="button">Back to your room</button>
       <button class="btn primary quick" type="button">Quick Play</button>
       <button class="btn ghost goals-btn hidden" type="button"><span>Daily goals</span> <span class="goals-count"></span><span class="fw-pill hidden">First win ×2</span></button>
       <button class="btn ghost inv" type="button">Inventory</button>
@@ -72,6 +75,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   const pbLv = q<HTMLSpanElement>(".pb-lv");
   const goalsBtn = q<HTMLButtonElement>(".goals-btn");
   const goalsCount = q<HTMLSpanElement>(".goals-count");
+  const wayBackBtn = q<HTMLButtonElement>(".way-back");
   const fwPill = q<HTMLSpanElement>(".fw-pill");
   if (deps.soundControls) q(".home-top").prepend(deps.soundControls);
   let progress: Progress | null = null;
@@ -146,6 +150,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     goalsBtn.classList.toggle("hidden", !progress || !daily);
     goalsCount.textContent = daily ? `${daily.goals.filter((g) => g.completedAt !== null || g.progress >= g.target).length}/${daily.goals.length || 3}` : "";
     fwPill.classList.toggle("hidden", !daily?.firstWinAvailable);
+    wayBackBtn.classList.toggle("hidden", !deps.wayBack?.offered());
     pbInitial.textContent = p.nickname.charAt(0).toUpperCase();
     const badge = deps.accountBadge();
     pbBadge.textContent = badge;
@@ -188,6 +193,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   goalsBtn.addEventListener("click", () => deps.onDailyGoals());
   q<HTMLButtonElement>(".friends").addEventListener("click", () => deps.onFriends());
   profileBtn.addEventListener("click", () => deps.onProfile());
+  wayBackBtn.addEventListener("click", () => deps.wayBack?.go());
   q<HTMLButtonElement>(".quick").addEventListener("click", () => deps.onQuickPlay());
 
   return {
@@ -196,6 +202,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
       shownAt = performance.now();
       shownFighter = "";
       refresh();
+      void deps.wayBack?.check().then(refresh);
       if (withMove) gesture.start(deps.getProfile().equippedFighter);
     },
     hide() {

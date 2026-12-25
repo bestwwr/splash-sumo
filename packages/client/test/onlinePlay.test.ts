@@ -241,6 +241,99 @@ describe("online flow", () => {
   });
 });
 
+describe("the way back into a room", () => {
+  beforeEach(() => sessionStorage.clear());
+  /** The page is loaded again: a new flow, the same browser tab. */
+  const reloaded = async (over: Parameters<typeof setup>[0] = {}) => {
+    const h = await toLobby(setup());
+    h.onMsg(START);
+    return setup(over);
+  };
+
+  it("nothing is offered before the player was in a room, and nobody is pulled in by themselves", async () => {
+    const t = setup();
+    expect(t.flow.canGoBack()).toBe(false);
+    t.flow.openFriends();
+    t.typeJoin("ABCD");
+    await t.tick();
+    expect(t.flow.canGoBack()).toBe(false); // the server has not let them in yet
+    const again = await reloaded();
+    await again.flow.checkWayBack();
+    expect(again.flow.canGoBack()).toBe(true);
+    expect(again.api.connectRoom).not.toHaveBeenCalled();
+  });
+
+  it("one tap leads back into the running match or the room, and is not counted as a new join", async () => {
+    const analytics = { ...NO_ANALYTICS, roomJoined: vi.fn(), joinFailed: vi.fn() };
+    const t = await reloaded({ analytics });
+    t.flow.goBack();
+    expect(t.el(".friends-msg").textContent).toBe("Going back to your room…");
+    expect(t.conns[0]!.code).toBe("ABCD");
+    expect(t.api.checkRoom).not.toHaveBeenCalled(); // a full room still lets its own players in
+    const h = t.conns[0]!.handlers;
+    h.onMsg({ t: "welcome", you: "me", code: "ABCD" });
+    h.onMsg(START);
+    expect([t.views.length, t.hidden(".friends-screen")]).toEqual([1, true]);
+    h.onMsg(lobbyMsg(Phase.LOBBY));
+    expect(t.hidden(".lobby-screen")).toBe(false);
+    expect(analytics.roomJoined).not.toHaveBeenCalled();
+    expect(t.flow.canGoBack()).toBe(true);
+  });
+
+  it.each([
+    ["NOT_FOUND", "Your room is closed now", false],
+    ["FULL", "Your room is full right now", true],
+    ["IN_PROGRESS", "A match is running in your room. Try again when it ends", true],
+  ] as const)("no way back (%s): says why, on Home", async (code, text, stillOffered) => {
+    const t = await reloaded();
+    t.flow.goBack();
+    t.conns[0]!.handlers.onMsg({ t: "error", code });
+    expect(t.onHome).toHaveBeenCalledTimes(1);
+    expect(t.hidden(".friends-screen")).toBe(true);
+    expect(t.el(".toast").textContent).toBe(text);
+    expect(t.flow.canGoBack()).toBe(stillOffered);
+  });
+
+  it("goes away after Leave, when removed, when playing in another tab, and when the room is closed", async () => {
+    const t = setup();
+    await toLobby(t);
+    t.el(".lobby-leave").click();
+    expect(t.flow.canGoBack()).toBe(false);
+    for (const code of ["KICKED", "REPLACED", "NOT_FOUND"] as const) {
+      const h = await toLobby(setup());
+      expect(t.flow.canGoBack()).toBe(true);
+      h.onMsg({ t: "error", code });
+      expect(t.flow.canGoBack()).toBe(false);
+    }
+    const closed = await reloaded({ check: "NOT_FOUND" });
+    await closed.flow.checkWayBack();
+    expect(closed.flow.canGoBack()).toBe(false);
+  });
+
+  it("stays when the server can't be asked, or the connection was lost", async () => {
+    const t = await reloaded({ check: "DOWN" });
+    await t.flow.checkWayBack();
+    expect(t.flow.canGoBack()).toBe(true);
+    t.flow.goBack();
+    t.conns[0]!.handlers.onState("lost");
+    expect(t.onHome).toHaveBeenCalledTimes(1);
+    expect(t.flow.canGoBack()).toBe(true);
+  });
+
+  it("Back stops going back; typing the code of our own full room asks the server", async () => {
+    const t = await reloaded({ check: "FULL" });
+    t.flow.goBack();
+    t.el(".friends-back").click();
+    expect([t.onHome.mock.calls.length, t.conns[0]!.close.mock.calls.length, t.flow.canGoBack()]).toEqual([1, 1, true]);
+    t.flow.openFriends();
+    t.typeJoin("ABCD");
+    await t.tick();
+    expect(t.conns.length).toBe(2);
+    t.conns[1]!.handlers.onMsg({ t: "error", code: "FULL" });
+    expect(t.el(".friends-msg").textContent).toContain("Room not available");
+  });
+});
+
 describe("online analytics", () => {
   const MATCH = {
     t: "start", seed: 7, countdownMs: 3000,
