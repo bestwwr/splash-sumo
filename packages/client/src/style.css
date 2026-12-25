@@ -637,6 +637,17 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
 }
 .setup-fight { margin-left: auto; min-height: calc(64 * var(--u)); padding: 0 calc(40 * var(--u)); font-size: calc(24 * var(--u)); }
 
+/* Upright phones: three cards side by side under each label, and FIGHT! on its own row. */
+@media (orientation: portrait) {
+  .setup-row { flex-wrap: wrap; gap: calc(6 * var(--u)); }
+  .setup-label { width: 100%; }
+  .setup-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: calc(8 * var(--u)); }
+  .setup-card { flex-direction: column; justify-content: center; gap: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(4 * var(--u)); text-align: center; }
+  .setup-seg { width: 100%; }
+  .setup-diff { flex: 1; min-width: 0; padding: 0 calc(4 * var(--u)); }
+  .setup-fight { width: 100%; margin: calc(8 * var(--u)) 0 0; }
+}
+
 /* ---------- Online: friends + lobby ---------- */
 .friends-screen, .lobby-screen {
   --u: max(1px, min(0.1185vw, 0.2564vh));
