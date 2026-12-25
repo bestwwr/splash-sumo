@@ -1,0 +1,7 @@
+/**
+ * The payload mode, three against three. Import it from here and never from ../index.ts, so that
+ * today's game does not load it.
+ */
+export * from "./config";
+export * from "./map";
+export * from "./floor";
