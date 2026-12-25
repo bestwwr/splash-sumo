@@ -254,7 +254,7 @@ html, body {
   font-size: 13px;
 }
 .portrait.me .avatar { box-shadow: 0 0 0 2px #fff; }
-.pname { font-size: 11px; font-weight: 700; max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.pname { font-size: 11px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; }
 .portrait.out { opacity: 0.45; }
 .portrait.out .avatar::after {
   content: "✕";
@@ -971,6 +971,7 @@ img.lobby-pick { margin: auto; width: calc(36 * var(--u)); height: calc(36 * var
   .hud-top { gap: 6px; }
   .portraits { gap: 4px; }
   .portrait { width: 44px; }
+  .pname { font-size: 10px; }
   .hud-right .timer { padding: 4px 8px; }
   .hud-right .timer-label { letter-spacing: 0; font-size: 9px; }
 }
