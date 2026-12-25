@@ -18,12 +18,17 @@ const SECONDS = CONFIG.TICK_MS / 1000;
 
 const distance = (a: Place, b: Place): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** How many of each side are at the tub now. Fighters who fall, are out or have just come back do not count. */
-export function countAtTub(round: PayloadRound): { pushers: number; defenders: number } {
+/** Who is at the tub now. Fighters who fall, are out or have just come back do not count. */
+export function fightersAtTub(round: PayloadRound): PayloadPlayer[] {
   const tub = pathPoint(round.tubAt);
-  const there = round.players.filter(
+  return round.players.filter(
     (p) => p.alive && p.fallingMs < 0 && !isProtected(p, round.timeMs) && distance(p, tub) <= PAYLOAD.TUB_REACH,
   );
+}
+
+/** How many of each side are at the tub now. */
+export function countAtTub(round: PayloadRound): { pushers: number; defenders: number } {
+  const there = fightersAtTub(round);
   const pushers = there.filter((p) => p.team === round.pushing).length;
   return { pushers, defenders: there.length - pushers };
 }

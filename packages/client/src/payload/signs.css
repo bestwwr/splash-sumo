@@ -75,12 +75,16 @@
 /* The card after a match: a box for each team, below each other or side by side. */
 .pl-result { position: absolute; left: 0; right: 0; bottom: calc(16px + var(--safe-b)); display: grid; gap: 8px; width: min(400px, 100% - 24px); margin: 0 auto; padding: 12px; border: 2px solid #5a5272; border-radius: 18px; background: rgba(23, 21, 40, 0.93); }
 .pl-result[hidden] { display: none; }
-.pl-team { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 8px; padding: 10px 12px 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 16px; line-height: 1.2; }
+.pl-team { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 16px; line-height: 1.2; }
 .pl-team[data-side="us"] { --push: var(--us); }
 .pl-team[data-side="them"] { --push: var(--them); }
 .pl-team > b:first-child { color: var(--push); }
 .pl-reached { font-variant-numeric: tabular-nums; }
 .pl-team .pl-course { flex: 1 0 calc(100% - 20px); margin: 0 14px 0 6px; }
+.pl-team ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; font-weight: 800; }
+.pl-team li { display: flex; align-items: center; gap: 7px; }
+.pl-team img { width: 22px; height: 22px; border-radius: 6px; }
+.pl-team .pl-you { font-size: 11px; font-style: normal; line-height: 1; }
 .pl-result .btn { justify-self: center; min-width: 200px; margin-top: 4px; }
 @media (min-aspect-ratio: 1/1) {
   .pl-result { right: auto; left: calc(16px + var(--safe-l)); grid-template-columns: 1fr 1fr; width: min(500px, 100% - 32px); margin: 0; }

@@ -16,6 +16,7 @@ import {
   type Team,
 } from "@splash-sumo/shared/src/payload";
 import type { InputState } from "../input/input";
+import { createHighlights } from "./highlights";
 
 /** The id of the player in every match. The player is always in team 0. */
 export const YOU = "you";
@@ -35,6 +36,8 @@ export interface SoloMatches {
   frame(): PayloadMatch;
   /** Before each round. */
   countdown(): number | "GO!" | null;
+  /** One good line about each fighter in this match, by id. */
+  highlights(): Map<string, string>;
   /** The next match, as soon as this one is won: the bots get better or worse, and the other team pushes first. */
   rematch(): void;
 }
@@ -42,6 +45,7 @@ export interface SoloMatches {
 export function createSoloMatches(player: { nickname: string; character: PayloadFighter }, pickSeed: () => number): SoloMatches {
   let step: number = PAYLOAD.FIRST_STEP;
   let bots: PayloadBot[] = [];
+  let highlights = createHighlights([]);
   let seq = 0;
 
   let match = newMatch(0); // in the first match, the player's team pushes first
@@ -56,6 +60,7 @@ export function createSoloMatches(player: { nickname: string; character: Payload
     const seed = pickSeed();
     const setups = pickPayloadTeams(seed, { id: YOU, ...player });
     bots = createPayloadBots(seed, setups, step);
+    highlights = createHighlights(setups);
     return createPayloadMatch(seed, setups, pushing);
   }
 
@@ -73,6 +78,7 @@ export function createSoloMatches(player: { nickname: string; character: Payload
     before = match;
     const { state, events } = stepPayloadMatch(match, inputs);
     match = state;
+    highlights.count(before, match, events);
     return events;
   }
 
@@ -101,6 +107,7 @@ export function createSoloMatches(player: { nickname: string; character: Payload
       if (sinceGo < 0) return Math.ceil(-sinceGo / 1000);
       return sinceGo < CONFIG.GO_DISPLAY_MS ? "GO!" : null;
     },
+    highlights: () => highlights.lines(),
     rematch() {
       const winner = winnerOf(match);
       if (winner === null) return;

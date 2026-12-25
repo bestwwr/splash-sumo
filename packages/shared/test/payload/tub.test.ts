@@ -4,8 +4,10 @@ import { hexKey, worldToHex } from "../../src/hex";
 import {
   countAtTub,
   createPayloadRound,
+  fightersAtTub,
   isPath,
   makesADifference,
+  PAYLOAD,
   pathPoint,
   stepPayloadRound,
   updateTub,
@@ -48,6 +50,22 @@ const fromTub = (round: PayloadRound, p: { x: number; z: number }): number => {
   const tub = pathPoint(round.tubAt);
   return Math.hypot(p.x - tub.x, p.z - tub.z);
 };
+
+describe("who is at the tub", () => {
+  it("is everyone close to it who can push or stop it now", () => {
+    const tub = pathPoint(9);
+    const round = roundAt(9, {
+      you: { ...tub },
+      bot1: { x: tub.x, z: tub.z + PAYLOAD.TUB_REACH - 0.01 },
+      bot2: { x: tub.x, z: tub.z + PAYLOAD.TUB_REACH + 0.01 },
+      bot3: { ...tub, fallingMs: 0 },
+      bot4: { ...tub, alive: false },
+      bot5: { ...tub, protectedUntilMs: 1 },
+    });
+    expect(fightersAtTub(round).map((p) => p.id)).toEqual(["you", "bot1"]);
+    expect(countAtTub(round)).toEqual({ pushers: 1, defenders: 1 });
+  });
+});
 
 describe("how fast the tub rolls", () => {
   it.each([

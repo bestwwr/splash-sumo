@@ -49,7 +49,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   const showSigns = createSigns(ui);
   const showTags = createTags(ui); // behind the signs
   const showCountdown = createCountdown(ui);
-  const showResult = createResult(ui, matches.rematch);
+  const showResult = createResult(ui, matches);
 
   const points = mapPoints(tiles);
   let view!: View;

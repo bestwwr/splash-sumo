@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPayloadMatch, pickPayloadTeams, type PayloadMatch, type RoundResult } from "@splash-sumo/shared/src/payload";
+import { FIGHTER_ART } from "../src/meta/catalog";
 import { createResult } from "../src/payload/result";
 
 const TEAMS = pickPayloadTeams(1, { id: "you", nickname: "Player", character: "monkey" });
@@ -12,14 +13,16 @@ function matchWith(...results: RoundResult[]): PayloadMatch {
 }
 
 describe("the card after a payload match", () => {
-  const onRematch = vi.fn();
+  const rematch = vi.fn();
+  let highlights: Map<string, string>;
   let show: ReturnType<typeof createResult>;
   let card: HTMLElement;
 
   beforeEach(() => {
-    onRematch.mockClear();
+    rematch.mockClear();
+    highlights = new Map(TEAMS.map(({ id }) => [id, `what ${id} did best`]));
     document.body.replaceChildren();
-    show = createResult(document.body, onRematch);
+    show = createResult(document.body, { highlights: () => highlights, rematch });
     card = document.querySelector<HTMLElement>(".pl-result")!;
   });
 
@@ -49,14 +52,36 @@ describe("the card after a payload match", () => {
     expect(rows()).toEqual(both);
   });
 
+  it("says for each fighter what they did best, with the player on top", () => {
+    const lines = () => [...card.querySelectorAll(".pl-team")].map((box) => [...box.querySelectorAll("li")].map((li) => li.textContent));
+    const both = [
+      ["YOUwhat you did best", "what bot2 did best", "what bot4 did best"],
+      ["what bot1 did best", "what bot3 did best", "what bot5 did best"],
+    ];
+    show(matchWith(RIVALS_HOME, WE_CAME_FAR), true);
+    expect(lines()).toEqual(both);
+    const faces = [...card.querySelectorAll("img")].map(({ alt, src }) => [alt, src]);
+    expect(faces).toEqual(
+      ["you", "bot2", "bot4", "bot1", "bot3", "bot5"].map((id) => {
+        const { character } = TEAMS.find((s) => s.id === id)!;
+        return [character, expect.stringContaining(FIGHTER_ART[character])];
+      }),
+    );
+
+    highlights.set("you", "something else"); // in the next match
+    show(matchWith(RIVALS_HOME, WE_CAME_FAR), false);
+    show(matchWith(RIVALS_HOME, WE_CAME_FAR), true);
+    expect(lines()).toEqual([["YOUsomething else", ...both[0]!.slice(1)], both[1]]);
+  });
+
   it("has a button for the rematch, ready for the keyboard as well", () => {
     show(matchWith(RIVALS_HOME, WE_CAME_FAR), true);
     const button = card.querySelector("button")!;
     expect(document.activeElement).toBe(button);
     expect(button.textContent).toBe("Rematch");
-    expect(onRematch).not.toHaveBeenCalled();
+    expect(rematch).not.toHaveBeenCalled();
     button.click();
-    expect(onRematch).toHaveBeenCalledOnce();
+    expect(rematch).toHaveBeenCalledOnce();
   });
 
   it("does not take the focus again in every frame", () => {
