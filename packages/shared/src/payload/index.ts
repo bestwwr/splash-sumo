@@ -10,3 +10,5 @@ export * from "./tub";
 export * from "./returns";
 export * from "./round";
 export * from "./match";
+export * from "./bot";
+export * from "./levels";

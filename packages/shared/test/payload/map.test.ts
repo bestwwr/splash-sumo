@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HEX_DIRECTIONS, hexKey, worldToHex } from "../../src/hex";
-import { createPayloadTiles, isPath, pathPoint, PAYLOAD, rowAcross } from "../../src/payload";
+import { createPayloadTiles, isPath, metersAlong, pathPoint, PAYLOAD, rowAcross } from "../../src/payload";
 import { TileState, type Tile } from "../../src/types";
 
 const tiles = createPayloadTiles();
@@ -12,7 +12,7 @@ function tileAt(x: number, z: number): Tile | undefined {
 }
 
 /** Every 10 cm from the start to the finish. */
-const metersAlong = Array.from({ length: PAYLOAD.PATH_LENGTH * 10 + 1 }, (_, i) => i / 10);
+const everyTenCm = Array.from({ length: PAYLOAD.PATH_LENGTH * 10 + 1 }, (_, i) => i / 10);
 
 /** Cut straight across the path at `s`: how many meters of path and of floor are there? */
 function widthAt(s: number): { path: number; floor: number } {
@@ -55,7 +55,7 @@ describe("the line that the tub follows", () => {
   });
 
   it("moves 10 cm for every 10 cm, always to the right", () => {
-    for (const s of metersAlong) {
+    for (const s of everyTenCm) {
       const a = pathPoint(s);
       const b = pathPoint(s + 0.1);
       expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeCloseTo(0.1, 3);
@@ -67,7 +67,7 @@ describe("the line that the tub follows", () => {
   });
 
   it("bends 2 m to one side at a quarter, and 2 m to the other side at three quarters", () => {
-    const sides = metersAlong.map((s) => pathPoint(s).z);
+    const sides = everyTenCm.map((s) => pathPoint(s).z);
     expect(pathPoint(5).z).toBeCloseTo(2, 2);
     expect(pathPoint(10).z).toBeCloseTo(0, 1);
     expect(pathPoint(15).z).toBeCloseTo(-2, 2);
@@ -81,6 +81,18 @@ describe("the line that the tub follows", () => {
       const b = pathPoint(further);
       expect(b.x - a.x).toBeCloseTo(a.dirX * (further - end), 6);
       expect(b.z - a.z).toBeCloseTo(a.dirZ * (further - end), 6);
+    }
+  });
+});
+
+describe("how far along the line somebody is", () => {
+  it("fits the line itself, also before the start and behind the finish", () => {
+    for (const s of [-3, -0.5, ...everyTenCm, 20.5, 23]) expect(metersAlong(pathPoint(s))).toBeCloseTo(s, 6);
+  });
+
+  it("is less than 1 m off everywhere on the path", () => {
+    for (const s of [-3, ...everyTenCm, 23]) {
+      for (const place of rowAcross(s, "ahead")) expect(Math.abs(metersAlong(place) - s)).toBeLessThan(1);
     }
   });
 });
@@ -102,7 +114,7 @@ describe("the floor", () => {
 
   it("has the path under the whole tub, from the start to the finish", () => {
     const TUB_RADIUS = 0.6;
-    for (const s of metersAlong) {
+    for (const s of everyTenCm) {
       const p = pathPoint(s);
       for (let i = 0; i < 36; i++) {
         const angle = (i * Math.PI) / 18;
@@ -113,7 +125,7 @@ describe("the floor", () => {
   });
 
   it("has a path of 3 tiles: 3.3 m on average, and never under 2.3 m", () => {
-    const widths = metersAlong.map((s) => widthAt(s).path);
+    const widths = everyTenCm.map((s) => widthAt(s).path);
     expect(widths.reduce((sum, w) => sum + w, 0) / widths.length).toBeCloseTo(3.3, 1);
     expect(Math.min(...widths)).toBeGreaterThan(2.3);
   });

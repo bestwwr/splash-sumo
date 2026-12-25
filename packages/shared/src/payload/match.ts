@@ -58,6 +58,14 @@ export function winnerOf({ results: [first, second] }: PayloadMatch): Team | "dr
   return lead > 0 ? second.team : lead < 0 ? first.team : "draw";
 }
 
+/**
+ * Until the time is up (ms). In the second round, that is the time to beat when the first tub got home.
+ * Below 0 in extra time.
+ */
+export function timeLeft({ round, results: [first] }: PayloadMatch): number {
+  return (first?.home ? Math.min(first.seconds * 1000, PAYLOAD.ROUND_MS) : PAYLOAD.ROUND_MS) - round.timeMs;
+}
+
 /** Play one tick. */
 export function stepPayloadMatch(prev: PayloadMatch, inputs: Inputs): { state: PayloadMatch; events: PayloadEvent[] } {
   if (prev.phase !== "round") return settle(prev);

@@ -280,3 +280,13 @@ A second mode, three against three, built in small steps next to today's game.
 - **Same luck:** both rounds use the same seed.
 - **After the end:** the clock stands and nobody can shove or use a skill, but the picture does not freeze. Whoever slides comes to a stop, and whoever falls goes on falling. To the rules, everyone is in their protected second then, so the screen must show that sign only while a round is on.
 - **Cost if wrong:** small. All of it is in `payload/match.ts`, and it does not know how long a break is or who begins with the tub: the caller decides.
+
+### D-PL-7: bots that play for a team
+- **Own file:** `payload/bot.ts` rates ways to move with today's `bots/scoring.ts`, and it has the reaction times and the mistakes of today's levels. Its few lines about when to use a skill look like those in `bots/bot.ts`. They are repeated on purpose, so today's bots stay untouched.
+- **Which way to shove:** halfway between straight away from the tub and straight to the nearest hole. Bots that only went for the hole lost 70 of 100 matches against bots that shoved rivals away from the tub.
+- **A bot that makes no difference at the tub** stays close to it and shoves 1.5 times harder. When it kept away until it was needed, its team lost 58 of 100 matches.
+- **Room for the player:** teammates take the other side of the tub, so they touch the player for about 31% of the player's time there instead of 43%. At equal levels, that costs their team about 5 of 100 matches. The ladder makes up for it.
+- **Ladder:** after every match, one bot changes by one level. The levels are far apart (three medium bots beat three easy ones every time), so more than that at once would be a jump.
+- **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). The tub got home in 45% of the first rounds, it stood still for 18 seconds or longer in 4% of them, and the team that began won 49%.
+- **Only first rounds count for that:** a second round stops as soon as it is decided, often long before its tub could get home.
+- **Cost if wrong:** small. All numbers are in `payload/config.ts`. But bots are no people: what is fair and fun for real players is only known after they have tried it.

@@ -89,6 +89,15 @@ export function pathPoint(s: number): PathPoint {
   return { x: a.x + dirX * (s - a.s), z: a.z + dirZ * (s - a.s), dirX, dirZ };
 }
 
+/** How far along the path a place is. The path never turns back, so the way to the right is all it takes. */
+export function metersAlong({ x }: { x: number }): number {
+  const pieces = LINE.length - 1;
+  const piece = Math.max(0, Math.min(pieces - 1, Math.floor((x * pieces) / PAYLOAD.FINISH_X)));
+  const a = LINE[piece]!;
+  const b = LINE[piece + 1]!;
+  return a.s + ((x - a.x) * (b.s - a.s)) / (b.x - a.x);
+}
+
 /** Three places side by side across the path: the middle first. Fighters there look ahead, or back to the start. */
 export function rowAcross(s: number, look: "ahead" | "back"): { x: number; z: number; facing: number }[] {
   const { x, z, dirX, dirZ } = pathPoint(s);
