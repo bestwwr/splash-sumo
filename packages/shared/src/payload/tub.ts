@@ -28,13 +28,30 @@ export function countAtTub(round: PayloadRound): { pushers: number; defenders: n
   return { pushers, defenders: there.length - pushers };
 }
 
-/** Roll the tub for one tick and keep everyone out of it. `before` are the same fighters one tick ago. */
+/** How fast the tub rolls (m/s) with so many of each side at it. */
+export function speedWith(pushers: number, defenders: number): number {
+  return PAYLOAD.TUB_SPEEDS[Math.max(0, pushers - defenders)]!;
+}
+
+/** Does the tub roll faster or slower with this fighter at it than without them? */
+export function makesADifference(round: PayloadRound, fighter: PayloadPlayer): boolean {
+  const { pushers, defenders } = countAtTub({ ...round, players: round.players.filter((p) => p !== fighter) });
+  const isPusher = fighter.team === round.pushing;
+  return speedWith(pushers + (isPusher ? 1 : 0), defenders + (isPusher ? 0 : 1)) !== speedWith(pushers, defenders);
+}
+
+/** The fighters at the tub decide how fast it rolls in this tick. `before` are the same fighters one tick ago. */
 export function updateTub(round: PayloadRound, before: readonly Place[]): void {
   const { pushers, defenders } = countAtTub(round);
-  const wanted = PAYLOAD.TUB_SPEEDS[Math.max(0, pushers - defenders)]!;
+  const wanted = speedWith(pushers, defenders);
   const change = PAYLOAD.TUB_SPEED_CHANGE * SECONDS;
-  round.tubSpeed = Math.max(round.tubSpeed - change, Math.min(round.tubSpeed + change, wanted));
-  round.tubAt = Math.min(PAYLOAD.PATH_LENGTH, round.tubAt + round.tubSpeed * SECONDS);
+  rollTub(round, Math.max(round.tubSpeed - change, Math.min(round.tubSpeed + change, wanted)), before);
+}
+
+/** Roll the tub for one tick and keep everyone out of it. */
+export function rollTub(round: PayloadRound, speed: number, before: readonly Place[]): void {
+  round.tubSpeed = speed;
+  round.tubAt = Math.min(PAYLOAD.PATH_LENGTH, round.tubAt + speed * SECONDS);
 
   const tub = pathPoint(round.tubAt);
   round.players.forEach((p, i) => {

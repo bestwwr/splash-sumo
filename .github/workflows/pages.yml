@@ -11,8 +11,9 @@ on:
 permissions:
   contents: read
 
+# Publishing: one run at a time. Checks: one line per pull request, so a check never takes the place of a waiting publish.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('check-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: false
 
 jobs:
