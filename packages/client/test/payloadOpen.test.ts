@@ -4,15 +4,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG, SkillPhase } from "@splash-sumo/shared";
 import { createPayloadMatch, PAYLOAD, pickPayloadTeams, type PayloadMatch, type PayloadPlayer } from "@splash-sumo/shared/src/payload";
 import type { Shot, View } from "../src/payload/camera";
+import { createFighters } from "../src/payload/fighters";
 import { openPayload, skillState } from "../src/payload/open";
 import { YOU } from "../src/payload/solo";
+import { createStage } from "../src/payload/stage";
 
 const PLAYER = { nickname: "Player", character: "monkey" } as const;
 
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
-const fighters = { update: vi.fn(), show: vi.fn() };
-vi.mock("../src/payload/stage", () => ({ createStage: () => stage }));
-vi.mock("../src/payload/fighters", () => ({ createFighters: () => fighters }));
+const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
+vi.mock("../src/payload/stage", () => ({ createStage: vi.fn(() => stage) }));
+vi.mock("../src/payload/fighters", () => ({ createFighters: vi.fn(() => fighters) }));
 
 describe("the payload page", () => {
   afterEach(() => {
@@ -51,6 +53,7 @@ describe("the payload page", () => {
     // The window is wider than high here, so the path leads to the right.
     expect(later.me.x).toBeGreaterThan(start.me.x + 1);
     expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
+    expect(document.querySelector(".pl-tag:not([hidden])")!.textContent).toContain("YOU");
     expect(controls.setSkillState).toHaveBeenLastCalledWith({ label: "Dash", cooldownFrac: 0, ready: true });
   });
 
@@ -58,6 +61,8 @@ describe("the payload page", () => {
     const wayOfCamera = (lessMotion: boolean) => {
       vi.stubGlobal("matchMedia", (q: string) => ({ matches: lessMotion && q === "(prefers-reduced-motion: reduce)" }));
       const { play } = openPage();
+      expect(createStage).toHaveBeenLastCalledWith(expect.anything(), lessMotion);
+      expect(createFighters).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), lessMotion);
       const from = play(CONFIG.SOLO_COUNTDOWN_MS).shot;
       const to = play(10_000).shot;
       return { from, moved: Math.hypot(to.right - from.right, to.up - from.up, to.away - from.away) };
