@@ -184,8 +184,8 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 - **Place in a match:** it can be taken back for as long as the match runs. Not after Leave.
 - **Empty room:** it waits 5 minutes for somebody whose connection dropped (`NET_AWAY_ROOM_MS`). After Leave, or when nobody ever joined, it still closes after 30 s. An empty room no longer runs the 30-per-second timer, only the check every 10 s, so it can close up to 10 s late.
 - **The player's page:** it keeps trying for 30 s while the player looks at it (`NET_REJOIN_TRY_MS`), and does not give up in the background. It tries at once when the player comes back to the page or the phone is back online.
-- **Why 5 minutes is safe on Cloudflare:** a running timer keeps a room in memory for up to 15 minutes without a connection (compatibility date 2026-10-01 or later; ours is 2026-11-19).
-- **Cost if wrong:** each abandoned room stays in memory up to 5 minutes instead of 30 s. Lower the two numbers in `config.ts`.
+- **How the empty room stays in memory:** it wakes itself up every 30 s with an alarm. Without connections Cloudflare may drop a room from memory after about 70 s. Its docs say a running timer prevents that for 15 minutes, but on a local server the room was gone after 100 to 112 s.
+- **Cost if wrong:** each abandoned room stays in memory up to 5 minutes instead of 30 s, with about 10 alarms. Lower the two numbers in `config.ts`.
 
 ## Accounts v2 (2026-11-21 → 2026-12-01)
 

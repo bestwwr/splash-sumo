@@ -1,5 +1,6 @@
-import { exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { runDurableObjectAlarm } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { describe, expect, it, vi } from "vitest";
 import { CONFIG, PROTOCOL_VERSION, type ServerMsg } from "@splash-sumo/shared";
 
 // `exports.default` is the Worker's default export (typed loosely by the plugin).
@@ -147,6 +148,26 @@ describe("worker", () => {
     await waitFor((m) => m.t === "lobby" && m.difficulty === "hard");
     expect(msgs.some((m) => m.t === "error")).toBe(false);
     ws.close();
+  });
+
+  it("an empty room keeps waking up while it waits for a dropped player", async () => {
+    const rooms = (env as unknown as { ROOMS: DurableObjectNamespace }).ROOMS;
+    const code = await createRoom();
+    const room = rooms.get(rooms.idFromName(code));
+    const { ws, waitFor } = await openWs(code, PROTOCOL_VERSION);
+    ws.send(JSON.stringify(join));
+    await waitFor((m) => m.t === "lobby");
+    expect(await runDurableObjectAlarm(room)).toBe(false); // somebody is here
+    ws.close();
+    await vi.waitFor(async () => expect(await runDurableObjectAlarm(room)).toBe(true));
+    expect(await runDurableObjectAlarm(room)).toBe(true); // it set the next one
+    expect((await fetchW(`/rooms/${code}`)).status).toBe(200);
+    const back = await openWs(code, PROTOCOL_VERSION);
+    back.ws.send(JSON.stringify(join));
+    await back.waitFor((m) => m.t === "lobby");
+    await runDurableObjectAlarm(room);
+    expect(await runDurableObjectAlarm(room)).toBe(false); // the player is back: no more alarms
+    back.ws.close();
   });
 
   it("M2: oversize message closes that conn with BAD_MESSAGE", async () => {

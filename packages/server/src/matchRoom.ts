@@ -11,6 +11,7 @@ import type { Env } from "./worker";
 const FLAG_KEY = "room";
 const CLOSE_CODE = 4000;
 const IDLE_CHECK_MS = 10_000;
+const EMPTY_ALARM_MS = 30_000;
 
 function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -152,6 +153,7 @@ export class MatchRoom extends DurableObject {
       /* logic is already inconsistent; the timer/destroy path will clean up */
     }
     this.sync();
+    this.stayAwake();
   }
 
   private onGone(conn: string): void {
@@ -171,6 +173,20 @@ export class MatchRoom extends DurableObject {
       return;
     }
     this.sync();
+    this.stayAwake();
+  }
+
+  /**
+   * An empty room waits for players whose connection dropped (NET_AWAY_ROOM_MS). Without connections the DO may
+   * leave memory after 70 s, and the timers below do not always prevent that. An alarm counts as activity.
+   */
+  private stayAwake(): void {
+    if (this.logic && this.sockets.size === 0) void this.ctx.storage.setAlarm(Date.now() + EMPTY_ALARM_MS);
+  }
+
+  override alarm(): void {
+    this.sync();
+    this.stayAwake();
   }
 
   private newLogic(): RoomLogic {
