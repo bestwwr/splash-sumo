@@ -15,6 +15,7 @@ import { updatePayloadFloor, type PayloadFloor } from "./floor";
 import { createPayloadTiles, pathPoint, rowAcross } from "./map";
 import { updateFalls, type PayloadEvent } from "./returns";
 import { canHit, isProtected, resolveContacts, type PayloadPlayer, type PayloadSetup, type Team } from "./teams";
+import { updateTub } from "./tub";
 
 export interface PayloadRound extends PayloadFloor {
   tick: number;
@@ -24,6 +25,8 @@ export interface PayloadRound extends PayloadFloor {
   pushing: Team;
   /** How far the tub has come along the path (m). */
   tubAt: number;
+  /** How fast it rolls now (m/s). */
+  tubSpeed: number;
 }
 
 /** Everyone at their start line, the tub at the start, and the floor whole. Three fighters in each team. */
@@ -44,6 +47,7 @@ export function createPayloadRound(seed: number, setups: PayloadSetup[], pushing
     nextCrackAtMs: PAYLOAD.CRACK_FIRST_MS,
     pushing,
     tubAt: 0,
+    tubSpeed: 0,
   };
 }
 
@@ -66,6 +70,7 @@ export function stepPayloadRound(prev: PayloadRound, inputs: Inputs): { state: P
   events.push(...resolveContacts(state.players, now));
   updatePayloadFloor(state, pathPoint(state.tubAt), state.players, now);
   const falls = updateFalls(state);
+  updateTub(state, prev.players);
 
   return { state, events: [...events, ...falls] };
 }

@@ -19,7 +19,7 @@ import { randomThumbs, TEAMS } from "./helpers";
 describe("the start of a round", () => {
   it.each([0, 1] as const)("team %i pushes: it starts 3 m behind the tub, the other team 4 m in front of it", (pushing) => {
     const round = createPayloadRound(1, TEAMS, pushing);
-    expect(round).toMatchObject({ pushing, tubAt: 0, tick: 0, timeMs: 0 });
+    expect(round).toMatchObject({ pushing, tubAt: 0, tubSpeed: 0, tick: 0, timeMs: 0 });
     for (const team of [0, 1] as const) {
       const line = pathPoint(team === pushing ? -3 : 4);
       const toTub = team === pushing ? 1 : -1;
@@ -66,14 +66,15 @@ describe("a round", () => {
       b: { ...walk(b, charge ? a : { x: 1, z: 0 }), skill: tick % 31 === 9 },
     };
   };
-  /** They fight in today's arena, and it is always whole. */
+  /** They fight in today's arena, which is always whole, and far away from the tub. */
   const tiles = createMatch(1, duel(1, "elephant", "elephant")).tiles;
+  const tubAt = PAYLOAD.PATH_LENGTH;
   const PAIRS = PAYLOAD.FIGHTERS.flatMap((a) => PAYLOAD.FIGHTERS.map((b) => [a, b] as const));
 
   it.each(PAIRS)("rivals fight exactly as in today's game (%s against %s)", (a, b) => {
     const setups = duel(1, a, b);
     let today = createMatch(1, setups);
-    let round = createPayloadRound(1, setups, 0);
+    let round: PayloadRound = { ...createPayloadRound(1, setups, 0), tubAt };
     for (const s of [today, round]) s.players.forEach((p, i) => Object.assign(p, { x: i * 2 - 1, z: 0, facing: 0 }));
     const seen = new Set<string>();
     for (let tick = 1; tick <= 9 * CONFIG.TICK_HZ; tick++) {
@@ -90,7 +91,7 @@ describe("a round", () => {
   });
 
   it.each(PAIRS)("teammates never hurt each other, whatever they do (%s with %s)", (a, b) => {
-    let round = createPayloadRound(1, duel(0, a, b), 0);
+    let round: PayloadRound = { ...createPayloadRound(1, duel(0, a, b), 0), tubAt };
     let bumps = 0;
     for (let tick = 1; tick <= 40 * CONFIG.TICK_HZ; tick++) {
       const { state, events } = stepPayloadRound({ ...round, tiles }, fight(tick, round.players));
@@ -109,10 +110,9 @@ describe("a round", () => {
     const seen = new Set<PayloadEvent["type"]>();
     for (const seed of [1, 2, 3, 4]) {
       const thumbs = randomThumbs(seed);
-      // With the tub at the finish, both teams come back near each other.
-      let round: PayloadRound = { ...createPayloadRound(seed, TEAMS, 0), tubAt: PAYLOAD.PATH_LENGTH };
+      let round = createPayloadRound(seed, TEAMS, 0);
       for (let tick = 1; tick <= 100 * CONFIG.TICK_HZ; tick++) {
-        const { state, events } = stepPayloadRound(round, thumbs(tick));
+        const { state, events } = stepPayloadRound(round, thumbs(tick, round));
         for (const e of events) seen.add(e.type);
         round = state;
       }
@@ -126,7 +126,7 @@ describe("a round", () => {
       let round = createPayloadRound(8, TEAMS, 1);
       for (let tick = 1; tick <= 20 * CONFIG.TICK_HZ; tick++) {
         const before = JSON.stringify(round);
-        const next = stepPayloadRound(round, thumbs(tick)).state;
+        const next = stepPayloadRound(round, thumbs(tick, round)).state;
         if (tick % 10 === 0) expect(JSON.stringify(round)).toBe(before);
         round = next;
       }
