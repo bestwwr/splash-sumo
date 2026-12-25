@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BotController } from "../src/bots/bot";
 import { pickBotSetup } from "../src/bots/names";
-import { predict } from "../src/bots/scoring";
+import { predict, scoreDirection, type BotWeights } from "../src/bots/scoring";
 import { CHARACTER_IDS, CHARACTERS } from "../src/characters";
 import { CONFIG } from "../src/config";
 import { applyMovement } from "../src/physics";
@@ -229,6 +229,40 @@ describe("bots and Pardon Me", () => {
     for (let i = 0; i < 15; i++) applyMovement(p, steer(0, 1), CONFIG.TICK_MS);
     expect(guess.x).toBeCloseTo(p.x, 0.5);
     expect(guess.x).toBeGreaterThan(1.3);
+  });
+});
+
+describe("bots and a slipping rival", () => {
+  /** How much the bot in the middle wants to go left and right, with a rival `x` m away on each side. */
+  const pull = (w: BotWeights, x: number, left = 0, right = 0) => {
+    const s = arena(makePlayer("bot", 0, 0), makePlayer("left", -x, 0, { slipMs: left }), makePlayer("right", x, 0, { slipMs: right }));
+    return { left: scoreDirection(s, s.players[0]!, -1, 0, w), right: scoreDirection(s, s.players[0]!, 1, 0, w) };
+  };
+  const NEAR_EDGE = 5.4;
+  const { easy, medium, hard } = CONFIG.BOT_WEIGHTS;
+
+  it("Medium and Hard go for the one who is slipping near the edge", () => {
+    for (const w of [medium, hard]) {
+      const toLeft = pull(w, NEAR_EDGE, 500, 0);
+      const toRight = pull(w, NEAR_EDGE, 0, 500);
+      expect(toLeft.left).toBeGreaterThan(toLeft.right);
+      expect(toRight.right).toBeGreaterThan(toRight.left);
+      expect(toLeft.left).toBeGreaterThan(pull(w, NEAR_EDGE).left);
+    }
+  });
+
+  it("Easy does not care", () => {
+    expect(pull(easy, NEAR_EDGE, 500)).toEqual(pull(easy, NEAR_EDGE));
+  });
+
+  it("nobody cares when the slipping rival is far from every edge", () => {
+    for (const w of [easy, medium, hard]) expect(pull(w, 1.2, 500)).toEqual(pull(w, 1.2));
+  });
+
+  it("changes nothing while nobody slips", () => {
+    const s = arena(makePlayer("bot", 0, 0), makePlayer("r", NEAR_EDGE, 0));
+    const toRival = (w: BotWeights) => scoreDirection(s, s.players[0]!, 1, 0, w);
+    for (const w of [medium, hard]) expect(toRival(w)).toBe(toRival({ ...w, slipPressure: 1 }));
   });
 });
 

@@ -25,6 +25,8 @@ export interface BotWeights {
   center: number;
   /** Attraction to the spot behind an opponent near the edge (push them out). */
   pressure: number;
+  /** Multiplies `pressure` for an opponent with slippery feet, who cannot stop in time (1 = no difference). */
+  slipPressure: number;
   /** Plain attraction to the nearest opponent. */
   chase: number;
   /** Avoid slam wind-ups, dash lines, eruption circles and incoming rocks. */
@@ -287,7 +289,8 @@ export function scoreDirection(
       const al = Math.hypot(ax, az);
       const gx = al > CONFIG.BOT_PRESSURE_SNAP_M ? ax / al : nx;
       const gz = al > CONFIG.BOT_PRESSURE_SNAP_M ? az / al : nz;
-      score += (w.pressure * danger * (dirX * gx + dirZ * gz)) / (1 + CONFIG.BOT_DISTANCE_FALLOFF * al);
+      const pressure = o.slipMs > 0 ? w.pressure * w.slipPressure : w.pressure;
+      score += (pressure * danger * (dirX * gx + dirZ * gz)) / (1 + CONFIG.BOT_DISTANCE_FALLOFF * al);
     }
     if (nearest && nearestD > EPS && !isShelled(nearest)) {
       score += (w.chase * (dirX * (nearest.x - p.x) + dirZ * (nearest.z - p.z))) / nearestD / (1 + CONFIG.BOT_DISTANCE_FALLOFF * nearestD);

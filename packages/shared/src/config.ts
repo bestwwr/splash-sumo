@@ -188,15 +188,15 @@ const BASE = {
   BOT_SPIRIT_RANGE_MARGIN: 0.3,
   BOT_WEIGHTS: {
     easy: {
-      floor: 2, warnSenseMs: 500, edge: 1, edgeCap: 1.5, center: 0.05, pressure: 0.3, chase: 0.25,
+      floor: 2, warnSenseMs: 500, edge: 1, edgeCap: 1.5, center: 0.05, pressure: 0.3, slipPressure: 1, chase: 0.25,
       threat: 0, threatLead: 0, wander: 0.6, inertia: 0.2, skillSmart: 0, speed: 0.7,
     },
     medium: {
-      floor: 4, warnSenseMs: 1000, edge: 1.4, edgeCap: 2.5, center: 0.25, pressure: 1.2, chase: 0.35,
+      floor: 4, warnSenseMs: 1000, edge: 1.4, edgeCap: 2.5, center: 0.25, pressure: 1.2, slipPressure: 2, chase: 0.35,
       threat: 1.5, threatLead: 0, wander: 0, inertia: 0.25, skillSmart: 1, speed: 1,
     },
     hard: {
-      floor: 5, warnSenseMs: 1800, edge: 1.8, edgeCap: 3, center: 0.2, pressure: 3, chase: 0.4,
+      floor: 5, warnSenseMs: 1800, edge: 1.8, edgeCap: 3, center: 0.2, pressure: 3, slipPressure: 2, chase: 0.4,
       threat: 4, threatLead: 1, wander: 0, inertia: 0.25, skillSmart: 2, speed: 1,
     },
   },
