@@ -16,6 +16,7 @@ import { createFriendsScreen } from "../ui/screens/friends";
 import { createLobbyScreen } from "../ui/screens/lobby";
 import { toast } from "../ui/toast";
 import { runMatchView } from "./matchView";
+import type { FirstMatchHelp } from "./firstMatchHelp";
 import type { Account } from "../account/session";
 import { fetchProgress } from "../account/progress";
 import type { XpPanelInput } from "../ui/xpPanel";
@@ -45,6 +46,7 @@ export interface OnlineDeps {
   account?: Account;
   sound?: Sound;
   analytics?: GameAnalytics;
+  help?: FirstMatchHelp;
   /** Test seams; default to the real implementations. */
   api?: Partial<OnlineApi>;
 }
@@ -174,6 +176,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     view = api.runMatchView(gs, controls, hud, source, {
       subtitle: () => "Online match",
       sound: deps.sound,
+      help: deps.help,
       xp: () => xp ?? undefined,
       onResult: (r, perf) => {
         const winnerIsBot = s.setups.find((p) => p.id === r.winnerId)?.isBot === true;

@@ -22,6 +22,8 @@ export interface Hud {
   countdown(n: number | "GO!" | null): void;
   /** `hazard` banners have their own line, so other news never hides a warning. */
   banner(text: string, ms?: number, hazard?: boolean): void;
+  /** Is any banner up right now? */
+  bannerUp(): boolean;
   showResults(
     result: MatchResult,
     players: Player[],
@@ -111,6 +113,7 @@ export function createHud(root: HTMLElement, sound?: Sound): Hud {
       clearTimeout(b.timer);
       b.timer = window.setTimeout(() => b.el.classList.remove("show"), ms);
     },
+    bannerUp: () => banners.some((b) => b.el.classList.contains("show")),
     showResults(result, players, localId, actions, subtitle, xp) {
       const byId = new Map(players.map((p) => [p.id, p]));
       const mine = result.placements.find((p) => p.playerId === localId);

@@ -12,6 +12,7 @@ export interface InputState {
 
 const JOY_RADIUS = 56; // px of travel for full speed
 const DEAD_ZONE = 0.12;
+const GAME_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "Space"]);
 
 export interface SkillButtonState {
   label: string;
@@ -20,9 +21,14 @@ export interface SkillButtonState {
   ready: boolean;
 }
 
+/** What the player steers with: decides how help is worded. */
+export type ControlDevice = "touch" | "keys";
+
 export interface Controls {
   setSkillState(s: SkillButtonState): void;
   read(): InputState;
+  /** Whatever was used last; before that, what this screen is made for. */
+  device(): ControlDevice;
   setEnabled(on: boolean): void;
   destroy(): void;
 }
@@ -52,6 +58,7 @@ export function createControls(root: HTMLElement): Controls {
   let jx = 0, jy = 0;
   let skillTouch = false;
   const keys = new Set<string>();
+  let device: ControlDevice = window.matchMedia("(pointer: fine)").matches ? "keys" : "touch";
 
   const showBase = (x: number, y: number) => {
     base.style.transform = `translate(${x}px, ${y}px)`;
@@ -60,6 +67,7 @@ export function createControls(root: HTMLElement): Controls {
 
   zone.addEventListener("pointerdown", (e) => {
     if (!enabled || joyId !== null) return;
+    device = "touch";
     joyId = e.pointerId;
     zone.setPointerCapture(e.pointerId);
     ox = e.clientX;
@@ -96,6 +104,7 @@ export function createControls(root: HTMLElement): Controls {
 
   skillBtn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    device = "touch";
     skillTouch = true;
     skillBtn.classList.add("pressed");
   });
@@ -111,6 +120,7 @@ export function createControls(root: HTMLElement): Controls {
     if (e.target instanceof HTMLInputElement) return;
     if (!enabled) return; // let Space/arrows act on focused buttons on menu screens
     keys.add(e.code);
+    if (GAME_KEYS.has(e.code)) device = "keys";
     if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
   };
   const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
@@ -149,6 +159,7 @@ export function createControls(root: HTMLElement): Controls {
       else if (len > 1) { x /= len; z /= len; }
       return { dirX: x, dirZ: z, skill: skillTouch || keys.has("Space") };
     },
+    device: () => device,
     setEnabled(on) {
       enabled = on;
       layer.classList.toggle("hidden", !on);

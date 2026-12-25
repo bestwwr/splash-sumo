@@ -309,6 +309,27 @@ html, body {
 .banner.hazard { border: 2px dashed var(--lava-hot); }
 .banner.hazard.show + .news { top: calc(22% + 56px); } /* other news waits below the warning */
 
+/* First-match help: one still line, no motion on purpose (ui/helpLine.ts picks the place). */
+.help-line {
+  position: absolute;
+  padding: 8px 14px;
+  border: 1.5px solid #ffc766;
+  border-radius: 999px;
+  background: rgba(26, 13, 10, 0.94);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none !important;
+}
+.help-line[data-slot="top"] { top: max(82px + var(--safe-t), var(--row-end, 0px) + 8px); left: 50%; transform: translateX(-50%); }
+.help-line[data-slot="bottom"] { bottom: calc(20px + var(--safe-b)); left: 50%; transform: translateX(-50%); }
+.help-line[data-slot="left"] { bottom: calc(132px + var(--safe-b)); left: calc(14px + var(--safe-l)); }
+.help-line[data-slot^="right"] { bottom: calc(132px + var(--safe-b)); right: calc(14px + var(--safe-r)); }
+.help-line[data-slot^="corner"] { bottom: calc(28px + var(--safe-b)); left: calc(14px + var(--safe-l)); }
+.help-line[data-slot$="-folded"] { max-width: 164px; border-radius: 18px; white-space: normal; text-align: center; text-wrap: balance; }
+
 /* ---------- Results ---------- */
 .results {
   position: absolute;
