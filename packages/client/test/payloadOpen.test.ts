@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG, SkillPhase } from "@splash-sumo/shared";
 import { createPayloadMatch, PAYLOAD, pickPayloadTeams, type PayloadMatch, type PayloadPlayer } from "@splash-sumo/shared/src/payload";
 import type { Shot, View } from "../src/payload/camera";
+import { createEndings } from "../src/payload/endings";
 import { createFighters } from "../src/payload/fighters";
 import { openPayload, skillState } from "../src/payload/open";
 import { YOU } from "../src/payload/solo";
@@ -14,9 +15,11 @@ const PLAYER = { nickname: "Player", character: "monkey" } as const;
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
 const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
 const goal = { group: new THREE.Group(), show: vi.fn() };
+const endings = { group: new THREE.Group(), update: vi.fn() };
 vi.mock("../src/payload/stage", () => ({ createStage: vi.fn(() => stage) }));
 vi.mock("../src/payload/fighters", () => ({ createFighters: vi.fn(() => fighters) }));
 vi.mock("../src/payload/goal", () => ({ createGoal: () => goal }));
+vi.mock("../src/payload/endings", async (real) => ({ ...(await real<object>()), createEndings: vi.fn(() => endings) }));
 
 describe("the payload page", () => {
   afterEach(() => {
@@ -29,7 +32,7 @@ describe("the payload page", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5); // always the same match
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => frames.push(next));
-    const renderer = { render: vi.fn() };
+    const renderer = { render: vi.fn(), compile: vi.fn() };
     const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }) };
     document.body.replaceChildren(document.createElement("button"));
     openPayload({ renderer, controls, ui: document.body, player: PLAYER } as never);
@@ -57,8 +60,16 @@ describe("the payload page", () => {
     expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
     expect(stage.scene.children).toContain(goal.group);
     expect(goal.show.mock.lastCall![0]).toBe(fighters.update.mock.lastCall![0]);
+    expect(stage.scene.children).toContain(endings.group);
+    expect(endings.update).toHaveBeenLastCalledWith(fighters.update.mock.lastCall![0], expect.closeTo(0.02));
     expect(document.querySelector(".pl-tag:not([hidden])")!.textContent).toContain("YOU");
     expect(controls.setSkillState).toHaveBeenLastCalledWith({ label: "Dash", cooldownFrac: 0, ready: true });
+  });
+
+  it("prepares everything for drawing before the first picture, also what shows up later", () => {
+    const { renderer } = openPage();
+    expect(renderer.compile).toHaveBeenCalledExactlyOnceWith(stage.scene, stage.camera);
+    expect(renderer.render).not.toHaveBeenCalled();
   });
 
   it("has its signs behind the buttons, and the labels of the fighters behind the signs", () => {
@@ -73,6 +84,7 @@ describe("the payload page", () => {
       const { play } = openPage();
       expect(createStage).toHaveBeenLastCalledWith(expect.anything(), lessMotion);
       expect(createFighters).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), lessMotion);
+      expect(createEndings).toHaveBeenLastCalledWith(expect.anything(), lessMotion);
       const from = play(CONFIG.SOLO_COUNTDOWN_MS).shot;
       const to = play(10_000).shot;
       return { from, moved: Math.hypot(to.right - from.right, to.up - from.up, to.away - from.away) };

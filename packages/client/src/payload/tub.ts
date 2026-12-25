@@ -17,6 +17,8 @@ export interface Tub {
   group: THREE.Group;
   /** The parts that stand up from the floor. */
   body: THREE.Group;
+  /** Shows how close "at the tub" is. */
+  circle: THREE.Mesh;
   /** Puts it this far along the path (m). */
   place(meters: number): void;
 }
@@ -28,12 +30,14 @@ export function createTub(): Tub {
     return pair;
   });
   const body = new THREE.Group();
-  body.add(merge(bath()), merge(duck()), ...axles);
+  body.add(merge(bath()), createDuck(), ...axles);
+  const circle = dashedCircle();
   const group = new THREE.Group();
-  group.add(body, shadow(), circle());
+  group.add(body, shadow(), circle);
   return {
     group,
     body,
+    circle,
     place(meters) {
       placeOnPath(group, meters, 0, LINE_Y);
       for (const axle of axles) axle.rotation.z = -meters / WHEEL;
@@ -69,7 +73,7 @@ function bath(): THREE.Group {
   return g;
 }
 
-function duck(): THREE.Group {
+export function createDuck(): THREE.Group {
   const yellow = new THREE.MeshStandardMaterial({ color: "#ffc81f", emissive: "#8a5a00", emissiveIntensity: 0.25, roughness: 0.45 });
   const orange = new THREE.MeshStandardMaterial({ color: "#ff7a1c", roughness: 0.5 });
   const ink = new THREE.MeshBasicMaterial({ color: "#1b1210" });
@@ -83,7 +87,7 @@ function duck(): THREE.Group {
     g.add(shape(ball(0.23, 0.13, 0.09), yellow, -0.09, 0.59, side * 0.29));
     g.add(shape(ball(0.042, 0.042, 0.042), ink, 0.34, 0.81, side * 0.12));
   }
-  return g;
+  return merge(g);
 }
 
 /** Two wheels on one axle. They have corners, so that one can see them turn. */
@@ -107,7 +111,7 @@ function shadow(): THREE.Mesh {
   return onFloor(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
 }
 
-function circle(): THREE.Mesh {
+function dashedCircle(): THREE.Mesh {
   const part = (Math.PI * 2) / DASHES;
   const dashes = Array.from({ length: DASHES }, (_, i) =>
     new THREE.RingGeometry(PAYLOAD.TUB_REACH - 0.035, PAYLOAD.TUB_REACH + 0.035, 6, 1, i * part, part * 0.6).rotateX(-Math.PI / 2),
