@@ -13,7 +13,7 @@ import { CONFIG } from "../config";
 import { maxSpeed, SKILL_OF } from "../characters";
 import { isDashing } from "../physics";
 import { nextFloat, nextRange, type RngState } from "../rng";
-import { isShelled } from "../skills";
+import { isShelled, sprayDepth } from "../skills";
 import { spiritPosition } from "../spirits";
 import { SkillPhase, type BotDifficulty, type MatchState, type Player, type PlayerInput } from "../types";
 import {
@@ -194,6 +194,25 @@ export class BotController {
           if (!bestO || score > bestO.score) bestO = { dx: ux, dz: uz, score };
         }
         if (bestO) want = { dirX: bestO.dx, dirZ: bestO.dz };
+        break;
+      }
+      case "spray": {
+        // She stops on the tap and sprays behind the direction held at that moment.
+        const t = lead + CONFIG.SPRAY_WINDUP_MS / 1000;
+        const me = predict(p, moveX, moveZ, lead);
+        if (smart >= 2 && floorSafety(view, me.x, me.z, t * 1000) <= K.SAFE_FLOOR) break;
+        for (const o of opps) {
+          if (isShelled(o) || o.slipMs > 0) continue;
+          const op = this.targetPos(o, t);
+          // Hard turns its back on the rival. The others only use it on someone who is behind them already.
+          const dirX = smart >= 2 ? me.x - op.x : moveX;
+          const dirZ = smart >= 2 ? me.z - op.z : moveZ;
+          const len = Math.hypot(dirX, dirZ);
+          const facing = len > EPS ? Math.atan2(dirX, dirZ) : p.facing;
+          if (sprayDepth({ ...me, facing }, op) < -K.SPRAY_REACH_OFFSET[aim]) continue;
+          want = { dirX: dirX / Math.max(1, len), dirZ: dirZ / Math.max(1, len) };
+          break;
+        }
         break;
       }
       case "shell": {
