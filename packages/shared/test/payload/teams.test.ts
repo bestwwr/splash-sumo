@@ -10,7 +10,7 @@ const TOUCH = CONFIG.PLAYER_RADIUS * 2;
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
 
 function fighter(id: string, team: Team, x: number, z: number, opts: Parameters<typeof makePlayer>[3] = {}): PayloadPlayer {
-  return { ...makePlayer(id, x, z, opts), team };
+  return { ...makePlayer(id, x, z, opts), team, protectedUntilMs: 0 };
 }
 
 describe("the teams", () => {

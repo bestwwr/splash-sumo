@@ -13,7 +13,8 @@ import type { Inputs, SimEvent } from "../types";
 import { PAYLOAD } from "./config";
 import { updatePayloadFloor, type PayloadFloor } from "./floor";
 import { createPayloadTiles, pathPoint, rowAcross } from "./map";
-import { canHit, resolveContacts, type PayloadPlayer, type PayloadSetup, type Team } from "./teams";
+import { updateFalls, type PayloadEvent } from "./returns";
+import { canHit, isProtected, resolveContacts, type PayloadPlayer, type PayloadSetup, type Team } from "./teams";
 
 export interface PayloadRound extends PayloadFloor {
   tick: number;
@@ -32,7 +33,7 @@ export function createPayloadRound(seed: number, setups: PayloadSetup[], pushing
   // Fighters begin as in today's game. Only their places are different.
   const players = createMatch(seed, setups).players.map((p, i) => {
     const { team } = setups[i]!;
-    return { ...p, ...(team === pushing ? pushers : defenders).shift()!, team };
+    return { ...p, ...(team === pushing ? pushers : defenders).shift()!, team, protectedUntilMs: 0 };
   });
   return {
     rng: seed >>> 0,
@@ -47,18 +48,24 @@ export function createPayloadRound(seed: number, setups: PayloadSetup[], pushing
 }
 
 /** Play one tick. */
-export function stepPayloadRound(prev: PayloadRound, inputs: Inputs): { state: PayloadRound; events: SimEvent[] } {
+export function stepPayloadRound(prev: PayloadRound, inputs: Inputs): { state: PayloadRound; events: PayloadEvent[] } {
   const state = { ...prev, players: prev.players.map((p) => ({ ...p })), tiles: prev.tiles.map((t) => ({ ...t })) };
   const events: SimEvent[] = [];
   state.tick += 1;
   state.timeMs = Math.round((state.tick * 1000) / CONFIG.TICK_HZ); // whole numbers, so "3 seconds later" is exact
+  const now = state.timeMs;
 
-  updateSkills(state, inputs, events, canHit);
+  for (const p of state.players) {
+    // A button that already counts as held does nothing, also when the protection ends.
+    if (isProtected(p, now)) p.skillHeld = true;
+  }
+  updateSkills(state, inputs, events, (attacker, victim) => canHit(attacker, victim, now));
   for (const p of state.players) {
     if (p.alive) applyMovement(p, inputs[p.id], CONFIG.TICK_MS);
   }
-  events.push(...resolveContacts(state.players, state.timeMs));
-  updatePayloadFloor(state, pathPoint(state.tubAt), state.players, state.timeMs);
+  events.push(...resolveContacts(state.players, now));
+  updatePayloadFloor(state, pathPoint(state.tubAt), state.players, now);
+  const falls = updateFalls(state);
 
-  return { state, events };
+  return { state, events: [...events, ...falls] };
 }

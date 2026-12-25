@@ -7,12 +7,13 @@ import {
   PAYLOAD,
   pathPoint,
   stepPayloadRound,
+  type PayloadEvent,
   type PayloadRound,
   type PayloadSetup,
   type Team,
 } from "../../src/payload";
 import { createMatch, step } from "../../src/simulation";
-import type { Inputs, SimEvent } from "../../src/types";
+import type { Inputs } from "../../src/types";
 import { randomThumbs, TEAMS } from "./helpers";
 
 describe("the start of a round", () => {
@@ -79,7 +80,7 @@ describe("a round", () => {
       const before = step({ ...today, tiles }, fight(tick, today.players));
       const now = stepPayloadRound({ ...round, tiles }, fight(tick, round.players));
       expect(now.events).toEqual(before.events);
-      const same = before.state.players.map((p, i) => ({ ...p, lastHitAtMs: Math.round(p.lastHitAtMs), team: i }));
+      const same = before.state.players.map((p, i) => ({ ...p, lastHitAtMs: Math.round(p.lastHitAtMs), team: i, protectedUntilMs: 0 }));
       expect(now.state.players).toEqual(same);
       [today, round] = [before.state, now.state];
       for (const e of now.events) seen.add(e.type);
@@ -105,17 +106,18 @@ describe("a round", () => {
   });
 
   it("has no eruption, sudden death, shrinking edge or flying rock", () => {
-    const seen = new Set<SimEvent["type"]>();
+    const seen = new Set<PayloadEvent["type"]>();
     for (const seed of [1, 2, 3, 4]) {
       const thumbs = randomThumbs(seed);
-      let round = createPayloadRound(seed, TEAMS, 0);
+      // With the tub at the finish, both teams come back near each other.
+      let round: PayloadRound = { ...createPayloadRound(seed, TEAMS, 0), tubAt: PAYLOAD.PATH_LENGTH };
       for (let tick = 1; tick <= 100 * CONFIG.TICK_HZ; tick++) {
         const { state, events } = stepPayloadRound(round, thumbs(tick));
         for (const e of events) seen.add(e.type);
         round = state;
       }
     }
-    expect([...seen].sort()).toEqual(["hit", "skillUsed", "slamImpact"]);
+    expect([...seen].sort()).toEqual(["eliminated", "fall", "hit", "returned", "skillUsed", "slamImpact"]);
   });
 
   it("leaves the state it was given alone, and plays out the same for the same seed", () => {
