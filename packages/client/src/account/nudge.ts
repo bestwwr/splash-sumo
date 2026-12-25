@@ -3,7 +3,7 @@ import { CONFIG } from "@splash-sumo/shared";
 import type { LoginStorage } from "./login";
 import type { AccountState } from "./session";
 
-const COUNT_KEY = "splashsumo.guestMatches";
+export const GUEST_MATCHES_KEY = "splashsumo.guestMatches";
 const SHOWN_KEY = "splashsumo.nudgeShown";
 export const NUDGE_TEXT = "Log in to keep your progress on other devices.";
 
@@ -42,13 +42,13 @@ export function createNudge(deps: NudgeDeps): Nudge {
     return s.status === "ready" && s.kind === "guest";
   };
   const count = () => {
-    const n = Number(read(COUNT_KEY));
+    const n = Number(read(GUEST_MATCHES_KEY));
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   };
 
   return {
     countGuestMatch() {
-      if (isGuest()) write(COUNT_KEY, String(count() + 1));
+      if (isGuest()) write(GUEST_MATCHES_KEY, String(count() + 1));
     },
     maybeShow() {
       if (!isGuest() || read(SHOWN_KEY) || count() < CONFIG.ACCOUNT_NUDGE_AFTER_MATCHES) return;

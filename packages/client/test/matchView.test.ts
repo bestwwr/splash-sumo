@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIG, Phase, createMatch, type MatchResult, type MatchState, type PlayerSetup } from "@splash-sumo/shared";
 import type { MatchSource } from "../src/game/matchSource";
+import type { FirstMatchHelp } from "../src/game/firstMatchHelp";
 
 vi.mock("../src/render/players", () => ({
   createPlayers: () => ({ group: {}, update: vi.fn(), squash: vi.fn(), dispose: vi.fn() }),
@@ -16,7 +17,7 @@ const setups: PlayerSetup[] = [
 const RESULT = { winnerId: "p1", placements: [] } as unknown as MatchResult;
 
 /** The source hands over all `events` on the first frame, or one entry per frame with `spread`. */
-function harness(localId: string, state: MatchState, events: Array<{ events: unknown[]; state: MatchState }> = [], spread = false, onResult?: (r: MatchResult, perf: unknown) => void) {
+function harness(localId: string, state: MatchState, events: Array<{ events: unknown[]; state: MatchState }> = [], spread = false, onResult?: (r: MatchResult, perf: unknown) => void, help?: FirstMatchHelp) {
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => (frames.push(cb), frames.length));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
@@ -25,11 +26,12 @@ function harness(localId: string, state: MatchState, events: Array<{ events: unk
     skillFx: { reset: vi.fn(), onEvent: vi.fn(), update: vi.fn() },
     arena: { surfaceHeight: () => 0, update: vi.fn() },
     fx: { bonk: vi.fn(), poof: vi.fn() },
+    camera: {},
     shake: vi.fn(),
     updateLava: vi.fn(),
     render: vi.fn(),
   };
-  const controls = { setEnabled: vi.fn(), read: () => ({ dirX: 0, dirZ: 0, skill: false }), setSkillState: vi.fn() };
+  const controls = { setEnabled: vi.fn(), read: vi.fn(() => ({ dirX: 0, dirZ: 0, skill: false })), setSkillState: vi.fn() };
   const hud = {
     setPlayers: vi.fn(), setVisible: vi.fn(), hideResults: vi.fn(), showResults: vi.fn(), countdown: vi.fn(),
     update: vi.fn(), banner: vi.fn(), setFps: vi.fn(),
@@ -42,7 +44,7 @@ function harness(localId: string, state: MatchState, events: Array<{ events: unk
     countdown: () => null,
     dispose: vi.fn(),
   };
-  const view = runMatchView(gs as never, controls as never, hud as never, source, { subtitle: () => "sub", actions: [], onResult });
+  const view = runMatchView(gs as never, controls as never, hud as never, source, { subtitle: () => "sub", actions: [], onResult, help });
   let t = 0;
   const frame = () => frames.shift()!((t += 16));
   return { frame, hud, controls, view, gs };
@@ -146,5 +148,22 @@ describe("matchView", () => {
     h.frame();
     expect(onResult).toHaveBeenCalledTimes(1);
     expect(onResult).toHaveBeenCalledWith(RESULT, { fpsAvg: expect.any(Number), fpsP10: expect.any(Number), skillsUsed: 1, rocksThrown: 1, rocksHit: 1 });
+  });
+
+  it("keeps first-match help up to date: events, steering, time, and the end", () => {
+    const st: MatchState = { ...createMatch(1, setups), phase: Phase.PLAYING };
+    const run = { events: vi.fn(), frame: vi.fn(), stop: vi.fn() };
+    const help = { start: vi.fn(() => run) };
+    const used = [{ type: "skillUsed", playerId: "p1", skill: "slam" }];
+    const h = harness("p1", st, [{ events: used, state: st }], false, undefined, help);
+    expect(help.start).toHaveBeenCalledWith({ localId: "p1", camera: h.gs.camera, hud: h.hud, controls: h.controls });
+    h.frame();
+    h.controls.read.mockReturnValueOnce({ dirX: 0, dirZ: -0.5, skill: false });
+    h.frame();
+    expect(run.events.mock.calls).toEqual([[used]]);
+    expect(run.frame.mock.calls.map(([f]) => [f.steering, f.countingDown])).toEqual([[false, false], [true, false]]);
+    expect(run.frame.mock.calls[1]![0]).toMatchObject({ dtMs: 16, state: st });
+    h.view.stop();
+    expect(run.stop).toHaveBeenCalledTimes(1);
   });
 });

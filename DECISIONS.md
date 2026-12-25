@@ -162,6 +162,15 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 - **Found on staging:** sim time advances in `1000/30` ms ticks, so `durationMs` is fractional and Postgres rejected it for the integer `duration_ms` column (`22P02`), so no solo or online match saved.
 - **Chosen:** `statLines` rounds to whole ms. Regression test in `packages/shared/test/matchStats.test.ts`.
 
+## First match (2026-12-25)
+
+### D-HELP-1: up to three short lines in a new player's first match
+- **Decision:** a new player sees one still line at a time: how to move (5 s at most), the skill once it is ready (4 s), the goal (3 s), and one last skill line after 15 s if the skill is unused and a rival is close. A line goes as soon as the player has done it. Everything is over 25 s after the controls open. No pause, no tap, no sound, no motion.
+- **Who:** only the first match on a device, solo or online, counted from the first moment the player can move (`splashsumo.helpShown`). Nobody who has finished a match before, on this device or with this account. No repeat after a rematch, a reload or a lost connection.
+- **Place:** the first free place from a short list per screen (`packages/client/src/ui/helpLine.ts`). The line never covers standing floor, the player row, a button or the thumb on the stick. On a wide screen it starts in the left margin, because the bottom centre is floor until the outer ring falls. With no free place it waits.
+- **Built as:** `helpTimeline.ts` (when), `firstMatchHelp.ts` (who, and what counts as done), `ui/helpLine.ts` (where).
+- **Cost if wrong:** remove the `help` option passed to the matches; nothing in the game reads anything from it.
+
 ## Audio (2026-12-24)
 
 ### D-AUDIO-1: sound is off on the first visit, then remembered
