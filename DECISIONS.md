@@ -108,6 +108,22 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 - **Still open:** Hard is above the 30–36% target, and Medium is well below a fair third, so Ember Dash may feel weak to casual players. Bots are not people: decide from a playtest.
 - **Fallback if it feels weak:** keep `DASH_KNOCK_MULT` at 1.0 and put `DASH_DISTANCE` back to 4 (PM's sim: Hard 49.1%, Medium 19.7%).
 
+### D-SQP-5 · Miss Hush and Pardon Me: start values (2026-12-25)
+- **What:** a fourth fighter (power 3, agility 4, endurance 3) whose skill gives rivals behind her slippery feet. Not finished, so nobody can choose her.
+- **Goal:** at every bot level she wins no more often than the best of the other three.
+- **Evidence:** 4 bots of one level, one of each fighter, 800 matches per cell. Her share, next to the best of the other three in the same matches:
+
+  | Bots | No skill | Slip 1.0 s | Slip 1.5 s |
+  |---|---|---|---|
+  | Easy | 28.3 / 33.8% | **26.9 / 33.3%** | 27.6 / 34.4% |
+  | Medium | 15.2 / 45.8% | **18.5 / 42.0%** | 18.5 / 43.5% |
+  | Hard | 10.2 / 41.0% | **11.8 / 44.2%** | 13.1 / 41.6% |
+
+- **Chosen:** `SLIP_MS` 1000. The longer slip changed her share by 1.3 points at most, which is within chance, and it is more annoying for the one who slips.
+- **Room to spare:** even a much stronger spray (300 degrees, 2.5 m, 1.5 s, nobody avoids it) keeps her below the best of the others: 28.4 / 33.3%, 18.8 / 41.5%, 10.9 / 43.5%.
+- **Still open:** the skill hardly helps a bot win, and with Hard bots she is the weakest of the four. Bots do not chase a slipping rival on purpose. People may get more out of it: decide from a playtest.
+- **Check:** `test/sim/pardonMe.sim.test.ts` (`pnpm --filter @splash-sumo/shared sim`) fails if she passes the best of the others.
+
 ## Online multiplayer
 
 ### D-MP-1 · Cloudflare Workers + Durable Objects (supersedes SPEC D5)
