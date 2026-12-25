@@ -5,6 +5,7 @@ import {
   countAtTub,
   createPayloadRound,
   isPath,
+  makesADifference,
   pathPoint,
   stepPayloadRound,
   updateTub,
@@ -14,20 +15,12 @@ import {
 } from "../../src/payload";
 import { isDashing } from "../../src/physics";
 import { SkillPhase, type PlayerInput } from "../../src/types";
-import { randomThumbs, TEAMS } from "./helpers";
+import { around, randomThumbs, TEAMS } from "./helpers";
 
 const SECOND = CONFIG.TICK_HZ;
 const IDLE: PlayerInput = { seq: 0, dirX: 0, dirZ: 0, skill: false };
 /** Half the tub (0.6 m) and half a fighter (0.45 m): nobody stands closer to the middle of the tub. */
 const RIM = 1.05;
-
-/** A place around a tub that has come `tubAt` meters. 0° is straight ahead of it, 180° is behind it. */
-function around(tubAt: number, degrees: number, meters: number): { x: number; z: number } {
-  const { x, z, dirX, dirZ } = pathPoint(tubAt);
-  const turn = (degrees * Math.PI) / 180;
-  const [ahead, aside] = [Math.cos(turn) * meters, Math.sin(turn) * meters];
-  return { x: x + dirX * ahead - dirZ * aside, z: z + dirZ * ahead + dirX * aside };
-}
 
 /** You, bot2 and bot4 push, bot1, bot3 and bot5 defend. Whoever is not in `changes` stands at their start line. */
 function roundAt(tubAt: number, changes: Record<string, Partial<PayloadPlayer>>, more: Partial<PayloadRound> = {}): PayloadRound {
@@ -147,6 +140,32 @@ describe("who is at the tub", () => {
     const sunk = { ...round, tiles: round.tiles.filter((t) => t.q !== tile.q || t.r !== tile.r) };
     expect(stepPayloadRound(round, {}).state.tubSpeed).toBe(0);
     expect(stepPayloadRound(sunk, {}).state.tubSpeed).toBeGreaterThan(0);
+  });
+});
+
+describe("one more fighter at the tub", () => {
+  /** How many pushers and defenders are there without them. */
+  it.each<["pusher" | "defender", string, boolean, [number, number][]]>([
+    ["pusher", "changes its speed, except when there are more defenders", true, [[0, 0], [1, 0], [2, 0], [1, 1], [2, 1], [2, 2]]],
+    ["pusher", "changes nothing when there are more defenders", false, [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]],
+    ["defender", "changes its speed when there are more pushers", true, [[1, 0], [2, 0], [3, 0], [2, 1], [3, 1], [3, 2]]],
+    ["defender", "changes nothing when it stands still already", false, [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2], [2, 2]]],
+  ])("a %s %s", (side, _, changes, others) => {
+    const pushing = side === "pusher" ? 0 : 1;
+    for (const [pushers, defenders] of others) {
+      const round = { ...createPayloadRound(1, TEAMS, pushing), tubAt: 9 };
+      const more = round.players.slice(1);
+      const there = [
+        ...more.filter((p) => p.team === pushing).slice(0, pushers),
+        ...more.filter((p) => p.team !== pushing).slice(0, defenders),
+      ];
+      there.forEach((p, i) => Object.assign(p, around(9, i * 60, 1.2)));
+      expect(countAtTub(round)).toEqual({ pushers, defenders });
+      // It does not matter whether they are there already.
+      expect(makesADifference(round, you(round)), `${pushers} pushers, ${defenders} defenders`).toBe(changes);
+      Object.assign(you(round), around(9, 330, 1.2));
+      expect(makesADifference(round, you(round)), `${pushers} pushers, ${defenders} defenders`).toBe(changes);
+    }
   });
 });
 
