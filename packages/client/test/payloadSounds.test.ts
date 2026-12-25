@@ -13,6 +13,7 @@ import {
 } from "@splash-sumo/shared/src/payload";
 import type { Cue, PlayOptions, Sound } from "../src/audio/sound";
 import { TIER } from "../src/audio/voices";
+import type { Clips } from "../src/payload/clips";
 import { YOU } from "../src/payload/solo";
 import { createSounds } from "../src/payload/sounds";
 
@@ -20,17 +21,19 @@ const [US, THEM] = [0, 1] as const;
 const COUNTDOWN = ["tick", "tick", "tick", "go", "music"];
 
 const stopped = (team: Team, meters: number): RoundResult => ({ team, home: false, meters, seconds: 60 });
+/** Here, a sound of the mode is just its name. */
+const CLIPS = { tubStarts: "tub starts", tubStops: "tub stops" } as unknown as Clips;
 const splash: PayloadEvent = { type: "eliminated", playerId: "bot1", cause: EliminationCause.SHOVE, byId: YOU };
 
 /** A match without rules: a test says how it looks in the next picture, and gets back what one hears then. */
 function newMatch() {
   const heard: string[] = [];
   const hear = (what: string) => () => void heard.push(what);
-  const play = vi.fn((cue: Cue, _?: PlayOptions) => {
-    heard.push(cue);
+  const play = vi.fn((cue: Cue | AudioBuffer, _?: PlayOptions) => {
+    heard.push(cue as Cue);
     return hear(`stop ${cue}`);
   });
-  const playSounds = createSounds({ play, startMusic: hear("music"), stopMusic: hear("music off"), playWin: hear("win") } as Partial<Sound> as Sound);
+  const playSounds = createSounds({ play, startMusic: hear("music"), stopMusic: hear("music off"), playWin: hear("win") } as Partial<Sound> as Sound, CLIPS);
   let match = createPayloadMatch(1, pickPayloadTeams(1, { id: YOU, nickname: "Player", character: "monkey" }), US);
 
   function next(change: Partial<PayloadMatch> = {}, events: PayloadEvent[] = [], count: number | "GO!" | null = null): string[] {
@@ -115,6 +118,40 @@ describe("the sounds of the payload mode", () => {
     const { next, countDown } = newMatch();
     countDown();
     expect(next({ phase: "break", pusherAtMs: PAYLOAD.ROUND_MS })).toEqual(["music off"]);
+  });
+
+  it("say that the tub starts or stops, when it has done so for a moment", () => {
+    const { next, how, change, countDown } = newMatch();
+    for (const _ of ["first", "second"]) {
+      countDown();
+      expect(change({ timeMs: 1000, tubSpeed: 0.1 })).toEqual([]);
+      expect(change({ timeMs: 1199, tubSpeed: 0.6 })).toEqual([]);
+      expect(change({ timeMs: 1200 })).toEqual(["tub starts"]);
+      expect(how()).toEqual({ tier: TIER.NEARBY });
+      expect(change({ timeMs: 9000, tubSpeed: 0.8 })).toEqual([]);
+      expect(change({ timeMs: 9100, tubSpeed: 0 })).toEqual([]);
+      expect(change({ timeMs: 9299 })).toEqual([]);
+      expect(change({ timeMs: 9300 })).toEqual(["tub stops"]);
+      expect(change({ timeMs: 9400, tubSpeed: 0.6 })).toEqual([]);
+      expect(next({ phase: "break" })).toEqual(["music off"]);
+      expect(change({ timeMs: 20_000 })).toEqual([]); // no more after the round
+      expect(change({ timeMs: 0, tubSpeed: 0 })).toEqual([]);
+    }
+  });
+
+  it("do not say so more than once in two seconds, and then say how the tub is now", () => {
+    const { change, countDown } = newMatch();
+    countDown();
+    change({ timeMs: 1000, tubSpeed: 0.6 });
+    expect(change({ timeMs: 1200 })).toEqual(["tub starts"]);
+    // It stops and goes on.
+    for (const [timeMs, tubSpeed] of [[1500, 0], [2000, 0], [2500, 0.6], [5000, 0.6]] as const) expect(change({ timeMs, tubSpeed })).toEqual([]);
+    // It stops for longer.
+    change({ timeMs: 5100, tubSpeed: 0 });
+    expect(change({ timeMs: 5300 })).toEqual(["tub stops"]);
+    for (const [timeMs, tubSpeed] of [[5400, 0.6], [6000, 0], [6500, 0.6], [7299, 0.6]] as const) expect(change({ timeMs, tubSpeed })).toEqual([]);
+    expect(change({ timeMs: 7300 })).toEqual(["tub starts"]);
+    expect(change({ timeMs: 9300 })).toEqual([]);
   });
 
   it.each([

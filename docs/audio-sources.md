@@ -19,6 +19,8 @@ Checked on 24 December 2026. "Licence in download" says what the downloaded file
 | [bretbernhoft, Rumbling 17](https://opengameart.org/content/rumbling-sound-effects) | `rumbling17.wav` | Eruption warning | CC0 | Single audio file, no notice |
 | [Listener, Dynamite](https://opengameart.org/content/dynamite-sound-effect) | `dynamite.wav` | Lava bombs (blast only) | CC0 | Single audio file, no notice. The page invites a notification. No message sent. |
 
+The payload mode, which is only in dev and test builds, makes four more sounds itself: [`clips.ts`](../packages/client/src/payload/clips.ts) computes them, without any recording.
+
 ## What we changed
 
 [`tools/audio/build.mjs`](../tools/audio/build.mjs) does all of it from the originals, so any clip can be replaced and rebuilt:

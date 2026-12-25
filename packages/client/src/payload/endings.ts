@@ -28,15 +28,17 @@ export interface Endings {
   update(match: PayloadMatch, seconds: number): number;
 }
 
+export type Ending = "splash" | "plug";
+
 /** With the tub at home, maybe after a ride, or with the plug in the drain. Null while the round is on. */
-export function endingOf(match: PayloadMatch): "splash" | "plug" | null {
+export function endingOf(match: PayloadMatch): Ending | null {
   if (match.phase === "round") return null;
   // Whoever has passed the mark gets home as well.
   return match.results.at(-1)!.home || winnerOf(match) === match.round.pushing ? "splash" : "plug";
 }
 
-/** With `still`, the end of the story is there at once. */
-export function createEndings(tub: Tub, still: boolean): Endings {
+/** With `still`, the end of the story is there at once. `play` makes its sound, just when there is something to hear. */
+export function createEndings(tub: Tub, still: boolean, play: (ending: Ending) => void): Endings {
   const jet = createJet();
   const drops = createDrops();
   const steam = createSteam();
@@ -49,16 +51,22 @@ export function createEndings(tub: Tub, still: boolean): Endings {
   const group = new THREE.Group().add(jet.mesh, drops.mesh, steam.mesh, pool.group, puff.mesh, plug, duck);
   placeOnPath(group, PAYLOAD.PATH_LENGTH, 0, LINE_Y);
 
-  let shown: "splash" | "plug" | null = null;
+  let shown: Ending | null = null;
   let since = 0;
+  let isHeard = false;
   return {
     group,
     update(match, seconds) {
       // First the tub rides home, and then comes the splash.
       const ending = match.phase === "ride" && !still ? null : endingOf(match);
       since = ending !== null && ending === shown ? since + seconds : 0;
+      if (ending !== shown) isHeard = false;
       shown = ending;
       const t = still ? Infinity : since;
+      if (ending !== null && !isHeard && t >= (ending === "plug" ? PLUG_LANDS : 0)) {
+        isHeard = true;
+        play(ending);
+      }
 
       const splash = ending === "splash";
       tub.circle.visible = match.phase === "round";

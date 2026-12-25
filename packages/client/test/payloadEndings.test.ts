@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPayloadMatch, pathPoint, PAYLOAD, pickPayloadTeams, startSecondRound, type PayloadMatch, type RoundResult } from "@splash-sumo/shared/src/payload";
 import { createEndings, endingOf } from "../src/payload/endings";
 import { createTub } from "../src/payload/tub";
@@ -42,9 +42,11 @@ describe("the endings on the map", () => {
 
   function open(still = false) {
     const tub = createTub();
-    const endings = createEndings(tub, still);
+    const heard = vi.fn();
+    const endings = createEndings(tub, still, heard);
     return {
       tub,
+      heard,
       group: endings.group,
       /** Goes on for this long. `watch` sees every frame. */
       play(match: PayloadMatch, seconds: number, watch = () => {}) {
@@ -107,7 +109,7 @@ describe("the endings on the map", () => {
 
   it("tells for how long an ending has been there", () => {
     const seconds = (still: boolean, ...matches: PayloadMatch[]) => {
-      const endings = createEndings(createTub(), still);
+      const endings = createEndings(createTub(), still, () => {});
       return matches.map((match) => endings.update(match, 0.5));
     };
     const round = matchWith("round");
@@ -181,6 +183,26 @@ describe("the endings on the map", () => {
     play(match, 1, () => expect(picture(tub.group, group)).toBe(rest));
   });
 
+  it("makes the sound of the splash at once, and that of the plug when it lands", () => {
+    const { heard, group, play } = open();
+    play(RIDE, 1);
+    expect(heard).not.toHaveBeenCalled();
+    play({ ...RIDE, phase: "over" }, FRAME);
+    expect(heard.mock.calls).toEqual([["splash"]]);
+    play({ ...RIDE, phase: "over" }, 4);
+    play(matchWith("round"), 1);
+    expect(heard).toHaveBeenCalledOnce();
+
+    play(HOLD, 1.6);
+    expect(space(group).min.y).toBeGreaterThan(1); // the plug is still in the air
+    expect(heard).toHaveBeenCalledOnce();
+    play(HOLD, 0.1);
+    expect(space(group).min.y).toBeLessThan(0);
+    expect(heard.mock.calls).toEqual([["splash"], ["plug"]]);
+    play(HOLD, 4);
+    expect(heard.mock.calls).toEqual([["splash"], ["plug"]]);
+  });
+
   it("clears everything away for the next round", () => {
     const { tub, group, play } = open();
     const start = picture(tub.group);
@@ -206,5 +228,14 @@ describe("the endings on the map", () => {
     const [plug, puff] = [normal, still].map(({ group }) => seen(group).length) as [number, number];
     expect(puff).toBe(plug + 1); // the plug is in, and the puff stands above it
     still.play(HOLD, 1, () => expect(picture(still.tub.group, still.group)).toBe(held));
+    expect(still.heard.mock.calls).toEqual([["splash"], ["plug"]]);
+  });
+
+  it("makes its sound at once for whoever wants less motion", () => {
+    for (const [match, ending] of [[RIDE, "splash"], [HOLD, "plug"]] as const) {
+      const { heard, play } = open(true);
+      play(match, FRAME);
+      expect(heard.mock.calls).toEqual([[ending]]);
+    }
   });
 });
