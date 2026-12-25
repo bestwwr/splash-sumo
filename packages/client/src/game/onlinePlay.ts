@@ -3,7 +3,7 @@
  * Owns the room connection; screens and the match view are driven from its messages.
  */
 import type { CharacterId, ClientMsg, ServerMsg, StartMsg } from "@splash-sumo/shared";
-import { Phase } from "@splash-sumo/shared";
+import { CONFIG, Phase } from "@splash-sumo/shared";
 import type { GameScene } from "../render/scene";
 import type { FighterPreview } from "../render/fighterPreview";
 import type { Controls } from "../input/input";
@@ -62,7 +62,13 @@ export interface OnlineApi {
 /** When the online results card looks for the server-recorded XP (ms after results), and its one retry. */
 const ONLINE_XP_LOOK_MS = 2000;
 const ONLINE_XP_RETRY_MS = 5000;
-const UNAVAILABLE = "Room not available — create your own room";
+/** Why a room did not let the player in, and what to do next. */
+const REFUSED = {
+  FULL: `This room is full: ${CONFIG.NET_MAX_HUMANS} players. Create your own room, or tap Join again later`,
+  IN_PROGRESS: "A match is running in this room. Tap Join again in about a minute",
+  NOT_FOUND: "No open room has this code. Check it, or ask your friend for a new link",
+};
+const CLOSED = "Your room is closed now. Create a new one";
 const JOIN_FAILURE = { FULL: "full", IN_PROGRESS: "in_progress", NOT_FOUND: "not_found", TOO_MANY: "too_many", DOWN: "down" } as const satisfies Record<string, JoinFailure>;
 const DOWN = "Online play is down or busy — try Quick Play";
 const TOO_MANY = "Too many tries on this network — wait a minute";
@@ -267,7 +273,9 @@ export function createOnlineFlow(deps: OnlineDeps) {
           toast(root, "You were removed from the room");
         } else if (m.code === "FULL" || m.code === "IN_PROGRESS" || m.code === "NOT_FOUND") {
           if (!entered) deps.analytics?.joinFailed(via, JOIN_FAILURE[m.code]);
-          fail(UNAVAILABLE);
+          const closed = entered && m.code === "NOT_FOUND";
+          fail(closed ? CLOSED : REFUSED[m.code]);
+          friends.setCode(closed ? "" : code);
         }
         break;
     }
@@ -338,7 +346,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
     else {
       deps.analytics?.joinFailed(via, JOIN_FAILURE[r]);
       friends.setBusy(false);
-      friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : UNAVAILABLE, true);
+      friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : REFUSED[r], true);
+      friends.setCode(c);
     }
   }
 

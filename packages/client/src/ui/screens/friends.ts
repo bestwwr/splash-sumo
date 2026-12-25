@@ -11,6 +11,8 @@ export interface FriendsScreen {
   /** Status or error line under the buttons; null clears it. */
   setMessage(text: string | null, isError?: boolean): void;
   setBusy(busy: boolean): void;
+  /** Fills in the code, so a player who came by a link can check it and tap Join again. */
+  setCode(code: string): void;
 }
 
 export function createFriendsScreen(root: HTMLElement, deps: FriendsDeps): FriendsScreen {
@@ -73,6 +75,10 @@ export function createFriendsScreen(root: HTMLElement, deps: FriendsDeps): Frien
     },
     setBusy(b) {
       busy = b;
+      sync();
+    },
+    setCode(code) {
+      input.value = code;
       sync();
     },
   };
