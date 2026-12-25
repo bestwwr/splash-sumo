@@ -13,3 +13,11 @@ export function assertPublicPosthogKey(env: Record<string, string | undefined>):
     throw new Error("VITE_POSTHOG_KEY is a private PostHog key. Use the project key (starts with phc_) and revoke the private one if it was shared.");
   }
 }
+
+/** The payload mode is not in the game yet: the test build may contain its files, and no other build may. */
+export function assertNoPayload(env: Record<string, string | undefined>, files: string[]): void {
+  const found = files.find((file) => file.includes("/src/payload/"));
+  if (found && env.VITE_APP_ENV !== "staging") {
+    throw new Error(`The payload mode is not in the game yet, but this build contains ${found}. Only the test build (VITE_APP_ENV=staging) may.`);
+  }
+}
