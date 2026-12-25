@@ -13,8 +13,10 @@ const PLAYER = { nickname: "Player", character: "monkey" } as const;
 
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
 const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
+const goal = { group: new THREE.Group(), show: vi.fn() };
 vi.mock("../src/payload/stage", () => ({ createStage: vi.fn(() => stage) }));
 vi.mock("../src/payload/fighters", () => ({ createFighters: vi.fn(() => fighters) }));
+vi.mock("../src/payload/goal", () => ({ createGoal: () => goal }));
 
 describe("the payload page", () => {
   afterEach(() => {
@@ -53,6 +55,8 @@ describe("the payload page", () => {
     // The window is wider than high here, so the path leads to the right.
     expect(later.me.x).toBeGreaterThan(start.me.x + 1);
     expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
+    expect(stage.scene.children).toContain(goal.group);
+    expect(goal.show.mock.lastCall![0]).toBe(fighters.update.mock.lastCall![0]);
     expect(document.querySelector(".pl-tag:not([hidden])")!.textContent).toContain("YOU");
     expect(controls.setSkillState).toHaveBeenLastCalledWith({ label: "Dash", cooldownFrac: 0, ready: true });
   });

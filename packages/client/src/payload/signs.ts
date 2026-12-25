@@ -3,7 +3,7 @@
  * As on the floor, turquoise is the player's team and coral the rivals. The shapes say the rest: an arrow pushes
  * the tub, a brake stops it. Nothing here moves by itself, blinks or fades.
  */
-import { countAtTub, PAYLOAD, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { countAtTub, PAYLOAD, type PayloadMatch, type RoundResult } from "@splash-sumo/shared/src/payload";
 import { YOU } from "./solo";
 
 const ARROW = '<svg class="pl-arrow" viewBox="0 0 16 16"><path d="M3 11l5-6 5 6"/></svg>';
@@ -23,7 +23,7 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
       <div class="pl-bar">
         <b class="pl-role">${ARROW}${BRAKE}<span></span></b>
         <span class="pl-time"><b></b><small></small></span>
-        <span class="pl-course"><i class="pl-way"></i><i class="pl-duck"></i></span>
+        <span class="pl-course"><i class="pl-way"></i><i class="pl-notch"></i><small class="pl-beat"></small><i class="pl-duck"></i></span>
       </div>
       <div class="pl-count">${slots(ARROW)}<i class="pl-gap"></i>${slots(BRAKE)}</div>
     </div>
@@ -35,6 +35,8 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
   const clock = find(".pl-time b");
   const part = find(".pl-time small");
   const course = find(".pl-course");
+  const notch = find(".pl-notch");
+  const beat = find(".pl-beat");
   const count = find(".pl-count");
   const hint = find(".pl-hint");
   const slotsOfCount = [...count.querySelectorAll(".pl-slot")];
@@ -49,7 +51,16 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
     write(clock, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`);
     time.classList.toggle("last", seconds <= LAST_SECONDS);
     write(part, partOf(match));
-    course.style.setProperty("--at", (round.tubAt / PAYLOAD.PATH_LENGTH).toFixed(3));
+    course.style.setProperty("--at", partOfCourse(round.tubAt));
+
+    const mark = match.results[0]; // there as soon as the first round is over
+    notch.hidden = !mark || mark.home;
+    beat.hidden = !mark?.home;
+    if (mark) {
+      course.classList.toggle("ours", mark.team === 0);
+      course.style.setProperty("--mark", partOfCourse(mark.meters));
+      write(beat, `TO BEAT ${mark.seconds.toFixed(1)} s`);
+    }
 
     count.hidden = phase !== "round";
     const there = countAtTub(round);
@@ -64,6 +75,8 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
 function write(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
+
+const partOfCourse = (meters: number) => (meters / PAYLOAD.PATH_LENGTH).toFixed(3);
 
 function isPushing({ round }: PayloadMatch): boolean {
   return round.players.find((p) => p.id === YOU)!.team === round.pushing;
@@ -96,11 +109,19 @@ function hintOf(match: PayloadMatch): string {
   const { phase, round } = match;
   if (phase !== "round") return "";
   const push = isPushing(match);
-  if (round.timeMs < FIRST_HELP_MS) return push ? "Stand by the tub to push it" : "Stand by the tub to stop it";
+  if (round.timeMs < FIRST_HELP_MS) return goalOf(push, markOf(match));
   if (isExtraTime(match)) return push ? "Extra time! Stay by the tub!" : "Extra time! Get them off the tub!";
   if (secondsLeft(match) > LAST_SECONDS) return "";
   // Who chases a time below 60 seconds gets no extra time.
   const mark = markOf(match);
   if (mark?.home && mark.seconds * 1000 < PAYLOAD.ROUND_MS) return "";
   return push ? "Be at the tub at 0:00 for extra time!" : "Get them off the tub before 0:00!";
+}
+
+/** What to do in the first round, and what it takes to win in the second one. */
+function goalOf(push: boolean, mark?: RoundResult): string {
+  if (!mark) return push ? "Stand by the tub to push it" : "Stand by the tub to stop it";
+  if (!mark.home) return push ? "Push past the towels to win!" : "Stop the tub before the towels!";
+  const seconds = mark.seconds.toFixed(1);
+  return push ? `Be faster than ${seconds} seconds to win!` : `Hold the tub for ${seconds} seconds to win!`;
 }

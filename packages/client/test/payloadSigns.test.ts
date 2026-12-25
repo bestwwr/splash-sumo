@@ -52,6 +52,10 @@ function read(ui: HTMLElement) {
     time: `${text(".pl-time b")} ${text(".pl-time small")}`,
     standsOut: find(".pl-time").classList.contains("last"),
     course: find(".pl-course").style.getPropertyValue("--at"),
+    /** The mark to beat: a notch at this part of the way, or a time. */
+    notch: find(".pl-notch").hidden ? null : find(".pl-course").style.getPropertyValue("--mark"),
+    beat: text(".pl-beat"),
+    setBy: find(".pl-course").classList.contains("ours") ? "us" : "them",
     count: find(".pl-count").hidden ? null : [...ui.querySelectorAll(".pl-slot")].map((slot) => (slot.classList.contains("on") ? "x" : ".")).join(""),
     hint: text(".pl-hint"),
   };
@@ -81,6 +85,20 @@ describe("the signs of the payload mode", () => {
     ["after the second round, where it stopped", 40, { phase: "over", first: { home: true, seconds: 45 } }, "0:05 ROUND 2"],
   ] as const)("show the time that is left %s", (_, seconds, moment, time) => {
     expect(signsAt(seconds, moment).time).toBe(time);
+  });
+
+  it("mark how far the first team came, or how fast it was, in the color of that team", () => {
+    const show = (pushing: Team, first?: Partial<RoundResult>, phase: PayloadMatch["phase"] = "round") => {
+      const { notch, beat, setBy } = signsAt(5, { pushing, first, phase });
+      return first ? { notch, beat, setBy } : { notch, beat };
+    };
+    expect(show(US)).toEqual({ notch: null, beat: null });
+    expect(show(US, { meters: 12.4 })).toEqual({ notch: "0.620", beat: null, setBy: "them" });
+    expect(show(THEM, { meters: 0 })).toEqual({ notch: "0.000", beat: null, setBy: "us" });
+    expect(show(US, { home: true, seconds: 45 })).toEqual({ notch: null, beat: "TO BEAT 45.0 s", setBy: "them" });
+    expect(show(THEM, { home: true, seconds: 64.2 })).toEqual({ notch: null, beat: "TO BEAT 64.2 s", setBy: "us" });
+    // It is there as soon as the first round is over. The team that has just pushed has set it.
+    expect(show(US, { team: US, meters: 12.4 }, "break")).toEqual({ notch: "0.620", beat: null, setBy: "us" });
   });
 
   it("make the last ten seconds stand out", () => {
@@ -127,6 +145,9 @@ describe("the signs of the payload mode", () => {
     ["in extra time", 60, { pushers: 1 }, "Extra time! Stay by the tub!", "Extra time! Get them off the tub!"],
     ["when the time to beat is short, as nobody gets extra time then", 40, { first: { home: true, seconds: 45 } }, null, null],
     ["when it took the first team extra time", 55, { first: { home: true, seconds: 64.2 } }, "Be at the tub at 0:00 for extra time!", "Get them off the tub before 0:00!"],
+    ["at the start of the second round", 2.9, { first: {} }, "Push past the towels to win!", "Stop the tub before the towels!"],
+    ["at the start, against a time", 2.9, { first: { home: true, seconds: 45 } }, "Be faster than 45.0 seconds to win!", "Hold the tub for 45.0 seconds to win!"],
+    ["after three seconds of the second round", 3, { first: {} }, null, null],
   ] as const)("help %s", (_, seconds, moment, push, guard) => {
     expect(signsAt(seconds, { ...moment, pushing: US }).hint).toBe(push);
     expect(signsAt(seconds, { ...moment, pushing: THEM }).hint).toBe(guard);

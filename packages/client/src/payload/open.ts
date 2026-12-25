@@ -7,6 +7,7 @@ import { prefersReducedMotion } from "../ui/resultsMotion";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
 import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
+import { createGoal } from "./goal";
 import { backIn, createSigns } from "./signs";
 import { createSoloMatches, YOU } from "./solo";
 import { createStage } from "./stage";
@@ -36,7 +37,8 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   const { tiles } = matches.frame().round;
   const stage = createStage(tiles, lessMotion);
   const tub = createTub();
-  stage.scene.add(tub.group);
+  const goal = createGoal();
+  stage.scene.add(tub.group, goal.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
   const showSigns = createSigns(ui);
   const showTags = createTags(ui); // behind the signs
@@ -72,6 +74,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     sinceEnd = match.phase === "round" ? 0 : sinceEnd + ms;
     stage.floor.update(round.tiles, round.timeMs + sinceEnd);
     tub.place(round.tubAt);
+    goal.show(match);
     fighters.update(match, now / 1000, ms / 1000);
     showSigns(match);
     showCountdown(matches.countdown());
