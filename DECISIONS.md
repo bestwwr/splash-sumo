@@ -182,10 +182,19 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 ### D-NET-REJOIN: a player who is away for a moment keeps their place (2026-12-25)
 - **Before:** a dropped player lost their place after 15 s, although a bot kept playing it. A room with nobody connected closed after 30 s, so a room maker who went to another app to send the link could come back to a dead link.
 - **Place in a match:** it can be taken back for as long as the match runs. Not after Leave.
-- **Empty room:** it waits 5 minutes for somebody whose connection dropped (`NET_AWAY_ROOM_MS`). After Leave, or when nobody ever joined, it still closes after 30 s. An empty room no longer runs the 30-per-second timer, only the check every 10 s, so it can close up to 10 s late.
+- **Empty room:** it waits 5 minutes for somebody whose connection dropped (`NET_AWAY_ROOM_MS`). After Leave, or when nobody ever joined, it still closes after 30 s. An empty room no longer runs the 30-per-second timer, only a check every second.
 - **The player's page:** it keeps trying for 30 s while the player looks at it (`NET_REJOIN_TRY_MS`), and does not give up in the background. It tries at once when the player comes back to the page or the phone is back online.
 - **How the empty room stays in memory:** it wakes itself up every 30 s with an alarm. Without connections Cloudflare may drop a room from memory after about 70 s. Its docs say a running timer prevents that for 15 minutes, but on a local server the room was gone after 100 to 112 s.
 - **Cost if wrong:** each abandoned room stays in memory up to 5 minutes instead of 30 s, with about 10 alarms. Lower the two numbers in `config.ts`.
+
+### D-NET-SILENT: a line that goes silent is noticed after 3 s (2026-12-25)
+- **Before:** when a phone changes its network, the old connection can go silent without closing. The picture stood still for 30 s or more, without a word.
+- **Now:** when nothing arrives for 3 s (`NET_SILENT_MS`) although something should, the page shows "Reconnecting…" and connects again. The text stays until it is connected.
+- **What should arrive:** in a match the snapshots. In the room and on the results the server now sends a tiny beat every second (`NET_BEAT_MS`), so a friend who waits for the start is covered too. Sent messages cost nothing at Cloudflare.
+- **Older page or server:** an older page ignores the beat. With an older server the page only watches during a match.
+- **No false alarm:** a page that was hidden, asleep or busy starts to count again from zero.
+- **Not covered:** while the player's line is completely dead, friends still see the fighter stand still until the server notices.
+- **Cost if wrong:** a line that stops for 3 s and would have recovered connects again, which takes under a second. Raise `NET_SILENT_MS`.
 
 ## Accounts v2 (2026-11-21 → 2026-12-01)
 

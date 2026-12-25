@@ -93,6 +93,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
   /** How the player came to the current room; `entered` once the server has let them in. */
   let via: RoomVia = "code";
   let entered = false;
+  /** Takes "Reconnecting…" away; null while it is not on the screen. */
+  let hideReconnecting: (() => void) | null = null;
 
   const send = (m: ClientMsg) => conn?.send(m);
 
@@ -119,6 +121,11 @@ export function createOnlineFlow(deps: OnlineDeps) {
     v?.stop();
   }
 
+  function connected() {
+    hideReconnecting?.();
+    hideReconnecting = null;
+  }
+
   /** Drop the connection and all online UI. */
   function teardown() {
     gen++;
@@ -126,6 +133,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     const c = conn;
     conn = null;
     c?.close();
+    connected();
     hadLobby = false;
     lobby.hide();
     friends.hide();
@@ -293,10 +301,11 @@ export function createOnlineFlow(deps: OnlineDeps) {
         onState(s) {
           if (g !== gen) return;
           if (s === "open") {
+            connected();
             if (reconnected) net?.resetInput();
           } else if (s === "reconnecting") {
             reconnected = true;
-            toast(root, "Reconnecting…");
+            hideReconnecting ??= toast(root, "Reconnecting…", 0);
           } else {
             if (!entered) deps.analytics?.joinFailed(via, "down");
             teardown();

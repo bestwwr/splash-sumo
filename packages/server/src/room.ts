@@ -264,6 +264,11 @@ export class RoomLogic {
     }
   }
 
+  /** For the page to notice a connection that went silent (D-NET-SILENT). In a match the snapshots do that. */
+  beat(): Outgoing[] {
+    return this.needsTicking() ? [] : [{ to: "all", msg: { t: "beat" } }];
+  }
+
   // ---- simulation ----
 
   tick(nowMs: number): Outgoing[] {

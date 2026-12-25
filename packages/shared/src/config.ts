@@ -230,6 +230,10 @@ const BASE = {
   NET_AWAY_ROOM_MS: 300_000,
   /** How long the page keeps trying to get back into the room while the player looks at it. */
   NET_REJOIN_TRY_MS: 30_000,
+  /** Outside a match nothing else is sent all the time, so the room sends a small beat this often. */
+  NET_BEAT_MS: 1000,
+  /** Nothing heard for this long although something should arrive all the time: the page connects again. */
+  NET_SILENT_MS: 3000,
   NET_MAX_HUMANS: 4,
   /** Connections per room that have not joined (yet); one more closes the longest-waiting of them. */
   NET_MAX_UNJOINED_CONNS: 8,
