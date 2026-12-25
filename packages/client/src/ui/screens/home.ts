@@ -31,6 +31,8 @@ export interface HomeDeps {
   soundControls?: HTMLElement;
 }
 
+const PENCIL = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/></svg>`;
+
 export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen {
   const el = document.createElement("div");
   el.className = "home hidden";
@@ -38,12 +40,18 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     <h1 class="home-title">SPLASH <span>SUMO</span></h1>
     <div class="turntable" role="slider" tabindex="0" aria-label="Rotate fighter" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></div>
     <div class="home-fighter">
-      <span class="turn-hint">Drag to rotate</span>
-      <button class="chip nick-chip" type="button"><span class="nick-text"></span></button>
-      <input class="nick-input hidden" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nickname" />
+      <span class="hf-name"></span><span class="hf-lv hidden"></span>
       <button class="chip change-chip" type="button">Change fighter</button>
     </div>
-    <div class="home-top"><button class="profile-btn" type="button" aria-label="Open your profile"><span class="pb-initial" aria-hidden="true"></span><span>Profile</span><span class="pb-lv hidden"></span><span class="pb-badge"></span></button></div>
+    <div class="home-top"><div class="profile-bar">
+      <button class="profile-btn" type="button"></button>
+      <span class="pb-initial" aria-hidden="true"></span>
+      <span class="pb-nick" aria-hidden="true"></span>
+      <button class="nick-edit" type="button" aria-label="Edit nickname">${PENCIL}</button>
+      <input class="nick-input hidden" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nickname" />
+      <span class="pb-lv hidden" aria-hidden="true"></span>
+      <span class="pb-badge" aria-hidden="true"></span>
+    </div></div>
     <div class="home-menu">
       <button class="btn primary quick" type="button">Quick Play</button>
       <button class="btn ghost goals-btn hidden" type="button"><span>Daily goals</span> <span class="goals-count"></span><span class="fw-pill hidden">First win ×2</span></button>
@@ -53,8 +61,11 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   root.appendChild(el);
 
   const q = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!;
-  const nickChip = q<HTMLButtonElement>(".nick-chip");
-  const nickText = q<HTMLSpanElement>(".nick-text");
+  const heroName = q<HTMLSpanElement>(".hf-name");
+  const heroLv = q<HTMLSpanElement>(".hf-lv");
+  const profileBtn = q<HTMLButtonElement>(".profile-btn");
+  const nickEdit = q<HTMLButtonElement>(".nick-edit");
+  const pbNick = q<HTMLSpanElement>(".pb-nick");
   const nickInput = q<HTMLInputElement>(".nick-input");
   const pbInitial = q<HTMLSpanElement>(".pb-initial");
   const pbBadge = q<HTMLSpanElement>(".pb-badge");
@@ -126,8 +137,10 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
 
   function refresh() {
     const p = deps.getProfile();
-    const lv = progress ? ` · Lv ${levelFromXp(progress.fighters[p.equippedFighter]?.totalXp ?? 0, HERO_LEVEL_CAP).level}` : "";
-    nickText.textContent = `${p.nickname} · ${fighterName()}${lv}`;
+    heroName.textContent = fighterName();
+    heroLv.textContent = progress ? `Lv ${levelFromXp(progress.fighters[p.equippedFighter]?.totalXp ?? 0, HERO_LEVEL_CAP).level}` : "";
+    heroLv.classList.toggle("hidden", !progress);
+    pbNick.textContent = p.nickname;
     pbLv.textContent = progress ? `Lv ${levelFromXp(progress.totalXp, PLAYER_LEVEL_CAP).level}` : "";
     pbLv.classList.toggle("hidden", !progress);
     goalsBtn.classList.toggle("hidden", !progress || !daily);
@@ -137,6 +150,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     const badge = deps.accountBadge();
     pbBadge.textContent = badge;
     pbBadge.classList.toggle("hidden", !badge);
+    profileBtn.setAttribute("aria-label", ["Open your profile", p.nickname, pbLv.textContent, badge].filter(Boolean).join(", "));
     if (!el.classList.contains("hidden") && p.equippedFighter !== shownFighter) {
       shownFighter = p.equippedFighter;
       gesture.stop();
@@ -151,14 +165,16 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     const p = deps.getProfile();
     const nickname = sanitizeNickname(nickInput.value);
     nickInput.classList.add("hidden");
-    nickChip.classList.remove("hidden");
+    pbNick.classList.remove("hidden");
+    nickEdit.classList.remove("hidden");
     if (nickname !== p.nickname) deps.setProfile({ ...p, nickname });
     refresh();
   }
 
-  nickChip.addEventListener("click", () => {
+  nickEdit.addEventListener("click", () => {
     nickInput.value = deps.getProfile().nickname;
-    nickChip.classList.add("hidden");
+    pbNick.classList.add("hidden");
+    nickEdit.classList.add("hidden");
     nickInput.classList.remove("hidden");
     nickInput.focus();
     nickInput.select();
@@ -171,7 +187,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   q<HTMLButtonElement>(".inv").addEventListener("click", () => deps.onInventory());
   goalsBtn.addEventListener("click", () => deps.onDailyGoals());
   q<HTMLButtonElement>(".friends").addEventListener("click", () => deps.onFriends());
-  q<HTMLButtonElement>(".profile-btn").addEventListener("click", () => deps.onProfile());
+  profileBtn.addEventListener("click", () => deps.onProfile());
   q<HTMLButtonElement>(".quick").addEventListener("click", () => deps.onQuickPlay());
 
   return {
