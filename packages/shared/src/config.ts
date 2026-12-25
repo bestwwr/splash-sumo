@@ -151,6 +151,8 @@ const BASE = {
   BOT_THREAT: {
     SLAM: { MULT: 3, MARGIN: 0.5, MIN_HORIZON_S: 0.3 },
     DASH: { MULT: 2, MARGIN: 0.3, MIN_HORIZON_S: 0.2 },
+    /** MARGIN: meters outside the fan that still cost something. */
+    SPRAY: { MULT: 3, MARGIN: 0.3, MIN_HORIZON_S: 0.2 },
     ERUPTION: { MULT: 2, MARGIN: 0.4, MIN_HORIZON_S: 0.2 },
     ROCK: { MULT: 1.5, MARGIN: 0.3, MIN_HORIZON_S: 0.1 },
   },
@@ -171,6 +173,8 @@ const BASE = {
     DASH_ALIGN_MIN: 0.3,
     /** Dash target preference: alignment − this × distance. */
     DASH_DIST_PENALTY: 0.1,
+    /** Pardon Me when a target is inside the fan, with its reach + offset. */
+    SPRAY_REACH_OFFSET: { sloppy: 0.5, aimed: -0.1 },
     /** Sloppy shell: any opponent this close. */
     SHELL_SLOPPY_M: 1.2,
     /** Aimed shell: an opponent closing faster than CLOSING_MIN within CHARGE_M (+ closing × reaction). */

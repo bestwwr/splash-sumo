@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { BotController } from "../src/bots/bot";
 import { pickBotSetup } from "../src/bots/names";
+import { predict } from "../src/bots/scoring";
 import { CHARACTER_IDS, CHARACTERS } from "../src/characters";
 import { CONFIG } from "../src/config";
+import { applyMovement } from "../src/physics";
 import { parseClientMsg } from "../src/protocol";
 import { createMatch, step } from "../src/simulation";
 import { applySnap, encodeSnap } from "../src/snapshot";
@@ -154,6 +157,78 @@ describe("slippery feet", () => {
     const seen = applySnap(slider(0), encodeSnap(s, null, []));
     expect(seen.players[0]!.slipMs).toBe(700);
     expect(applySnap(seen, encodeSnap(slider(0), null, [])).players[0]!.slipMs).toBe(0);
+  });
+});
+
+describe("bots and Pardon Me", () => {
+  const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+  it("Hard turns its back on a rival in front of it and hits", () => {
+    for (const seed of SEEDS) {
+      const bot = new BotController("h", "hard", seed);
+      let s = arena(hush(), makePlayer("r", 1.3, 0));
+      const events: SimEvent[] = [];
+      for (let i = 1; i < 30; i++) {
+        const r = step(s, { h: bot.input(s, i) });
+        s = r.state;
+        events.push(...r.events);
+      }
+      expect(spray(events)).toMatchObject({ hitIds: ["r"] });
+    }
+  });
+
+  it("Easy and Medium use it only on someone behind them", () => {
+    for (const level of ["easy", "medium"] as const) {
+      let presses = 0;
+      for (const seed of SEEDS) {
+        const bot = new BotController("h", level, seed);
+        for (let i = 0; i < 90; i++) {
+          // The same moment again and again: nobody within reach, then someone all around.
+          const crowd = i < 45 ? [makePlayer("r", 3.5, 0)] : [0, 60, 120, 180, 240, 300].map((deg) => behind(`r${deg}`, 1.3, deg));
+          const s = arena(hush(), ...crowd);
+          s.timeMs = i * 100;
+          const { skill } = bot.input(s, i + 1);
+          if (skill) presses++;
+          if (i < 45) expect(skill).toBe(false);
+        }
+      }
+      expect(presses).toBeGreaterThan(0);
+    }
+  });
+
+  it("nobody wastes it on a rival who is shelled or already slipping", () => {
+    const shell = { character: "turtle", skillPhase: SkillPhase.ACTIVE, skillPhaseMs: 1e6 } as const;
+    for (const rival of [shell, { slipMs: 1e6 }]) {
+      const bot = new BotController("h", "hard", 1);
+      for (let i = 0; i < 60; i++) {
+        const s = arena(hush(), makePlayer("r", 1.3, 0, rival));
+        s.timeMs = i * 100;
+        expect(bot.input(s, i + 1).skill).toBe(false);
+      }
+    }
+  });
+
+  it("Hard often gets out in time over the side of a marked fan", () => {
+    let hits = 0;
+    let out = 0;
+    for (const seed of SEEDS) for (const side of [1, -1]) {
+      const bot = new BotController("r", "hard", seed);
+      let s = arena(hush({ skillPhase: SkillPhase.WINDUP, skillPhaseMs: CONFIG.SPRAY_WINDUP_MS }), behind("r", 1.3, 30 * side));
+      for (let i = 1; s.players[0]!.skillPhase === SkillPhase.WINDUP; i++) s = step(s, { r: bot.input(s, i) }).state;
+      const r = s.players[1]!;
+      if (r.slipMs > 0) hits++;
+      else if (Math.abs(r.z) > Math.abs(r.x)) out++;
+    }
+    expect(hits + out).toBe(20);
+    expect(out).toBeGreaterThan(5);
+  });
+
+  it("bots know how far slippery feet will carry them", () => {
+    const p = makePlayer("r", 0, 0, { character: "monkey", vx: 6, slipMs: 1000 });
+    const guess = predict(p, 0, 1, 0.5);
+    for (let i = 0; i < 15; i++) applyMovement(p, steer(0, 1), CONFIG.TICK_MS);
+    expect(guess.x).toBeCloseTo(p.x, 0.5);
+    expect(guess.x).toBeGreaterThan(1.3);
   });
 });
 
