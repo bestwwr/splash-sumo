@@ -47,7 +47,7 @@ Decisions made while building, per SPEC §0. Spec-level decision records (D1–D
 ### D-SQP-1 · Utility-AI bots (Easy / Medium / Hard)
 - Code: `packages/shared/src/bots/` (`bot.ts` controller, `scoring.ts` direction scoring, `names.ts`). Pure and deterministic: each `BotController` has its own seeded `RngState`.
 - Every `BOT_THINK_MS` (100 ms) a bot scores 16 directions + "stand still" and picks the best after adding uniform noise `[0, BOT_NOISE)`. The decision is queued and takes effect `BOT_REACTION_MS` later (600 / 300 / 120 ms); each tick the bot outputs the active decision. Skill presses (and spirit rock throws) are one-tick rising edges.
-- Score = floor safety on the predicted path (7 samples over 0.8 s using the real steering model incl. current knockback; once a sample loses support the rest of the path counts as fallen) + distance from the edge (capped) − distance from the safe-floor centroid + pressure (aim for the spot behind an opponent who is near an edge, so the shove pushes them into it) + chase − threats (slam wind-up ring — a path through the rooted elephant counts as blocked — dash line, eruption circles in phase 1, incoming rocks).
+- Score = floor safety on the predicted path (7 samples over 0.8 s using the real steering model incl. current knockback; once a sample loses support the rest of the path counts as fallen) + distance from the edge (capped) − distance from the safe-floor centroid + pressure (aim for the spot behind an opponent who is near an edge, so the shove pushes them into it; Medium and Hard pull harder toward one with slippery feet) + chase − threats (slam wind-up ring — a path through the rooted elephant counts as blocked — dash line, eruption circles in phase 1, incoming rocks).
 - "Edge" is derived from the tiles, not the arena radius: distance to the nearest missing neighbor cell, SINKING/GONE tile, or warned tile that sinks within the bot's `warnSenseMs`. A larger `warnSenseMs` makes a bot both avoid warnings earlier and treat opponents near warning tiles as "near the edge" (Hard's baiting onto warning tiles).
 - Skills: Easy uses sloppy triggers at 8% per think; Medium uses "opponent in range" (current positions) at 50%; Hard times them and leads targets (slam only when a target is near an edge or two are in range and its own tile stays solid through the wind-up; dash only to push a near-edge target toward its hole, or to jump a sinking tile; shell against chargers, wind-ups, dashes, eruption circles and rocks, and only on floor that lasts the shell).
 - Dead bots play their ember spirit: aim at the living player in range who is nearest the edge, throw when the rock is ready.
@@ -65,6 +65,7 @@ Chosen tuning (`config.ts`; shared bot constants such as threat multipliers and 
 | edge / edgeCap | 1 / 1.5 m | 1.4 / 2.5 m | 1.8 / 3 m |
 | center | 0.05 | 0.25 | 0.2 |
 | pressure / chase | 0.3 / 0.25 | 1.2 / 0.35 | 3 / 0.4 |
+| slipPressure (× pressure) | 1 | 2 | 2 |
 | threat / threatLead | 0 / 0 | 1.5 / 0 | 4 / 1 |
 | wander / inertia | 0.6 / 0.2 | 0 / 0.25 | 0 / 0.25 |
 | skill timing / stick speed | sloppy / 0.7 | in range / 1 | timed + lead / 1 |
@@ -121,7 +122,9 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 
 - **Chosen:** `SLIP_MS` 1000. The longer slip changed her share by 1.3 points at most, which is within chance, and it is more annoying for the one who slips.
 - **Room to spare:** even a much stronger spray (300 degrees, 2.5 m, 1.5 s, nobody avoids it) keeps her below the best of the others: 28.4 / 33.3%, 18.8 / 41.5%, 10.9 / 43.5%.
-- **Still open:** the skill hardly helps a bot win, and with Hard bots she is the weakest of the four. Bots do not chase a slipping rival on purpose. People may get more out of it: decide from a playtest.
+- **Bots and a slipping rival:** Medium and Hard pull twice as hard toward a rival who slips near an edge or hole (`slipPressure`). Easy does not. Matches in which nobody slips play out exactly as before.
+- **It does not change her results:** in the same matches as above she wins 18.3% on Medium and 11.7% on Hard, and the best of the others 41.7% on both. Pulling 4 or 8 times as hard does not help either. Bots already bump nine in ten of the rivals they spray, but slippery feet alone rarely send anyone over the edge: 2 falls within 2 s of a spray per 100 matches on Medium, 6 on Hard.
+- **Still open:** how to make the skill worth more. People may get more out of it than bots do.
 - **Check:** `test/sim/pardonMe.sim.test.ts` (`pnpm --filter @splash-sumo/shared sim`) fails if she passes the best of the others.
 
 ## Online multiplayer
