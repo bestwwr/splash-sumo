@@ -6,3 +6,60 @@
 .pl-you, .pl-safe { padding: 3px 6px; border-radius: 7px; background: #171528; color: #fff; }
 .pl-you { background: #fff; color: #171528; }
 .pl-you + .pl-safe:not([hidden]) { margin-left: 3px; }
+
+/* Turquoise is the player's team, coral the rivals. The team that pushes changes after the first round. */
+.pl-signs { --us: #5ff3ea; --them: #ff8a75; --push: var(--us); --stop: var(--them); position: absolute; inset: 0; pointer-events: none !important; }
+.pl-signs[data-role="guard"] { --push: var(--them); --stop: var(--us); }
+
+.pl-top {
+  position: absolute;
+  top: calc(8px + var(--safe-t));
+  left: calc(8px + var(--safe-l));
+  right: calc(8px + var(--safe-r));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.pl-bar, .pl-count { display: flex; align-items: center; border: 2px solid #5a5272; border-radius: 14px; background: rgba(23, 21, 40, 0.93); }
+.pl-bar { gap: 8px; max-width: 100%; padding: 4px 18px 4px 5px; }
+.pl-role { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 7px; border-radius: 9px; background: #1b5a60; color: var(--us); font-size: 15px; font-weight: 900; line-height: 1; letter-spacing: 0.06em; }
+.pl-signs[data-role="push"] .pl-role .pl-brake, .pl-signs[data-role="guard"] .pl-role .pl-arrow { display: none; }
+.pl-time { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; line-height: 1; }
+.pl-time b { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pl-time.last { color: var(--lava-hot); }
+.pl-time small { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; }
+
+.pl-course { position: relative; flex: 0 1 134px; width: 134px; height: 6px; margin: 0 8px 0 6px; border-radius: 3px; background: #4a4460; }
+.pl-course::after { content: ""; position: absolute; top: -4px; right: -10px; width: 10px; height: 10px; border: 2px solid #d9813d; border-radius: 50%; background: #171528; } /* the drain */
+.pl-way, .pl-duck { position: absolute; inset: 0; border-radius: 3px; }
+.pl-way { background: var(--push); transform: scaleX(var(--at)); transform-origin: left; }
+.pl-duck { z-index: 1; transform: translateX(calc(var(--at) * 100%)); }
+.pl-duck::before { content: ""; position: absolute; top: -6px; left: -9px; width: 14px; height: 14px; border: 2px solid #171528; border-radius: 50%; background: #ffd23f; }
+.pl-duck::after { content: ""; position: absolute; top: 0; left: 6px; border: 3.5px solid transparent; border-left: 6px solid #ff8c1a; border-right: 0; } /* its beak */
+
+.pl-count { gap: 5px; padding: 6px 10px; border-color: #8a81a6; border-radius: 12px; }
+.pl-count[hidden] { visibility: hidden; } /* it keeps its place, so that nothing jumps */
+.pl-slot { width: 18px; height: 18px; background: radial-gradient(circle, #6d6587 2.5px, transparent 3px); }
+.pl-slot.on { background: none; }
+.pl-slot:not(.on) svg { display: none; }
+.pl-gap { width: 2px; height: 20px; margin: 0 4px; background: #5a5272; }
+.pl-arrow, .pl-brake { display: block; width: 18px; height: 18px; }
+.pl-arrow path { fill: none; stroke: var(--push); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.pl-brake rect { fill: var(--stop); }
+.pl-brake path { stroke: #171528; stroke-width: 2.4; stroke-linecap: round; }
+
+.pl-hint { top: calc(105px + var(--safe-t)); padding: 6px 14px; font-size: 14px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); text-align: center; text-wrap: balance; white-space: normal; }
+.pl-hint[hidden] { display: none; }
+
+/* The path leads to the right here, as in camera.ts. */
+@media (min-aspect-ratio: 1/1) {
+  .pl-top { flex-direction: row; justify-content: center; gap: 8px; }
+  .pl-arrow { transform: rotate(90deg); }
+  .pl-hint { top: auto; bottom: calc(8px + var(--safe-b)); }
+}
+
+/* While the player is out, the skill button counts the seconds. */
+.pl-out .skill-btn { opacity: 0.85; }
+.pl-out .skill-label { font-size: 38px; line-height: 1; }
+.pl-out .skill-label::before { content: "BACK IN"; display: block; margin-bottom: 2px; font-size: 10px; }

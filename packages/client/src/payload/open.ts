@@ -7,16 +7,17 @@ import { prefersReducedMotion } from "../ui/resultsMotion";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
 import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
+import { backIn, createSigns } from "./signs";
 import { createSoloMatches, YOU } from "./solo";
 import { createStage } from "./stage";
 import { createTags } from "./tags";
 import { createTub } from "./tub";
 import "./signs.css";
 
-/** Room for the clock above the map and for the thumbs below it, in screen points. */
-const WHOLE_MAP = { upright: { left: 8, right: 8, top: 96, bottom: 170 }, sideways: { left: 24, right: 24, top: 52, bottom: 90 } };
+/** Room for the signs above the map and for the thumbs below it, in screen points. */
+const WHOLE_MAP = { upright: { left: 8, right: 8, top: 138, bottom: 170 }, sideways: { left: 24, right: 24, top: 60, bottom: 90 } };
 /** The same around the tub and the player when the camera is close. */
-const CLOSE = { upright: { left: 12, right: 12, top: 120, bottom: 170 }, sideways: { left: 70, right: 70, top: 62, bottom: 26 } };
+const CLOSE = { upright: { left: 12, right: 12, top: 138, bottom: 170 }, sideways: { left: 70, right: 70, top: 62, bottom: 30 } };
 const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
 
 export interface PayloadPage {
@@ -37,7 +38,8 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   const tub = createTub();
   stage.scene.add(tub.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
-  const showTags = createTags(ui);
+  const showSigns = createSigns(ui);
+  const showTags = createTags(ui); // behind the signs
   const showCountdown = createCountdown(ui);
   controls.setEnabled(true);
 
@@ -71,6 +73,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     stage.floor.update(round.tiles, round.timeMs + sinceEnd);
     tub.place(round.tubAt);
     fighters.update(match, now / 1000, ms / 1000);
+    showSigns(match);
     showCountdown(matches.countdown());
     controls.setSkillState(skillState(match));
     stage.look(view, shoot(match, ms / 1000));
@@ -88,13 +91,17 @@ function clearOfNotch({ left, right, top, bottom }: Margins): Margins {
   return { left: left + covered("l"), right: right + covered("r"), top: top + covered("t"), bottom: bottom + covered("b") };
 }
 
-/** The skill button is lit when the skill can be used and, as in today's game, also in the countdown. */
-export function skillState({ phase, round }: PayloadMatch): SkillButtonState {
+/**
+ * The skill button is lit when the skill can be used and, as in today's game, also in the countdown. While the
+ * player is out, it counts the seconds until they come back.
+ */
+export function skillState(match: PayloadMatch): SkillButtonState {
+  const { phase, round } = match;
   const me = round.players.find((p) => p.id === YOU)!;
   const skill = SKILL_OF[me.character];
   const canAct = phase === "round" && me.alive && me.fallingMs < 0 && !isProtected(me, round.timeMs);
   return {
-    label: SKILL_INFO[skill].name,
+    label: backIn(match) > 0 ? String(backIn(match)) : SKILL_INFO[skill].name,
     cooldownFrac: me.skillCooldownMs / cooldownOf(skill),
     ready: canAct && me.skillCooldownMs <= 0 && me.skillPhase === SkillPhase.NONE,
   };

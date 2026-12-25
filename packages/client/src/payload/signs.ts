@@ -1,0 +1,106 @@
+/**
+ * The signs at the top of the screen: push or guard, the clock, how far the tub has come, and who stands at it.
+ * As on the floor, turquoise is the player's team and coral the rivals. The shapes say the rest: an arrow pushes
+ * the tub, a brake stops it. Nothing here moves by itself, blinks or fades.
+ */
+import { countAtTub, PAYLOAD, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { YOU } from "./solo";
+
+const ARROW = '<svg class="pl-arrow" viewBox="0 0 16 16"><path d="M3 11l5-6 5 6"/></svg>';
+const BRAKE = '<svg class="pl-brake" viewBox="0 0 16 16"><rect x="2" y="1.5" width="12" height="13" rx="3"/><path d="M6 11l4-6"/></svg>';
+const slots = (symbol: string) => `<i class="pl-slot">${symbol}</i>`.repeat(3);
+
+/** For so long, the line of help stays at the start of a round (ms). */
+const FIRST_HELP_MS = 3000;
+/** From here on, it soon matters who is at the tub when the time is up. */
+const LAST_SECONDS = 10;
+
+export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
+  const layer = document.createElement("div");
+  layer.className = "pl-signs";
+  layer.innerHTML = `
+    <div class="pl-top">
+      <div class="pl-bar">
+        <b class="pl-role">${ARROW}${BRAKE}<span></span></b>
+        <span class="pl-time"><b></b><small></small></span>
+        <span class="pl-course"><i class="pl-way"></i><i class="pl-duck"></i></span>
+      </div>
+      <div class="pl-count">${slots(ARROW)}<i class="pl-gap"></i>${slots(BRAKE)}</div>
+    </div>
+    <div class="help-line pl-hint"></div>`;
+  ui.prepend(layer); // behind the buttons
+  const find = (what: string) => layer.querySelector<HTMLElement>(what)!;
+  const role = find(".pl-role span");
+  const time = find(".pl-time");
+  const clock = find(".pl-time b");
+  const part = find(".pl-time small");
+  const course = find(".pl-course");
+  const count = find(".pl-count");
+  const hint = find(".pl-hint");
+  const slotsOfCount = [...count.querySelectorAll(".pl-slot")];
+
+  return (match) => {
+    const { phase, round } = match;
+    const push = isPushing(match);
+    ui.classList.toggle("pl-out", backIn(match) > 0);
+    layer.dataset.role = push ? "push" : "guard";
+    write(role, push ? "PUSH" : "GUARD");
+    const seconds = secondsLeft(match);
+    write(clock, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`);
+    time.classList.toggle("last", seconds <= LAST_SECONDS);
+    write(part, partOf(match));
+    course.style.setProperty("--at", (round.tubAt / PAYLOAD.PATH_LENGTH).toFixed(3));
+
+    count.hidden = phase !== "round";
+    const there = countAtTub(round);
+    slotsOfCount.forEach((slot, i) => slot.classList.toggle("on", i < 3 ? i < there.pushers : i - 3 < there.defenders));
+
+    const help = hintOf(match);
+    write(hint, help);
+    hint.hidden = !help;
+  };
+}
+
+function write(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function isPushing({ round }: PayloadMatch): boolean {
+  return round.players.find((p) => p.id === YOU)!.team === round.pushing;
+}
+
+const isExtraTime = ({ pusherAtMs }: PayloadMatch) => pusherAtMs >= PAYLOAD.ROUND_MS;
+
+/** In the second round: what the first team reached. */
+const markOf = ({ phase, results: [first] }: PayloadMatch) => (phase === "break" ? undefined : first);
+
+/** How many seconds are left. In extra time they count down once more, from 10. */
+function secondsLeft(match: PayloadMatch): number {
+  const mark = markOf(match);
+  const limit = isExtraTime(match) ? PAYLOAD.ROUND_MS + PAYLOAD.EXTRA_MS : PAYLOAD.ROUND_MS;
+  const end = mark?.home ? Math.min(mark.seconds * 1000, limit) : limit;
+  return Math.ceil((end - match.round.timeMs) / 1000);
+}
+
+const partOf = (match: PayloadMatch) => (isExtraTime(match) ? "EXTRA TIME" : markOf(match) ? "ROUND 2" : "ROUND 1");
+
+/** While the player is out: how many seconds until they come back, 3, 2 or 1. Otherwise 0. */
+export function backIn({ phase, round }: PayloadMatch): number {
+  const me = round.players.find((p) => p.id === YOU)!;
+  if (phase !== "round" || me.alive) return 0;
+  return Math.ceil((me.eliminatedAtMs + PAYLOAD.OUT_MS - round.timeMs) / 1000);
+}
+
+/** One short line of help at the start, and at the end, where it matters who is at the tub when the time is up. */
+function hintOf(match: PayloadMatch): string {
+  const { phase, round } = match;
+  if (phase !== "round") return "";
+  const push = isPushing(match);
+  if (round.timeMs < FIRST_HELP_MS) return push ? "Stand by the tub to push it" : "Stand by the tub to stop it";
+  if (isExtraTime(match)) return push ? "Extra time! Stay by the tub!" : "Extra time! Get them off the tub!";
+  if (secondsLeft(match) > LAST_SECONDS) return "";
+  // Who chases a time below 60 seconds gets no extra time.
+  const mark = markOf(match);
+  if (mark?.home && mark.seconds * 1000 < PAYLOAD.ROUND_MS) return "";
+  return push ? "Be at the tub at 0:00 for extra time!" : "Get them off the tub before 0:00!";
+}
