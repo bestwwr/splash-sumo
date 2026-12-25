@@ -91,8 +91,8 @@ interface Member {
   nickname: string;
   character: CharacterId;
   conn: ConnId | null;
-  /** When the socket dropped; -Infinity if the player left for good. */
-  disconnectedAt: number;
+  /** Pressed Leave during a match or its results: this seat is not given back while the match runs. */
+  left: boolean;
   input: PlayerInput;
   lastSeq: number;
   lastMsgAt: number;
@@ -119,6 +119,8 @@ export class RoomLogic {
   private readonly conns = new Map<ConnId, ConnState>();
   /** Starts at construction (a never-joined room dies too); cleared on join, restarted when the last human leaves. */
   private emptySince: number | null;
+  /** When a player last dropped out without pressing Leave: they may come back, so an empty room waits longer. */
+  private lastDropAt = -Infinity;
   /** Last message from a seated player; bounds the life of idle LOBBY/RESULTS rooms. */
   private lastActivityAt: number;
 
@@ -155,16 +157,11 @@ export class RoomLogic {
   }
 
   needsTicking(): boolean {
-    return (
-      this.phase === Phase.COUNTDOWN ||
-      this.phase === Phase.PLAYING ||
-      this.emptySince !== null ||
-      this.members.some((m) => m.conn === null && Number.isFinite(m.disconnectedAt))
-    );
+    return this.phase === Phase.COUNTDOWN || this.phase === Phase.PLAYING;
   }
 
   isDead(nowMs: number): boolean {
-    if (this.emptySince !== null && nowMs - this.emptySince >= CONFIG.NET_EMPTY_ROOM_MS) return true;
+    if (this.emptySince !== null && nowMs - this.emptySince >= CONFIG.NET_EMPTY_ROOM_MS && nowMs - this.lastDropAt >= CONFIG.NET_AWAY_ROOM_MS) return true;
     const idlePhase = this.phase === Phase.LOBBY || this.phase === Phase.RESULTS;
     return idlePhase && nowMs - this.lastActivityAt >= CONFIG.NET_IDLE_ROOM_MS;
   }
@@ -431,17 +428,14 @@ export class RoomLogic {
         const old = m.conn;
         this.conns.delete(old);
         out.push({ close: old, code: "REPLACED" });
-      } else if (
-        (this.phase === Phase.COUNTDOWN || this.phase === Phase.PLAYING) &&
-        nowMs - m.disconnectedAt >= CONFIG.NET_RECONNECT_MS
-      ) {
+      } else if (m.left && (this.phase === Phase.COUNTDOWN || this.phase === Phase.PLAYING)) {
         this.conns.delete(conn);
         return [{ close: conn, code: "IN_PROGRESS" }];
       }
       m.conn = conn;
       m.input = { seq: 0, dirX: 0, dirZ: 0, skill: false };
       m.bot = null;
-      m.disconnectedAt = 0;
+      m.left = false;
       m.lastSeq = -1;
       m.lastMsgAt = nowMs;
       // Client seq may restart; bot driving never advanced it, so clear any stale value.
@@ -463,7 +457,7 @@ export class RoomLogic {
         nickname,
         character,
         conn,
-        disconnectedAt: 0,
+        left: false,
         input: { seq: 0, dirX: 0, dirZ: 0, skill: false },
         lastSeq: -1,
         lastMsgAt: nowMs,
@@ -506,11 +500,12 @@ export class RoomLogic {
     if (this.phase === Phase.LOBBY) {
       this.members.splice(this.members.indexOf(m), 1);
     } else {
-      m.disconnectedAt = forever ? -Infinity : nowMs;
+      m.left = forever;
       if (this.state && this.phase !== Phase.RESULTS && !m.bot) {
         m.bot = new BotController(m.id, this.difficulty, (this.deps.randomSeed() ^ 0x9e3779b9) >>> 0);
       }
     }
+    if (!forever) this.lastDropAt = nowMs;
     if (!this.members.some((x) => x.conn !== null)) this.emptySince = nowMs;
     return [this.lobbyMsg()];
   }

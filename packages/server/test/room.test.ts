@@ -188,19 +188,19 @@ describe("match", () => {
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(0);
   });
 
-  it("reconnects within 15s with same id; after 15s IN_PROGRESS", () => {
+  it("gives the same place back for the whole match, but not after Leave", () => {
     const h = startedRoom(2);
     h.run(3100);
     h.room.disconnect("c1", h.now());
-    h.run(10_000);
+    h.run(20_000);
+    expect(snaps(h.run(100)).pop()!.phase).toBe(Phase.PLAYING);
     const out = h.join("c9", "tok1");
     expect(msgsTo(out, "c9", "welcome")).toEqual([{ t: "welcome", you: "p1", code: "ABCD" }]);
     expect(lastLobby(out)!.members.find((m) => m.id === "p1")!.connected).toBe(true);
     h.send("c9", { t: "in", seq: 1, dirX: 1, dirZ: 0, skill: false });
     expect(snaps(h.run(300)).pop()!.players[0]!.lastProcessedSeq).toBe(1);
 
-    h.room.disconnect("c9", h.now());
-    h.run(15_000);
+    h.send("c9", { t: "leave" });
     expect(closes(h.join("c10", "tok1"))).toEqual([{ close: "c10", code: "IN_PROGRESS" }]);
   });
 
@@ -291,22 +291,38 @@ describe("fix round 1", () => {
 
   it("a room nobody ever joined dies after 30s", () => {
     const h = makeRoom();
-    expect(h.room.needsTicking()).toBe(true);
+    expect(h.room.needsTicking()).toBe(false);
     expect(h.room.isDead(29_999)).toBe(false);
     expect(h.room.isDead(30_000)).toBe(true);
   });
 });
 
 describe("empty room", () => {
-  it("is dead exactly 30s after the last human leaves", () => {
+  it("is dead exactly 30s after everybody pressed Leave", () => {
     const h = makeRoom();
     h.join("c1", "tok1");
     expect(h.room.isDead(CONFIG.NET_IDLE_ROOM_MS - 1)).toBe(false);
     const t = h.now();
-    h.room.disconnect("c1", t);
-    expect(h.room.needsTicking()).toBe(true);
+    h.send("c1", { t: "leave" });
+    expect(h.room.needsTicking()).toBe(false);
     expect(h.room.isDead(t + 29_999)).toBe(false);
     expect(h.room.isDead(t + 30_000)).toBe(true);
+  });
+
+  it("waits 5 minutes for a player whose connection dropped, also when a friend came and left meanwhile", () => {
+    const h = makeRoom();
+    h.join("c1", "tok1");
+    h.room.disconnect("c1", h.now()); // the maker is in another app, sending the link
+    expect(h.room.isDead(CONFIG.NET_AWAY_ROOM_MS - 1)).toBe(false);
+    expect(h.room.isDead(CONFIG.NET_AWAY_ROOM_MS)).toBe(true);
+    h.advance(60_000);
+    expect(closes(h.join("c2", "tok2"))).toEqual([]);
+    h.send("c2", { t: "leave" });
+    expect(h.room.isDead(CONFIG.NET_AWAY_ROOM_MS - 1)).toBe(false);
+    h.advance(60_000);
+    const l = lastLobby(h.join("c3", "tok1"))!;
+    expect(l.members).toHaveLength(1);
+    expect(h.room.isDead(CONFIG.NET_AWAY_ROOM_MS)).toBe(false);
   });
 });
 

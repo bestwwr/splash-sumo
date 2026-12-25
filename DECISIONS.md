@@ -179,6 +179,14 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
   Median prediction error vs the server: 0.08 m with stalls (0.02 m without).
 - **Cost if wrong:** brief rubber-banding when you're shoved or walk into someone, since those come from the server about one round trip later. Turn it off with the flag.
 
+### D-NET-REJOIN: a player who is away for a moment keeps their place (2026-12-25)
+- **Before:** a dropped player lost their place after 15 s, although a bot kept playing it. A room with nobody connected closed after 30 s, so a room maker who went to another app to send the link could come back to a dead link.
+- **Place in a match:** it can be taken back for as long as the match runs. Not after Leave.
+- **Empty room:** it waits 5 minutes for somebody whose connection dropped (`NET_AWAY_ROOM_MS`). After Leave, or when nobody ever joined, it still closes after 30 s. An empty room no longer runs the 30-per-second timer, only the check every 10 s, so it can close up to 10 s late.
+- **The player's page:** it keeps trying for 30 s while the player looks at it (`NET_REJOIN_TRY_MS`), and does not give up in the background. It tries at once when the player comes back to the page or the phone is back online.
+- **How the empty room stays in memory:** it wakes itself up every 30 s with an alarm. Without connections Cloudflare may drop a room from memory after about 70 s. Its docs say a running timer prevents that for 15 minutes, but on a local server the room was gone after 100 to 112 s.
+- **Cost if wrong:** each abandoned room stays in memory up to 5 minutes instead of 30 s, with about 10 alarms. Lower the two numbers in `config.ts`.
+
 ## Accounts v2 (2026-11-21 → 2026-12-01)
 
 ### D-ACC-1 (v2): accounts without a login wall

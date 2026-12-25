@@ -173,7 +173,7 @@ The lag report is the trigger I'd set in advance for building prediction: I defe
 - **One rulebook for phone and server:** the game logic is a single shared package with no randomness or clocks hidden inside, so the server and every phone compute the same match from the same inputs.
 - **Every tuning number lives in one file** (`config.ts`), so balance changes are one-line, reviewable edits.
 - **Independent review:** each task was checked by a separate reviewer against the spec. Issues found in review (examples: a reconnecting player got a stale screen, a silent background tab kept steering its fighter) were fixed before merge.
-- **Resilience built in:** reconnect within 15 s keeps your seat (a bot drives it meanwhile), spam protection on the server, rooms clean themselves up, and solo mode keeps working even if the server is down.
+- **Resilience built in:** a dropped player keeps their seat for the whole match (a bot drives it meanwhile), spam protection on the server, rooms clean themselves up, and solo mode keeps working even if the server is down.
 
 ---
 

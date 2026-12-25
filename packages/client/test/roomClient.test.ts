@@ -123,6 +123,7 @@ describe("connectRoom", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("sends join on open, forwards messages", () => {
@@ -217,20 +218,87 @@ describe("connectRoom", () => {
     expect(onState).toHaveBeenLastCalledWith("open");
   });
 
-  it("gives up with 'lost' after 15 s of failed retries", () => {
+  const newest = () => FakeWS.instances[FakeWS.instances.length - 1]!;
+  /** The line stays down for this long: every try fails. */
+  const failFor = (ms: number) => {
+    for (let t = 0; t < ms; t += 100) {
+      vi.advanceTimersByTime(100);
+      if (newest().readyState === 0) newest().drop();
+    }
+  };
+  const look = (hidden: boolean) => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  it("keeps trying for 30 s to get back into a room, then gives up with 'lost'", () => {
     const onState = vi.fn();
     connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState });
-    FakeWS.instances[0]!.open();
-    FakeWS.instances[0]!.drop();
-    for (let t = 0; t < 20000; t += 100) {
-      vi.advanceTimersByTime(100);
-      const last = FakeWS.instances[FakeWS.instances.length - 1]!;
-      if (last.readyState === 0) last.drop();
-    }
+    newest().open();
+    newest().drop();
+    failFor(CONFIG.NET_REJOIN_TRY_MS - 1000);
+    expect(onState).toHaveBeenLastCalledWith("reconnecting");
+    failFor(5000);
     expect(onState).toHaveBeenLastCalledWith("lost");
     const n = FakeWS.instances.length;
+    window.dispatchEvent(new Event("online"));
     vi.advanceTimersByTime(30000);
     expect(FakeWS.instances.length).toBe(n);
+  });
+
+  it("gives up on a room it never got into after 15 s", () => {
+    const onState = vi.fn();
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState });
+    newest().drop();
+    failFor(14_000);
+    expect(onState).toHaveBeenLastCalledWith("reconnecting");
+    failFor(5000);
+    expect(onState).toHaveBeenLastCalledWith("lost");
+  });
+
+  it("does not give up while the page is in the background, and tries at once when the player is back", () => {
+    const onState = vi.fn();
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState });
+    newest().open();
+    look(true);
+    newest().drop();
+    failFor(120_000);
+    expect(onState).not.toHaveBeenCalledWith("lost");
+    const n = FakeWS.instances.length;
+    look(false);
+    expect(FakeWS.instances.length).toBe(n + 1);
+    newest().open();
+    expect(onState).toHaveBeenLastCalledWith("open");
+    // looking away and back with a working connection opens nothing new
+    look(true);
+    look(false);
+    vi.advanceTimersByTime(30_000);
+    expect(FakeWS.instances.length).toBe(n + 1);
+  });
+
+  it("tries at once when the phone is back online, never twice at the same time", () => {
+    connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() });
+    newest().open();
+    newest().drop();
+    failFor(8000); // the next try is up to 4 s away now
+    const n = FakeWS.instances.length;
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+    expect(FakeWS.instances.length).toBe(n + 1);
+    newest().open();
+    vi.advanceTimersByTime(30_000);
+    expect(FakeWS.instances.length).toBe(n + 1);
+  });
+
+  it("a closed connection stays closed when the player comes back to the page", () => {
+    const conn = connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState: vi.fn() });
+    newest().open();
+    newest().drop();
+    conn.close();
+    window.dispatchEvent(new Event("online"));
+    look(false);
+    vi.advanceTimersByTime(30_000);
+    expect(FakeWS.instances.length).toBe(1);
   });
 
   it("M4: a socket that never opens is closed after NET_CONNECT_TIMEOUT_MS and goes through reconnect", () => {
