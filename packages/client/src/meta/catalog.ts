@@ -23,6 +23,7 @@ export const SKILL_INFO: Record<SkillId, { name: string; blurb: string }> = {
   slam: { name: "Ground Slam", blurb: "Wind up, then blast everyone within 2 m." },
   dash: { name: "Dash", blurb: `Burst ${CONFIG.DASH_DISTANCE} m forward and hop small gaps. Mis-aim and you splash.` },
   shell: { name: "Shell", blurb: "Hide for 1.5 s. Nothing moves you, and whoever hits you bounces off." },
+  spray: { name: "Pardon Me", blurb: `Spray everyone just behind you. Their feet slide for ${CONFIG.SLIP_MS / 1000} s.` },
 };
 
 export interface ArenaInfo {

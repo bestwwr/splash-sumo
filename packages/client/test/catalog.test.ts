@@ -9,7 +9,7 @@ describe("catalog", () => {
   });
 
   it("describes every skill", () => {
-    expect(Object.keys(SKILL_INFO).sort()).toEqual(["dash", "shell", "slam"]);
+    expect(Object.keys(SKILL_INFO).sort()).toEqual(["dash", "shell", "slam", "spray"]);
     expect(SKILL_INFO.dash.blurb).toContain("3.5 m");
   });
 

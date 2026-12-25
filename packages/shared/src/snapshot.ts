@@ -10,6 +10,8 @@ export interface SnapPlayer {
   alive: boolean;
   fallingMs: number;
   hitStunMs: number;
+  /** Left out when 0. */
+  slipMs?: number;
   skillPhase: Player["skillPhase"];
   skillPhaseMs: number;
   skillCooldownMs: number;
@@ -50,6 +52,7 @@ function snapPlayer(p: Player): SnapPlayer {
     alive: p.alive,
     fallingMs: r3(p.fallingMs),
     hitStunMs: r3(p.hitStunMs),
+    ...(p.slipMs > 0 && { slipMs: r3(p.slipMs) }),
     skillPhase: p.skillPhase,
     skillPhaseMs: r3(p.skillPhaseMs),
     skillCooldownMs: r3(p.skillCooldownMs),
@@ -107,7 +110,7 @@ export function applySnap(base: MatchState, snap: Snap): MatchState {
     timeMs: snap.timeMs,
     phase: snap.phase,
     suddenDeath: snap.suddenDeath,
-    players: base.players.map((p, i) => ({ ...p, ...snap.players[i] })),
+    players: base.players.map((p, i) => ({ ...p, slipMs: 0, ...snap.players[i] })),
     tiles,
     rocks: snap.rocks.map((r) => ({ ...r })),
     eruption: { ...snap.eruption, targets: snap.eruption.targets.map((t) => ({ ...t })) },

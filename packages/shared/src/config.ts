@@ -85,6 +85,15 @@ const BASE = {
   SHELL_COOLDOWN_MS: 10_000,
   /** Multiplier on the full-force reflection a shelled turtle gives attackers. */
   SHELL_REFLECT_MULT: 1.0,
+  /** Pardon Me: a fan behind her, locked on the tap and checked once when the warning ends. */
+  SPRAY_WINDUP_MS: 400,
+  /** Center to center. */
+  SPRAY_REACH: 1.8,
+  SPRAY_ANGLE_DEG: 90,
+  SPRAY_COOLDOWN_MS: 10_000,
+  SLIP_MS: 1000,
+  /** Replaces ACCEL_RATE while slipping. Below KNOCKBACK_DECAY_RATE, walking would slide more than a shove does. */
+  SLIP_ACCEL_RATE: 3.5,
 
   // --- Ember spirits & lava rocks ---
   SPIRIT_RING_RADIUS: 7.2,

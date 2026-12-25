@@ -95,7 +95,8 @@ export function createPlayers(players: Player[], localId: string): PlayersView {
   const group = new THREE.Group();
   const meshes = new Map<string, PlayerMesh>();
   for (const p of players) {
-    const m = buildPlayerMesh(p.character, p.slot, p.id === localId);
+    // PlayerSetup only lets in fighters that players can choose, and those all have a model.
+    const m = buildPlayerMesh(p.character as CharacterId, p.slot, p.id === localId);
     meshes.set(p.id, m);
     group.add(m.root);
   }
