@@ -226,3 +226,9 @@ A second mode, three against three, built in small steps next to today's game.
 - **Skill:** the cooldown stands still while a fighter is out, and goes on when they are back. A button held down through the protected second has to be let go first, so no skill goes off by accident.
 - **Own copy:** `payload/returns.ts` repeats today's few lines about falling and about who gets the credit for a shove. Today's version also handles rocks and the end of a match, and it stays untouched. The tests compare the two.
 - **Cost if wrong:** small. Each of these is one line in `payload/returns.ts` or `payload/round.ts`.
+
+### D-PL-5: the tub counts at once, but rolls and pushes softly
+- **Count:** who is at the tub decides in the same tick. Only the speed needs about 0.3 s to change, so the tub can roll up to 0.2 m further after the last pusher has left.
+- **Body:** nobody can walk or be shoved into the tub. Whoever is in its way slides aside at 1 m/s or less. That is no hit: it does not stun or throw, and nobody gets the credit when that fighter falls later. A fighter exactly in front of the tub is pushed along the path. A dash goes across.
+- **The tub never pushes anyone into the lava:** from its middle to its rim there is only path, along the whole way, and path never breaks.
+- **Cost if wrong:** the tub fits the path with almost no room to spare. A wider tub needs a new drawing in `payload/map.ts`; the tub tests fail until it is there.

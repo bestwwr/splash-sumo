@@ -1,6 +1,6 @@
 /**
  * Tuning numbers of the payload mode only. How fighters move, shove and use skills stays in ../config.ts.
- * Units: meters, milliseconds.
+ * Units: meters, milliseconds, meters per second.
  */
 export const PAYLOAD = {
   // --- Teams ---
@@ -9,6 +9,18 @@ export const PAYLOAD = {
   /** Where the teams start, in meters along the path: the pushers behind the tub, the defenders in front of it. */
   PUSHERS_START: -3,
   DEFENDERS_START: 4,
+
+  // --- The tub ---
+  /** How fast it rolls with 0, 1, 2 or 3 more pushers than defenders at it. */
+  TUB_SPEEDS: [0, 0.6, 0.8, 1],
+  /** It speeds up and slows down by this much in a second, so a start or a stop takes about 0.3 s. */
+  TUB_SPEED_CHANGE: 2.5,
+  /** "At the tub": from the middle of the tub to the middle of the fighter. */
+  TUB_REACH: 2,
+  /** One tile wide. */
+  TUB_RADIUS: 0.6,
+  /** Whoever is in its way slides aside this fast. */
+  TUB_SLIDE: 1,
 
   // --- Falling and coming back ---
   /** Out for this long, after the fall itself. */
