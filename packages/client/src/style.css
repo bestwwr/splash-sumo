@@ -552,6 +552,22 @@ html, body {
 .inv-equip:disabled { opacity: 0.85; cursor: default; background: rgba(255, 255, 255, 0.1); box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.25); }
 .inv-empty { margin: auto; text-align: center; color: var(--ink-dim); font-weight: 700; max-width: calc(340 * var(--u)); }
 
+/* Upright phones: the fighter's details go under the grid. */
+@media (orientation: portrait) {
+  .inv-back, .inv-tab { padding: calc(8 * var(--u)); }
+  .inv-body { flex-direction: column; }
+  .inv-grid { flex: 0 1 calc(320 * var(--u)); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .inv-panel { flex: none; align-self: stretch; }
+}
+/* Short ones have no room for the empty places, and need smaller pictures to keep Equip on screen. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .inv-grid { flex-basis: auto; }
+  .inv-cell { padding: calc(8 * var(--u)) 0; }
+  .inv-cell.empty { display: none; }
+  .inv-cell img.inv-face { width: calc(64 * var(--u)); height: calc(64 * var(--u)); }
+  .inv-head img.inv-big { width: calc(84 * var(--u)); height: calc(84 * var(--u)); }
+}
+
 /* ---------- Quick Play setup ---------- */
 .setup-screen {
   --u: max(1px, min(0.1185vw, 0.2564vh)); /* 1px at 844x390; scales up on bigger windows */
