@@ -187,6 +187,12 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 - **How the empty room stays in memory:** it wakes itself up every 30 s with an alarm. Without connections Cloudflare may drop a room from memory after about 70 s. Its docs say a running timer prevents that for 15 minutes, but on a local server the room was gone after 100 to 112 s.
 - **Cost if wrong:** each abandoned room stays in memory up to 5 minutes instead of 30 s, with about 10 alarms. Lower the two numbers in `config.ts`.
 
+### D-NET-WAYBACK: one tap back into the room after a page reload (2026-12-25)
+- **Decision:** when the page is loaded again while the player was in a room or a match, Home shows **Back to your room** as its one bright button. Nobody is put back without a tap. It also shows after a lost connection.
+- **Kept on the device:** only the room code, in `sessionStorage` (this tab, this visit). Removed after Leave, when removed from the room, when playing in another tab, on log out, and when the server says the room is closed. The page asks once while loading and each time Home appears.
+- **The server decides:** the tap connects directly, without the "is there room?" lookup, because a full room or a running match still lets its own players in. If it does not work, the player stays on Home and reads why: closed, full, or a match that started without them (the button stays for the last two).
+- **Not counted as a new join** in the game counts.
+
 ## Accounts v2 (2026-11-21 → 2026-12-01)
 
 ### D-ACC-1 (v2): accounts without a login wall

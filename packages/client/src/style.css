@@ -134,6 +134,8 @@ html, body {
 }
 .home-menu .btn { min-height: 48px; padding: 10px 16px; font-size: 16px; width: 100%; }
 .home-menu .btn.primary { min-height: 68px; font-size: 22px; }
+/* The way back into a room is the one bright button while it is there. */
+.way-back:not(.hidden) ~ .quick { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: none; }
 .btn.soon {
   background: rgba(255, 255, 255, 0.05);
   border: 1px dashed rgba(255, 255, 255, 0.25);
@@ -727,7 +729,8 @@ img.lobby-pick { margin: auto; width: calc(36 * var(--u)); height: calc(36 * var
 .toast {
   position: fixed; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 50;
   background: rgba(0, 0, 0, 0.8); border: 1px solid var(--card-edge); color: var(--ink);
-  padding: 10px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; pointer-events: none;
+  width: max-content; max-width: calc(100% - 32px); text-align: center;
+  padding: 10px 18px; border-radius: 20px; font-weight: 800; font-size: 14px; pointer-events: none;
 }
 .env-badge {
   position: fixed; top: calc(4px + var(--safe-t)); right: calc(4px + var(--safe-r)); z-index: 60;
@@ -920,6 +923,11 @@ img.lobby-pick { margin: auto; width: calc(36 * var(--u)); height: calc(36 * var
   .home-menu { top: 56%; }
   .home-menu .btn { min-height: 42px; padding: 7px; font-size: 14px; }
 }
+@media (aspect-ratio >= 1/1) and (max-height: 340px) {
+  /* Five buttons on the smallest phones: they still fit under the top bar. */
+  .home-menu:has(.way-back:not(.hidden)) { top: auto; bottom: calc(6px + var(--safe-b)); transform: none; gap: 5px; }
+  .home-menu:has(.way-back:not(.hidden)) .btn { min-height: 42px; }
+}
 @media (aspect-ratio >= 1/1) and (max-width: 700px) {
   .home-top { gap: 6px; }
   .profile-bar { gap: 6px; padding-right: 10px; }
@@ -942,7 +950,7 @@ img.lobby-pick { margin: auto; width: calc(36 * var(--u)); height: calc(36 * var
 @media (aspect-ratio < 1/1) and (max-height: 740px) {
   .home-menu { display: grid; grid-template-columns: 1fr 1fr; }
   .home-menu .btn { font-size: 14px; }
-  .home-menu .quick, .home-menu .goals-btn { grid-column: 1 / -1; }
+  .home-menu .way-back, .home-menu .quick, .home-menu .goals-btn { grid-column: 1 / -1; }
 }
 
 /* ---------- Sound ---------- */

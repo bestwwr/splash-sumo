@@ -12,6 +12,7 @@ import type { Nudge } from "../account/nudge";
 import type { Profile } from "../meta/profile";
 import { checkRoom, connectRoom, createRoom, TooManyRequestsError, playerToken, type RoomConnection } from "../net/roomClient";
 import { NetSource } from "../net/netSource";
+import { setVisitRoom, visitRoom } from "../net/visitRoom";
 import { createFriendsScreen } from "../ui/screens/friends";
 import { createLobbyScreen } from "../ui/screens/lobby";
 import { toast } from "../ui/toast";
@@ -63,6 +64,12 @@ export interface OnlineApi {
 const ONLINE_XP_LOOK_MS = 2000;
 const ONLINE_XP_RETRY_MS = 5000;
 const UNAVAILABLE = "Room not available — create your own room";
+/** Why the way back from Home did not work. */
+const NO_WAY_BACK = {
+  FULL: "Your room is full right now",
+  IN_PROGRESS: "A match is running in your room. Try again when it ends",
+  NOT_FOUND: "Your room is closed now",
+};
 const JOIN_FAILURE = { FULL: "full", IN_PROGRESS: "in_progress", NOT_FOUND: "not_found", TOO_MANY: "too_many", DOWN: "down" } as const satisfies Record<string, JoinFailure>;
 const DOWN = "Online play is down or busy — try Quick Play";
 const TOO_MANY = "Too many tries on this network — wait a minute";
@@ -93,6 +100,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
   /** How the player came to the current room; `entered` once the server has let them in. */
   let via: RoomVia = "code";
   let entered = false;
+  /** The player tapped the way back on Home: if it does not work, they stay on Home. */
+  let goingBack = false;
 
   const send = (m: ClientMsg) => conn?.send(m);
 
@@ -122,6 +131,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
   /** Drop the connection and all online UI. */
   function teardown() {
     gen++;
+    goingBack = false;
     stopView();
     const c = conn;
     conn = null;
@@ -134,6 +144,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
   function leave() {
     const c = conn;
     c?.send({ t: "leave" });
+    setVisitRoom(null);
     teardown();
     deps.onHome();
   }
@@ -223,6 +234,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
         code = m.code;
         if (!entered) deps.analytics?.roomJoined(via);
         entered = true;
+        goingBack = false;
+        setVisitRoom(code);
         break;
       case "lobby":
         lobbyHumans = Math.max(1, m.members.length);
@@ -256,6 +269,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
         net?.onSnap(m, performance.now());
         break;
       case "error":
+        if (m.code === "REPLACED" || m.code === "KICKED" || m.code === "NOT_FOUND") setVisitRoom(null);
         if (m.code === "UPDATE_REQUIRED") location.reload();
         else if (m.code === "REPLACED") {
           teardown();
@@ -266,6 +280,12 @@ export function createOnlineFlow(deps: OnlineDeps) {
           deps.onHome();
           toast(root, "You were removed from the room");
         } else if (m.code === "FULL" || m.code === "IN_PROGRESS" || m.code === "NOT_FOUND") {
+          if (goingBack) {
+            teardown();
+            deps.onHome();
+            toast(root, NO_WAY_BACK[m.code], 4000);
+            break;
+          }
           if (!entered) deps.analytics?.joinFailed(via, JOIN_FAILURE[m.code]);
           fail(UNAVAILABLE);
         }
@@ -334,7 +354,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
     const r = await api.checkRoom(c);
     if (g !== gen) return;
     // IN_PROGRESS may be our own rejoin; the server decides (replies IN_PROGRESS error if not a member).
-    if (r === "ok" || r === "IN_PROGRESS") enter(c);
+    // The same when our own room counts as full.
+    if (r === "ok" || r === "IN_PROGRESS" || (r === "FULL" && c === visitRoom())) enter(c);
     else {
       deps.analytics?.joinFailed(via, JOIN_FAILURE[r]);
       friends.setBusy(false);
@@ -350,6 +371,24 @@ export function createOnlineFlow(deps: OnlineDeps) {
     joinCode(c: string) {
       showFriends(null, false);
       void join(c, "link");
+    },
+    /** This visit was in a room and did not leave it. */
+    canGoBack: () => visitRoom() !== null,
+    /** Forgets that room if the server says it is closed. */
+    async checkWayBack() {
+      const c = visitRoom();
+      if (c && (await api.checkRoom(c)) === "NOT_FOUND" && visitRoom() === c) setVisitRoom(null);
+    },
+    /** The way back from Home. The server decides: it knows its players, also in a full room or a running match. */
+    goBack() {
+      const c = visitRoom();
+      if (!c) return deps.onHome();
+      showFriends("Going back to your room…", false);
+      friends.setBusy(true);
+      gen++;
+      goingBack = true;
+      enter(c);
+      entered = true; // already counted when they first came in
     },
     /** Animates the lobby's fighter preview; call each frame before the main scene renders. */
     tick: lobby.tick,

@@ -13,6 +13,7 @@ import { createInventoryScreen } from "./ui/screens/inventory";
 import { createSetupScreen } from "./ui/screens/setup";
 import { createProfileScreen } from "./ui/screens/profile";
 import { createOnlineFlow } from "./game/onlinePlay";
+import { setVisitRoom } from "./net/visitRoom";
 import { mountEnvBadge, toast } from "./ui/toast";
 import { createSoloQueue } from "./account/soloQueue";
 import { fetchDaily, fetchProgress, notifyProgressChanged, onProgressChanged, type Daily, type Progress } from "./account/progress";
@@ -140,6 +141,14 @@ const home = createHomeScreen(ui, {
     dailyGoals.show(lastDaily);
   },
   onProfile: () => openProfile(backToHome),
+  wayBack: {
+    offered: () => online.canGoBack(),
+    check: () => online.checkWayBack(),
+    go: () => {
+      home.hide();
+      online.goBack();
+    },
+  },
   soundControls: createSoundControls(sound),
   accountBadge: () => {
     const s = account.state();
@@ -175,6 +184,7 @@ const soloQueue = createSoloQueue({
 });
 onDeviceReset(() => soloQueue.clear());
 onDeviceReset(() => analytics.reset());
+onDeviceReset(() => setVisitRoom(null));
 /** Levels and goals shown on Home, Inventory and Daily goals; null whenever the account is not ready. */
 let lastProgress: Progress | null = null;
 let lastDaily: Daily | null = null;
@@ -394,6 +404,7 @@ const splash = createSplashScreen(ui, {
   },
 });
 mountEnvBadge(document.body);
+void online.checkWayBack(); // answered while the game loads, so Home knows at once
 splash.show();
 // Captured before supabase-js runs, so the provider's return params are read as they arrived.
 const returnUrl = new URL(location.href);
