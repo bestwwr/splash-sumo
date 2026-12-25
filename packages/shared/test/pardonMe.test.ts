@@ -4,7 +4,7 @@ import { pickBotSetup } from "../src/bots/names";
 import { predict, scoreDirection, type BotWeights } from "../src/bots/scoring";
 import { CHARACTER_IDS, CHARACTERS } from "../src/characters";
 import { CONFIG } from "../src/config";
-import { applyMovement } from "../src/physics";
+import { applyMovement, resolveCollision } from "../src/physics";
 import { parseClientMsg } from "../src/protocol";
 import { createMatch, step } from "../src/simulation";
 import { applySnap, encodeSnap } from "../src/snapshot";
@@ -43,7 +43,7 @@ const spray = (events: SimEvent[]) => events.find((e) => e.type === "sprayImpact
 const fire = (s: MatchState, inputs: Inputs = {}) => run(s, WINDUP_TICKS + 1, (i) => ({ ...inputs, h: i === 0 ? press() : inputs.h }));
 
 describe("Pardon Me", () => {
-  it("fires 0.40 s after the tap, once, and then needs 10 s", () => {
+  it("fires 0.40 s after the tap, once, and then recharges", () => {
     const early = run(arena(hush(), behind("r", 1.5)), WINDUP_TICKS, { h: press() });
     expect(early.events.filter((e) => e.type === "skillUsed")).toHaveLength(1);
     expect(spray(early.events)).toBeUndefined();
@@ -129,7 +129,7 @@ describe("slippery feet", () => {
     expect(slide(2000) / slide(0)).toBeCloseTo(2, 0);
   });
 
-  it("keep top speed, steering and how far a shove carries", () => {
+  it("keep top speed, steering and how fast a shove wears off", () => {
     const push = (slipMs: number) => run(slider(slipMs, { vx: 9 }), 1, { r: steer(1) }).get("r");
     expect(push(1000).vx).toBe(push(0).vx);
     const turned = run(slider(1000, { vx: 6 }), 25, { r: steer(0, 1) }).get("r");
@@ -157,6 +157,72 @@ describe("slippery feet", () => {
     const seen = applySnap(slider(0), encodeSnap(s, null, []));
     expect(seen.players[0]!.slipMs).toBe(700);
     expect(applySnap(seen, encodeSnap(slider(0), null, [])).players[0]!.slipMs).toBe(0);
+  });
+});
+
+describe("a shove on slippery feet", () => {
+  /** `a` runs into `b`, who stands still. What the shove adds to each of them, on top of the speed they share. */
+  const shove = (a: Partial<Player>, b: Partial<Player> = {}) => {
+    const from = makePlayer("a", 0, 0, { vx: 5, ...a });
+    const to = makePlayer("b", 0.8, 0, b);
+    const shared = from.vx / 2;
+    const [hit] = resolveCollision(from, to, 0);
+    return { onA: shared - from.vx, onB: to.vx - shared, strength: hit?.type === "hit" ? hit.strength : 0 };
+  };
+  const slip = { slipMs: 500 };
+
+  it("an ordinary shove hits SLIP_KNOCK_MULT times as hard, whoever shoves", () => {
+    for (const character of ["skunk", "elephant", "monkey", "turtle"] as const) {
+      const normal = shove({ character });
+      const slippery = shove({ character }, slip);
+      expect(slippery.onB).toBeCloseTo(normal.onB * CONFIG.SLIP_KNOCK_MULT, 9);
+      expect(slippery.strength).toBeCloseTo(slippery.onB, 9);
+      expect(slippery.onA).toBe(normal.onA);
+    }
+    expect(CONFIG.SLIP_KNOCK_MULT).toBeGreaterThan(1);
+  });
+
+  it("a dash hit is as hard as on a normal rival, both ways", () => {
+    const dash = { character: "monkey", vx: 14, dashDirX: 1, skillPhase: SkillPhase.ACTIVE, skillPhaseMs: 100 } as const;
+    const normal = shove(dash);
+    expect(normal.onB).toBeGreaterThan(0);
+    expect(shove(dash, slip)).toEqual(normal);
+    expect(shove({ ...dash, ...slip })).toEqual(normal);
+  });
+
+  it("a dash hit carries a slipping rival no further than the usual skid of slippery feet adds", () => {
+    /** How far `ticks` after a dash hit the rival is from where they stood. */
+    const carried = (slipMs: number, ticks: number) => {
+      const dasher = makePlayer("m", 0, 0, { character: "monkey", dashDirX: 1, skillPhase: SkillPhase.ACTIVE, skillPhaseMs: 200 });
+      const { events, get } = run(arena(dasher, makePlayer("r", 1, 0, { slipMs })), ticks, {});
+      expect(events.filter((e) => e.type === "hit")).toHaveLength(1);
+      return get("r").x - 1;
+    };
+    const FLIGHT = 10; // still faster than anyone can run
+    expect(carried(0, FLIGHT)).toBeGreaterThan(3);
+    expect(carried(CONFIG.SLIP_MS, FLIGHT)).toBeCloseTo(carried(0, FLIGHT), 9);
+    const skid = carried(CONFIG.SLIP_MS, 60) - carried(0, 60);
+    expect(skid).toBeGreaterThan(0);
+    expect(skid).toBeLessThan(0.8);
+  });
+
+  it("the one who slips shoves no harder, but gets more back", () => {
+    expect(shove(slip).onB).toBe(shove({}).onB);
+    expect(shove(slip).onA).toBeCloseTo(shove({}).onA * CONFIG.SLIP_KNOCK_MULT, 9);
+  });
+
+  it("is a normal shove again once the feet hold", () => {
+    expect(shove({}, { slipMs: 0 })).toEqual(shove({}));
+  });
+
+  it("leaves Ground Slam and the bounce off a Shell alone", () => {
+    const slam = { character: "elephant", skillPhase: SkillPhase.WINDUP, skillPhaseMs: 1 } as const;
+    const slammed = (slipMs: number) => run(arena(makePlayer("e", 0, 0, slam), makePlayer("r", 1.5, 0, { slipMs })), 1).get("r").vx;
+    expect(slammed(0)).toBeGreaterThan(0);
+    expect(slammed(500)).toBe(slammed(0));
+
+    const shell = { character: "turtle", skillPhase: SkillPhase.ACTIVE, skillPhaseMs: 1000 } as const;
+    expect(shove(slip, shell).onA).toBe(shove({}, shell).onA);
   });
 });
 
