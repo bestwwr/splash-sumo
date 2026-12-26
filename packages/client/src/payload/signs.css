@@ -8,7 +8,8 @@
 .pl-you + .pl-safe:not([hidden]) { margin-left: 3px; }
 
 /* Turquoise is the player's team, coral the rivals. The team that pushes changes after the first round. */
-.pl-signs { --us: #5ff3ea; --them: #ff8a75; --push: var(--us); --stop: var(--them); position: absolute; inset: 0; pointer-events: none !important; }
+.pl-signs, .pl-result { --us: #5ff3ea; --them: #ff8a75; }
+.pl-signs { --push: var(--us); --stop: var(--them); position: absolute; inset: 0; pointer-events: none !important; }
 .pl-signs[data-role="guard"] { --push: var(--them); --stop: var(--us); }
 
 .pl-top {
@@ -21,7 +22,7 @@
   align-items: center;
   gap: 6px;
 }
-.pl-bar, .pl-count { display: flex; align-items: center; border: 2px solid #5a5272; border-radius: 14px; background: rgba(23, 21, 40, 0.93); }
+.pl-bar, .pl-count, .pl-headline { display: flex; align-items: center; border: 2px solid #5a5272; border-radius: 14px; background: rgba(23, 21, 40, 0.93); }
 .pl-bar { gap: 8px; max-width: 100%; padding: 4px 18px 4px 5px; }
 .pl-role { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 7px; border-radius: 9px; background: #1b5a60; color: var(--us); font-size: 15px; font-weight: 900; line-height: 1; letter-spacing: 0.06em; }
 .pl-signs[data-role="push"] .pl-role .pl-brake, .pl-signs[data-role="guard"] .pl-role .pl-arrow { display: none; }
@@ -43,7 +44,6 @@
 .pl-duck::after { content: ""; position: absolute; top: 0; left: 6px; border: 3.5px solid transparent; border-left: 6px solid #ff8c1a; border-right: 0; } /* its beak */
 
 .pl-count { gap: 5px; padding: 6px 10px; border-color: #8a81a6; border-radius: 12px; }
-.pl-count[hidden] { visibility: hidden; } /* it keeps its place, so that nothing jumps */
 .pl-slot { width: 18px; height: 18px; background: radial-gradient(circle, #6d6587 2.5px, transparent 3px); }
 .pl-slot.on { background: none; }
 .pl-slot:not(.on) svg { display: none; }
@@ -56,11 +56,39 @@
 .pl-hint { top: calc(105px + var(--safe-t)); padding: 6px 14px; font-size: 14px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); text-align: center; text-wrap: balance; white-space: normal; }
 .pl-hint[hidden] { display: none; }
 
+/* After a round, only the headline is there. */
+.pl-signs.after :is(.pl-bar, .pl-count, .pl-hint), .pl-signs:not(.after) .pl-headline { display: none; }
+.pl-headline { flex-direction: column; gap: 2px; padding: 8px 18px 10px; text-align: center; text-wrap: balance; }
+.pl-headline b { font-size: 26px; font-weight: 900; line-height: 1.15; }
+.pl-headline span { font-size: 15px; font-weight: 800; line-height: 1.2; }
+.pl-headline[data-by="us"] b { color: var(--us); }
+.pl-headline[data-by="them"] b { color: var(--them); }
+
 /* The path leads to the right here, as in camera.ts. */
 @media (min-aspect-ratio: 1/1) {
   .pl-top { flex-direction: row; justify-content: center; gap: 8px; }
   .pl-arrow { transform: rotate(90deg); }
   .pl-hint { top: auto; bottom: calc(8px + var(--safe-b)); }
+  .pl-headline { flex-direction: row; align-items: baseline; gap: 14px; padding: 6px 18px 8px; }
+}
+
+/* The card after a match: a box for each team, below each other or side by side. */
+.pl-result { position: absolute; left: 0; right: 0; bottom: calc(16px + var(--safe-b)); display: grid; gap: 8px; width: min(400px, 100% - 24px); margin: 0 auto; padding: 12px; border: 2px solid #5a5272; border-radius: 18px; background: rgba(23, 21, 40, 0.93); }
+.pl-result[hidden] { display: none; }
+.pl-team { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 8px; padding: 10px 12px 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 16px; line-height: 1.2; }
+.pl-team[data-side="us"] { --push: var(--us); }
+.pl-team[data-side="them"] { --push: var(--them); }
+.pl-team > b:first-child { color: var(--push); }
+.pl-reached { font-variant-numeric: tabular-nums; }
+.pl-team .pl-course { flex: 1 0 calc(100% - 20px); margin: 0 14px 0 6px; }
+.pl-result .btn { justify-self: center; min-width: 200px; margin-top: 4px; }
+@media (min-aspect-ratio: 1/1) {
+  .pl-result { right: auto; left: calc(16px + var(--safe-l)); grid-template-columns: 1fr 1fr; width: min(500px, 100% - 32px); margin: 0; }
+  .pl-result .btn { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pl-result { animation: pl-in 0.3s ease-out; }
+  @keyframes pl-in { from { opacity: 0; transform: translateY(14px); } }
 }
 
 /* While the player is out, the skill button counts the seconds. */

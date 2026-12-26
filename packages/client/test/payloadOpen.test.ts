@@ -15,7 +15,7 @@ const PLAYER = { nickname: "Player", character: "monkey" } as const;
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
 const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
 const goal = { group: new THREE.Group(), show: vi.fn() };
-const endings = { group: new THREE.Group(), update: vi.fn() };
+const endings = { group: new THREE.Group(), update: vi.fn((): number => 0) };
 vi.mock("../src/payload/stage", () => ({ createStage: vi.fn(() => stage) }));
 vi.mock("../src/payload/fighters", () => ({ createFighters: vi.fn(() => fighters) }));
 vi.mock("../src/payload/goal", () => ({ createGoal: () => goal }));
@@ -25,9 +25,10 @@ describe("the payload page", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    endings.update.mockReset();
   });
 
-  /** Opens the page with the thumb to the right. What it returns plays on, frame by frame. */
+  /** Opens the page with the thumb to the right. What it returns plays on, in frames of 20 ms or longer ones. */
   function openPage() {
     vi.spyOn(Math, "random").mockReturnValue(0.5); // always the same match
     const frames: FrameRequestCallback[] = [];
@@ -37,20 +38,19 @@ describe("the payload page", () => {
     document.body.replaceChildren(document.createElement("button"));
     openPayload({ renderer, controls, ui: document.body, player: PLAYER } as never);
     let now = performance.now();
-    const play = (ms: number) => {
-      for (const end = now + ms; now < end; ) frames.shift()!((now += 20));
+    const play = (ms: number, frameMs = 20) => {
+      for (const end = now + ms; now < end; ) frames.shift()!((now += frameMs));
       const [match] = fighters.update.mock.lastCall as [PayloadMatch];
       const [, shot] = stage.look.mock.lastCall as [View, Shot];
-      return { count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)!, shot };
+      return { match, count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)!, shot };
     };
     return { renderer, controls, play };
   }
 
   it("counts down, and then the thumb moves the player", () => {
     const { renderer, controls, play } = openPage();
-    expect(controls.setEnabled).toHaveBeenCalledWith(true);
-
     const start = play(100);
+    expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
     expect(start.count).toBe("3");
     expect(play(CONFIG.SOLO_COUNTDOWN_MS).count).toBe("GO!");
     const later = play(CONFIG.GO_DISPLAY_MS);
@@ -74,9 +74,42 @@ describe("the payload page", () => {
 
   it("has its signs behind the buttons, and the labels of the fighters behind the signs", () => {
     openPage().play(100);
-    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text pop"]);
+    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text pop", "pl-result"]);
     expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 1:00ROUND 1");
   });
+
+  it.each([
+    ["when one has seen the ending", false, 2.3, 2.5],
+    ["sooner for whoever wants less motion, as there is less to see", true, 1, 1.2],
+  ])("opens the result %s", (_, lessMotion, before, after) => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: lessMotion && q === "(prefers-reduced-motion: reduce)" }));
+    const { controls, play } = openPage();
+    const card = document.querySelector<HTMLElement>(".pl-result")!;
+    const playUntil = (phases: PayloadMatch["phase"][]) => {
+      while (!phases.includes(play(100, 100).match.phase));
+    };
+    endings.update.mockReturnValue(after);
+    playUntil(["break"]);
+    play(100);
+    expect(card.hidden).toBe(true); // the match goes on
+    expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
+
+    endings.update.mockReturnValue(before);
+    playUntil(["round"]);
+    playUntil(["ride", "over"]);
+    expect(card.hidden).toBe(true);
+    expect(controls.setEnabled).toHaveBeenLastCalledWith(false); // the stick makes room for the button
+    endings.update.mockReturnValue(after);
+    play(20);
+    expect(card.hidden).toBe(false);
+
+    card.querySelector("button")!.click();
+    const { match, count } = play(20);
+    expect(match).toMatchObject({ phase: "round", results: [] });
+    expect(count).toBe("3");
+    expect(card.hidden).toBe(true);
+    expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
+  }, 30_000);
 
   it("has a camera that goes along, or stands still for whoever wants less motion", () => {
     const wayOfCamera = (lessMotion: boolean) => {
