@@ -309,18 +309,36 @@ describe("slams in a match", () => {
     expect(waves()).toHaveLength(0);
   });
 
-  it("the wave waits until the picture is at the landing", () => {
-    const { fx, waves } = setUp();
-    const match = newMatch();
-    match.timeMs = 1000;
-    fx.onEvent(slamAt(["p1"]), match);
-    fx.update(match, 970, FRAME / 1000);
-    const widest = () => waves()[0]!.children[2]!.scale.x;
-    const first = widest();
-    fx.update(match, 985, FRAME / 1000);
-    expect(widest()).toBeCloseTo(first);
-    fx.update(match, 1000, FRAME / 1000);
-    fx.update(match, 1015, FRAME / 1000);
-    expect(widest()).toBeGreaterThan(first + 0.2);
+  // Alone, the event comes with the step of the match that the picture is still on its way to. Online it comes when
+  // the picture is there, and then the newest state has known for up to one snap that he is no longer winding up.
+  it.each([
+    { where: "alone", step: CONFIG.TICK_MS, early: CONFIG.TICK_MS },
+    { where: "online", step: CONFIG.NET_SNAP_MS, early: 0 },
+  ])("the line around it never goes away between the wind-up and the wave: $where", ({ step, early }) => {
+    const { fx, waves, lines } = setUp();
+    const TAP = 1000, landing = TAP + LANDING;
+    const at = (timeMs: number) => {
+      const match = newMatch(timeMs >= TAP && timeMs < landing ? slamming(timeMs - TAP) : { x: 1 });
+      match.timeMs = timeMs;
+      return match;
+    };
+    let sent = false;
+    for (const now of frames(TAP + 5, landing + 200)) {
+      const next = landing + Math.ceil((now - landing) / step) * step;
+      const cur = at(next), prev = at(next - step);
+      if (!sent && now >= landing - early) {
+        sent = true;
+        fx.onEvent(slamAt(["p1"]), at(landing));
+      }
+      fx.update(cur, now, FRAME / 1000, prev.players, 1 - (next - now) / step);
+      expect([now - landing, lines().length, waves().length]).toEqual([now - landing, now < landing ? 1 : 0, now < landing ? 0 : 1]);
+    }
+  });
+
+  it("the lines move with the picture of the Tank", () => {
+    const { fx, lines } = setUp();
+    const from = newMatch({ ...slamming(100), x: 0, z: 1 }), to = newMatch({ ...slamming(150), x: 1, z: 3 });
+    fx.update(to, to.timeMs, FRAME / 1000, from.players, 0.25);
+    expect(lines()[0]!.position.toArray()).toEqual([0.25, 0, 1.5]);
   });
 });

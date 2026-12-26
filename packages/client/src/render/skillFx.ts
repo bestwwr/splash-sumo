@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { CONFIG, isDashing, isShelled, spiritPosition, type MatchState, type SimEvent } from "@splash-sumo/shared";
+import { CONFIG, isDashing, isShelled, spiritPosition, type MatchState, type Player, type SimEvent } from "@splash-sumo/shared";
 import { prefersReducedMotion } from "../ui/resultsMotion";
 import { SLOT_COLORS } from "./fighters";
-import { SlamClock, thrownBy, windupMs, type SlamImpact } from "./groundSlam";
+import { SlamClock, thrownBy, windupBetween, type SlamImpact } from "./groundSlam";
 import { createSlamFloor, type SlamLines, type SlamWave } from "./slamFloor";
 
 /**
@@ -12,7 +12,8 @@ import { createSlamFloor, type SlamLines, type SlamWave } from "./slamFloor";
  */
 export interface SkillFx {
   onEvent(e: SimEvent, state: MatchState): void;
-  update(state: MatchState, renderTimeMs: number, dt: number): void;
+  /** The picture is `alpha` of the way from `before` to `state`. Without them it is at `state`. */
+  update(state: MatchState, renderTimeMs: number, dt: number, before?: readonly Player[], alpha?: number): void;
   /** Hide everything and drop in-flight bursts. Call on match start and stop. */
   reset(): void;
 }
@@ -23,8 +24,6 @@ const MAX_ROCKS = 8;
 const BURST_LIFE = 0.45;
 /** Two Tanks can slam at about the same time; more waves are made when needed. */
 const READY_WAVES = 2;
-/** The picture is behind the newest state by at most one step of the match, or two snaps online (ms). */
-const MAX_BEHIND = 2 * CONFIG.NET_SNAP_MS;
 /**
  * Spirits are drawn at a smaller ring than the sim's SPIRIT_RING_RADIUS (7.2) so they stay
  * inside the camera's fit radius (6.7) on every aspect. Rocks launch from the drawn orb.
@@ -102,9 +101,8 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
   };
   const waves: SlamWave[] = [];
   const wavesFree = Array.from({ length: READY_WAVES }, newWave);
-  /** Landings since the last frame: only the frame knows how far behind the picture is. */
+  /** Landings that the picture has not reached yet. */
   const landings: Array<{ slam: SlamImpact; state: MatchState }> = [];
-  const behind = (state: MatchState, renderTimeMs: number) => THREE.MathUtils.clamp(state.timeMs - renderTimeMs, 0, MAX_BEHIND);
 
   // --- per-player skill visuals (index matches state.players) ---
   interface PerPlayer {
@@ -190,7 +188,7 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
     }
   }
 
-  function update(state: MatchState, renderTimeMs: number, dt: number) {
+  function update(state: MatchState, renderTimeMs: number, dt: number, before: readonly Player[] = state.players, alpha = 1) {
     const t = renderTimeMs / 1000;
     ensurePlayers(state.players.length);
 
@@ -206,13 +204,15 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
       const standing = p.alive && p.fallingMs < 0;
 
       // Slam: a steady line where it will land, and one that closes in on him as the time runs out.
-      const windup = standing ? windupMs(p) : -1;
+      const from = before[i] ?? p;
+      const windup = standing ? windupBetween(from, p, alpha) : -1;
       if (windup < 0) {
         f.slam.hide();
         f.slamClock.stop();
       } else {
         if (f.slamClock.ms < 0) f.slamCalm = prefersReducedMotion();
-        f.slam.show(p.x, p.z, f.slamClock.step(Math.max(0, windup - behind(state, renderTimeMs)), dt * 1000), f.slamCalm);
+        const { lerp } = THREE.MathUtils;
+        f.slam.show(lerp(from.x, p.x, alpha), lerp(from.z, p.z, alpha), f.slamClock.step(windup, dt * 1000), f.slamCalm);
       }
 
       // Dash streak behind the monkey.
@@ -307,9 +307,15 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
       if (waves[i]!.step(dt * 1000)) continue;
       wavesFree.push(...waves.splice(i, 1));
     }
-    for (const { slam, state: then } of landings.splice(0)) {
+    for (const landing of landings.splice(0)) {
+      const { slam, state: then } = landing;
+      // Not before the lines of the wind-up are gone (they end in the same frame, give or take a rounding).
+      if (then.timeMs - renderTimeMs > 0.01) {
+        landings.push(landing);
+        continue;
+      }
       const wave = wavesFree.pop() ?? newWave();
-      wave.start(slam.x, slam.z, { ms: -behind(then, renderTimeMs), hit: thrownBy(slam, then.players).length > 0, calm: prefersReducedMotion() });
+      wave.start(slam.x, slam.z, { ms: 0, hit: thrownBy(slam, then.players).length > 0, calm: prefersReducedMotion() });
       waves.push(wave);
     }
 
