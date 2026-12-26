@@ -12,7 +12,7 @@ import { YOU } from "./solo";
 /** It looks at a point this far in front of the tub, in meters. */
 const AHEAD = 0.5;
 /** It stops here, so that the last meters show the path and not only the wall behind it. */
-const LAST = 17;
+const LAST = 16;
 /** The floor it wants to show around the tub, around the player and around the drain, in meters. */
 const TUB_ROOM = 2.4;
 const YOUR_ROOM = 1.2;
