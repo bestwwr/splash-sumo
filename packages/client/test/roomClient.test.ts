@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CONFIG, MAX_ACCESS_TOKEN_LENGTH } from "@splash-sumo/shared";
+import { CONFIG, MAX_ACCESS_TOKEN_LENGTH, Phase } from "@splash-sumo/shared";
 import { TooManyRequestsError, checkRoom, connectRoom, createRoom, playerToken, serverUrl } from "../src/net/roomClient";
 
 class FakeWS {
@@ -316,6 +316,78 @@ describe("connectRoom", () => {
     FakeWS.instances[1]!.open();
     vi.advanceTimersByTime(CONFIG.NET_CONNECT_TIMEOUT_MS * 2);
     expect(FakeWS.instances[1]!.readyState).toBe(1);
+    expect(onState).toHaveBeenLastCalledWith("open");
+  });
+
+  const lobby = (phase: Phase) => ({ t: "lobby", phase, hostId: "p1", difficulty: "medium", members: [] });
+  const joined = (phase: Phase) => {
+    const onState = vi.fn();
+    const c = connectRoom("ABCD", JOIN, { onMsg: vi.fn(), onState });
+    newest().open();
+    newest().msg({ t: "welcome", you: "p1", code: "ABCD" });
+    newest().msg(lobby(phase));
+    return { c, onState };
+  };
+
+  it("a line that goes silent in a match is given up after about 3 s, and the page connects again", () => {
+    const { onState } = joined(Phase.PLAYING);
+    for (let i = 0; i < 100; i++) {
+      vi.advanceTimersByTime(50);
+      newest().msg({ t: "snap" });
+    }
+    vi.advanceTimersByTime(CONFIG.NET_SILENT_MS - 100);
+    expect(onState).toHaveBeenLastCalledWith("open");
+    vi.advanceTimersByTime(700);
+    expect(onState).toHaveBeenLastCalledWith("reconnecting");
+    expect(FakeWS.instances[0]!.readyState).toBe(3);
+    vi.advanceTimersByTime(500);
+    expect(FakeWS.instances.length).toBe(2);
+    FakeWS.instances[0]!.drop(); // the close event of the old line comes late
+    newest().open();
+    expect(onState).toHaveBeenLastCalledWith("open");
+    vi.advanceTimersByTime(2000);
+    expect(FakeWS.instances.length).toBe(2);
+  });
+
+  it.each([Phase.LOBBY, Phase.RESULTS])("in the room and on the results (%s) it watches only a server that sends beats", (phase) => {
+    joined(phase);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWS.instances.length).toBe(1);
+    for (let i = 0; i < 20; i++) {
+      newest().msg({ t: "beat" });
+      vi.advanceTimersByTime(CONFIG.NET_BEAT_MS);
+    }
+    expect(FakeWS.instances.length).toBe(1);
+    vi.advanceTimersByTime(CONFIG.NET_SILENT_MS + 1000);
+    expect(FakeWS.instances.length).toBe(2);
+  });
+
+  it("the end of a match ends the watch of a server without beats", () => {
+    joined(Phase.PLAYING);
+    newest().msg(lobby(Phase.RESULTS));
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWS.instances.length).toBe(1);
+  });
+
+  it("a page that was hidden, asleep or busy counts again from zero", () => {
+    joined(Phase.PLAYING);
+    look(true);
+    vi.advanceTimersByTime(20_000);
+    look(false);
+    vi.advanceTimersByTime(CONFIG.NET_SILENT_MS - 600);
+    expect(FakeWS.instances.length).toBe(1);
+    vi.setSystemTime(Date.now() + 60_000); // the timers stood still
+    vi.advanceTimersByTime(CONFIG.NET_SILENT_MS - 600);
+    expect(FakeWS.instances.length).toBe(1);
+    vi.advanceTimersByTime(1700);
+    expect(FakeWS.instances.length).toBe(2);
+  });
+
+  it("a room that was left is not watched any more", () => {
+    const { c, onState } = joined(Phase.PLAYING);
+    c.close();
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWS.instances.length).toBe(1);
     expect(onState).toHaveBeenLastCalledWith("open");
   });
 

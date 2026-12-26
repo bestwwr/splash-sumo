@@ -66,6 +66,7 @@ export type ServerMsg =
   | { t: "lobby"; phase: Phase; hostId: string; difficulty: BotDifficulty; members: LobbyMember[] }
   | StartMsg
   | ({ t: "snap" } & Snap)
+  | { t: "beat" }
   | { t: "error"; code: ErrorCode };
 
 const LOCAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

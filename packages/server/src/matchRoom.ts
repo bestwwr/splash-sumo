@@ -10,7 +10,6 @@ import type { Env } from "./worker";
 
 const FLAG_KEY = "room";
 const CLOSE_CODE = 4000;
-const IDLE_CHECK_MS = 10_000;
 const EMPTY_ALARM_MS = 30_000;
 
 function randomSeed(): number {
@@ -25,7 +24,7 @@ export class MatchRoom extends DurableObject {
   private logic: RoomLogic | null = null;
   private readonly sockets = new Map<string, WebSocket>();
   private timer: ReturnType<typeof setInterval> | null = null;
-  /** Slow poll so an idle LOBBY/RESULTS room (no tick timer running) still notices it is dead. */
+  /** Beats for the pages, and an idle LOBBY/RESULTS room (no tick timer running) still notices it is dead. */
   private idleTimer: ReturnType<typeof setInterval> | null = null;
 
   private readonly supabaseEnv: Env;
@@ -240,7 +239,7 @@ export class MatchRoom extends DurableObject {
       return;
     }
     if (logic) this.deliver(logic.dropUnjoined(Date.now()));
-    if (logic && this.idleTimer === null) this.idleTimer = setInterval(() => this.sync(), IDLE_CHECK_MS);
+    if (logic && this.idleTimer === null) this.idleTimer = setInterval(() => this.onBeat(), CONFIG.NET_BEAT_MS);
     const need = logic?.needsTicking() === true;
     if (need && this.timer === null) {
       this.timer = setInterval(() => this.onTick(), CONFIG.TICK_MS);
@@ -248,6 +247,11 @@ export class MatchRoom extends DurableObject {
       clearInterval(this.timer);
       this.timer = null;
     }
+  }
+
+  private onBeat(): void {
+    if (this.logic) this.deliver(this.logic.beat());
+    this.sync();
   }
 
   private onTick(): void {

@@ -1,5 +1,6 @@
 /** Online room client: REST helpers + a WebSocket that auto-reconnects and re-sends `join`. */
 import { localDate } from "../meta/localDate";
+import { watchSilence, type SilenceWatch } from "./silence";
 import { CONFIG, MAX_ACCESS_TOKEN_LENGTH, PROTOCOL_VERSION, type CharacterId, type ClientMsg, type ServerMsg } from "@splash-sumo/shared";
 
 export function serverUrl(
@@ -135,6 +136,7 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
     const sock = new WebSocket(url);
     ws = sock;
     let done = false;
+    let watch: SilenceWatch | null = null;
     // A socket that never opens would otherwise hang the UI: treat it like any other drop.
     const connectTimer = setTimeout(() => {
       if (ws !== sock || sock.readyState === 1) return;
@@ -159,6 +161,10 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
         handlers.onJoinSent?.(!!ok);
         // "open" only once the join is out, so callers' sends can never overtake it.
         handlers.onState("open");
+        watch = watchSilence(() => {
+          sock.close();
+          onDown(); // the close event of a silent line can take a minute
+        });
       };
       if (opts.accessToken) opts.accessToken().then(sendJoin, () => sendJoin(null));
       else sendJoin(null);
@@ -171,6 +177,7 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
       } catch {
         return;
       }
+      watch?.heard(m);
       if (m.t === "error" && TERMINAL.has(m.code)) {
         terminal = true;
         stopListening();
@@ -180,6 +187,7 @@ export function connectRoom(code: string, join: JoinInfo, handlers: RoomHandlers
     sock.onclose = () => onDown();
     function onDown() {
       clearTimeout(connectTimer);
+      watch?.stop();
       if (done) return;
       done = true;
       if (ws !== sock || closed || terminal) return;

@@ -92,6 +92,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
   let view: { stop(): void } | null = null;
   let net: NetSource | null = null;
   let hadLobby = false;
+  /** Takes "Reconnecting…" away; null while it is not on the screen. */
+  let hideReconnecting: (() => void) | null = null;
   /** Latest lobby facts, used for the XP preview (online rows are recorded by the server). */
   let lobbyHumans = 1;
   let lobbyDifficulty: "easy" | "medium" | "hard" = "medium";
@@ -128,6 +130,11 @@ export function createOnlineFlow(deps: OnlineDeps) {
     v?.stop();
   }
 
+  function connected() {
+    hideReconnecting?.();
+    hideReconnecting = null;
+  }
+
   /** Drop the connection and all online UI. */
   function teardown() {
     gen++;
@@ -136,6 +143,7 @@ export function createOnlineFlow(deps: OnlineDeps) {
     const c = conn;
     conn = null;
     c?.close();
+    connected();
     hadLobby = false;
     lobby.hide();
     friends.hide();
@@ -313,10 +321,11 @@ export function createOnlineFlow(deps: OnlineDeps) {
         onState(s) {
           if (g !== gen) return;
           if (s === "open") {
+            connected();
             if (reconnected) net?.resetInput();
           } else if (s === "reconnecting") {
             reconnected = true;
-            toast(root, "Reconnecting…");
+            hideReconnecting ??= toast(root, "Reconnecting…", 0);
           } else {
             if (!entered) deps.analytics?.joinFailed(via, "down");
             teardown();

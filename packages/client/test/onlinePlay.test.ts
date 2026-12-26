@@ -105,6 +105,29 @@ describe("online flow", () => {
     expect(t.sources[1]!.onSnap).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["connected again", "lost", "Leave"])("Reconnecting stays on the screen until: %s", async (end) => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const t = setup();
+      t.flow.openFriends();
+      t.typeJoin("ABCD");
+      await vi.advanceTimersByTimeAsync(0);
+      const h = t.conns[0]!.handlers;
+      h.onMsg({ t: "welcome", you: "me", code: "ABCD" });
+      h.onMsg(lobbyMsg(Phase.LOBBY));
+      const texts = () => [...t.root.querySelectorAll(".toast")].map((e) => e.textContent);
+      h.onState("reconnecting");
+      h.onState("reconnecting");
+      vi.advanceTimersByTime(10_000);
+      expect(texts()).toEqual(["Reconnecting…"]);
+      if (end === "Leave") t.el(".lobby-leave").click();
+      else h.onState(end === "lost" ? "lost" : "open");
+      expect(texts()).toEqual(end === "lost" ? ["Connection lost"] : []);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rejoin start mid-match rebuilds the source; reconnect calls resetInput", async () => {
     const t = setup();
     const h = await toLobby(t);

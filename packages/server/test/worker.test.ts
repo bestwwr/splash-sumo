@@ -150,6 +150,19 @@ describe("worker", () => {
     ws.close();
   });
 
+  it("a room sends beats to its players outside a match, and none in it", async () => {
+    const { ws, msgs, waitFor } = await openWs(await createRoom(), PROTOCOL_VERSION);
+    ws.send(JSON.stringify(join));
+    await waitFor((m) => m.t === "beat");
+    ws.send(JSON.stringify({ t: "start" }));
+    await waitFor((m) => m.t === "snap");
+    const beats = () => msgs.filter((m) => m.t === "beat").length;
+    const before = beats();
+    await new Promise((r) => setTimeout(r, CONFIG.NET_BEAT_MS * 1.5));
+    expect(beats()).toBe(before);
+    ws.close();
+  });
+
   it("an empty room keeps waking up while it waits for a dropped player", async () => {
     const rooms = (env as unknown as { ROOMS: DurableObjectNamespace }).ROOMS;
     const code = await createRoom();
