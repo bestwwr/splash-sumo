@@ -389,6 +389,14 @@ const splash = createSplashScreen(ui, {
   onContinue: () => {
     splash.hide();
     sound.unlock();
+    // The payload mode is not in the game yet. Only a dev or test build opens it, at ?payload; the live build leaves it out.
+    if ((import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") && new URLSearchParams(location.search).has("payload")) {
+      idleActive = false;
+      rotateDismissed = true; // it also works upright
+      checkOrientation();
+      void import("./payload/open").then(({ openPayload }) => openPayload(gs.renderer));
+      return;
+    }
     if (openProfileOnBoot) {
       idleActive = true;
       openProfile(backToHome, loginOutcome);

@@ -1,0 +1,97 @@
+/**
+ * The camera of the payload mode looks at the map from the front and a bit from above (2.5D). Its angle never
+ * changes, only its place. A wide screen shows the path from left to right, a tall one from bottom to top.
+ */
+import * as THREE from "three";
+import { HEX_SIZE, hexToWorld, type Tile } from "@splash-sumo/shared";
+
+/** How high above the floor the camera looks from. */
+const ANGLE = THREE.MathUtils.degToRad(38);
+/** How much the lens takes in from top to bottom, in degrees. */
+export const LENS = 38;
+/** A fighter with some air above the head, in meters. */
+const FIGHTER_HEIGHT = 1.4;
+
+/** Room to keep free at the edges of the screen, in screen points. */
+export interface Margins {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** A place of the camera, in meters along the picture: to the right, up, and away from the map. */
+export interface Shot {
+  right: number;
+  up: number;
+  away: number;
+}
+
+export interface View {
+  /** The closest shot that keeps every point inside the margins. */
+  fit(points: readonly THREE.Vector3[], margins: Margins): Shot;
+  /** Puts the camera there. */
+  aim(camera: THREE.PerspectiveCamera, shot: Shot): void;
+}
+
+export function createView(width: number, height: number): View {
+  const upright = height > width;
+  // The three directions of the picture. The path leads along +x.
+  const right = upright ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+  const away = upright ? new THREE.Vector3(-1, 0, 0) : new THREE.Vector3(0, 0, 1);
+  away.multiplyScalar(Math.cos(ANGLE)).setY(Math.sin(ANGLE));
+  const up = new THREE.Vector3().crossVectors(away, right);
+  const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, away));
+  /** What the lens takes in per meter of distance, from the middle of the screen to its edge. */
+  const tall = Math.tan(THREE.MathUtils.degToRad(LENS) / 2);
+  const wide = (tall * width) / height;
+
+  /**
+   * One direction of the picture: between which places may the camera stand, so that all points are inside the
+   * margins? `low` and `high` say how far a point may be from the middle of the screen, per meter of distance.
+   */
+  function room(points: readonly THREE.Vector3[], direction: THREE.Vector3, low: number, high: number) {
+    let from = -Infinity;
+    let to = Infinity;
+    for (const p of points) {
+      const at = p.dot(direction);
+      const nearer = p.dot(away);
+      from = Math.max(from, at + high * nearer);
+      to = Math.min(to, at - low * nearer);
+    }
+    return {
+      /** At this distance only one place is left. */
+      closest: (from - to) / (low + high),
+      middle: (distance: number) => (from - high * distance + to + low * distance) / 2,
+    };
+  }
+
+  return {
+    fit(points, { left, right: rightEdge, top, bottom }) {
+      const x = room(points, right, wide * (1 - (2 * left) / width), wide * (1 - (2 * rightEdge) / width));
+      const y = room(points, up, tall * (1 - (2 * bottom) / height), tall * (1 - (2 * top) / height));
+      const distance = Math.max(x.closest, y.closest);
+      return { right: x.middle(distance), up: y.middle(distance), away: distance };
+    },
+    aim(camera, shot) {
+      camera.fov = LENS;
+      camera.aspect = width / height;
+      camera.quaternion.copy(turn);
+      camera.position.set(0, 0, 0);
+      camera.position.addScaledVector(right, shot.right).addScaledVector(up, shot.up).addScaledVector(away, shot.away);
+      camera.updateProjectionMatrix();
+    },
+  };
+}
+
+/** Everything that must be on the screen to see the whole map: the corners of its tiles, and a fighter on each. */
+export function mapPoints(tiles: readonly Tile[]): THREE.Vector3[] {
+  return tiles.flatMap((tile) => {
+    const { x, z } = hexToWorld(tile);
+    const corners = [0, 1, 2, 3, 4, 5].map((corner) => {
+      const angle = (corner * Math.PI) / 3;
+      return new THREE.Vector3(x + Math.sin(angle) * HEX_SIZE, 0, z + Math.cos(angle) * HEX_SIZE);
+    });
+    return [...corners, new THREE.Vector3(x, FIGHTER_HEIGHT, z)];
+  });
+}

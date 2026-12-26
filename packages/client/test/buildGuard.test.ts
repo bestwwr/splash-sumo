@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertProdServerUrl, assertPublicPosthogKey } from "../src/net/buildGuard";
+import { assertNoPayload, assertProdServerUrl, assertPublicPosthogKey } from "../src/net/buildGuard";
 
 describe("assertProdServerUrl (M1)", () => {
   it("fails a prod build with an empty or missing server url", () => {
@@ -22,5 +22,20 @@ describe("assertPublicPosthogKey", () => {
       expect(() => assertPublicPosthogKey({ VITE_POSTHOG_KEY: key })).toThrow(/private PostHog key/);
       expect(() => assertPublicPosthogKey({ VITE_POSTHOG_KEY: key })).not.toThrow(/abc/);
     }
+  });
+});
+
+describe("assertNoPayload", () => {
+  const today = ["/repo/packages/client/src/main.ts", "/repo/packages/shared/src/index.ts"];
+  it("stops every build that contains the payload mode, except the test build", () => {
+    for (const file of ["/repo/packages/client/src/payload/open.ts", "/repo/packages/shared/src/payload/map.ts"]) {
+      for (const VITE_APP_ENV of ["prod", "pr", undefined]) {
+        expect(() => assertNoPayload({ VITE_APP_ENV }, [...today, file])).toThrow(/not in the game yet/);
+      }
+      expect(() => assertNoPayload({ VITE_APP_ENV: "staging" }, [...today, file])).not.toThrow();
+    }
+  });
+  it("lets today's game through", () => {
+    expect(() => assertNoPayload({ VITE_APP_ENV: "prod" }, today)).not.toThrow();
   });
 });
