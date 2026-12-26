@@ -1,9 +1,12 @@
 import type * as THREE from "three";
 import { CONFIG, cooldownOf, SKILL_OF, SkillPhase } from "@splash-sumo/shared";
 import { isProtected, winnerOf, type PayloadFighter, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import type { Sound } from "../audio/sound";
 import type { Controls, SkillButtonState } from "../input/input";
 import { SKILL_INFO } from "../meta/catalog";
 import { prefersReducedMotion } from "../ui/resultsMotion";
+import { createSoundControls } from "../ui/soundControl";
+import { createBuzz } from "./buzz";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
 import { createEndings } from "./endings";
 import { createFighters } from "./fighters";
@@ -12,6 +15,7 @@ import { createGoal } from "./goal";
 import { createResult } from "./result";
 import { backIn, createSigns } from "./signs";
 import { createSoloMatches, YOU } from "./solo";
+import { createSounds } from "./sounds";
 import { createStage } from "./stage";
 import { createTags } from "./tags";
 import { createTub } from "./tub";
@@ -32,11 +36,12 @@ export interface PayloadPage {
   controls: Controls;
   /** The element that holds what lies above the picture. */
   ui: HTMLElement;
+  sound: Sound;
   player: { nickname: string; character: PayloadFighter };
 }
 
 /** Opens the payload mode: one player and five bots, rematch after rematch, until the page is closed. */
-export function openPayload({ renderer, controls, ui, player }: PayloadPage): void {
+export function openPayload({ renderer, controls, ui, sound, player }: PayloadPage): void {
   const lessMotion = prefersReducedMotion();
   const matches = createSoloMatches(player, () => Math.floor(Math.random() * 2 ** 32));
   const { tiles } = matches.frame().round;
@@ -49,7 +54,18 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   const showSigns = createSigns(ui);
   const showTags = createTags(ui); // behind the signs
   const showCountdown = createCountdown(ui);
-  const showResult = createResult(ui, matches);
+  const showResult = createResult(ui, {
+    highlights: matches.highlights,
+    rematch() {
+      sound.stopAll();
+      matches.rematch();
+    },
+  });
+  const playSounds = createSounds(sound);
+  const buzz = createBuzz();
+  const speaker = createSoundControls(sound);
+  speaker.classList.add("pl-sound");
+  ui.append(speaker);
 
   const points = mapPoints(tiles);
   let view!: View;
@@ -73,7 +89,11 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     requestAnimationFrame(frame);
     const ms = Math.min(Math.max(0, now - last), 250); // a page in the background does not play on
     last = now;
-    for (const moment of matches.advance(ms, view.steer(controls.read()))) fighters.show(moment);
+    const moments = matches.advance(ms, view.steer(controls.read()));
+    for (const moment of moments) {
+      fighters.show(moment);
+      buzz(moment.events);
+    }
 
     const match = matches.frame();
     const { round } = match;
@@ -86,6 +106,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     fighters.update(match, now / 1000, ms / 1000);
     showSigns(match);
     showCountdown(matches.countdown());
+    playSounds(match, moments, matches.countdown());
     const isWon = winnerOf(match) !== null;
     showResult(match, isWon && seen >= (lessMotion ? RESULT_AFTER_STILL : RESULT_AFTER));
     controls.setEnabled(!isWon); // the thumb now has buttons to tap where the stick was

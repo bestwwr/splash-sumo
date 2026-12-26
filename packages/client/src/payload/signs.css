@@ -23,7 +23,7 @@
   gap: 6px;
 }
 .pl-bar, .pl-count, .pl-headline { display: flex; align-items: center; border: 2px solid #5a5272; border-radius: 14px; background: rgba(23, 21, 40, 0.93); }
-.pl-bar { gap: 8px; max-width: 100%; padding: 4px 18px 4px 5px; }
+.pl-bar { gap: 8px; min-width: 0; max-width: 100%; padding: 4px 18px 4px 5px; }
 .pl-role { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 7px; border-radius: 9px; background: #1b5a60; color: var(--us); font-size: 15px; font-weight: 900; line-height: 1; letter-spacing: 0.06em; }
 .pl-signs[data-role="push"] .pl-role .pl-brake, .pl-signs[data-role="guard"] .pl-role .pl-arrow { display: none; }
 .pl-time { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; line-height: 1; }
@@ -43,7 +43,7 @@
 .pl-duck::before { content: ""; position: absolute; top: -6px; left: -9px; width: 14px; height: 14px; border: 2px solid #171528; border-radius: 50%; background: #ffd23f; }
 .pl-duck::after { content: ""; position: absolute; top: 0; left: 6px; border: 3.5px solid transparent; border-left: 6px solid #ff8c1a; border-right: 0; } /* its beak */
 
-.pl-count { gap: 5px; padding: 6px 10px; border-color: #8a81a6; border-radius: 12px; }
+.pl-count { flex: none; gap: 5px; padding: 6px 10px; border-color: #8a81a6; border-radius: 12px; }
 .pl-slot { width: 18px; height: 18px; background: radial-gradient(circle, #6d6587 2.5px, transparent 3px); }
 .pl-slot.on { background: none; }
 .pl-slot:not(.on) svg { display: none; }
@@ -58,18 +58,31 @@
 
 /* After a round, only the headline is there. */
 .pl-signs.after :is(.pl-bar, .pl-count, .pl-hint), .pl-signs:not(.after) .pl-headline { display: none; }
-.pl-headline { flex-direction: column; gap: 2px; padding: 8px 18px 10px; text-align: center; text-wrap: balance; }
-.pl-headline b { font-size: 26px; font-weight: 900; line-height: 1.15; }
-.pl-headline span { font-size: 15px; font-weight: 800; line-height: 1.2; }
+.pl-headline { flex-direction: column; gap: 2px; padding: 8px 12px 10px; text-align: center; text-wrap: balance; }
+.pl-headline b { font-size: 24px; font-weight: 900; line-height: 1.15; }
+.pl-headline span { font-size: 14px; font-weight: 800; line-height: 1.2; }
 .pl-headline[data-by="us"] b { color: var(--us); }
 .pl-headline[data-by="them"] b { color: var(--them); }
 
+/* The speaker: at the right end of the second row, and in the corner next to the headline. With the card, the sound settings come too. */
+.pl-sound { position: absolute; top: calc(57px + var(--safe-t)); right: calc(8px + var(--safe-r)); flex-direction: column; }
+.pl-signs.after ~ .pl-sound { top: calc(8px + var(--safe-t)); }
+.pl-sound .sound-panel { top: 0; right: 56px; }
+.pl-result[hidden] ~ .pl-sound :is(.sound-settings, .sound-panel) { display: none; }
+/* What is in one row with the speaker stays in the middle of the screen, unless it is too wide for that. */
+.pl-top::before, .pl-top::after { flex: 1 1 0; }
+.pl-top::after { min-width: 48px; }
+.pl-signs.after .pl-top { flex-direction: row; }
+.pl-signs.after .pl-top::before, .pl-signs.after .pl-top::after { content: ""; }
+
 /* The path leads to the right here, as in camera.ts. */
 @media (min-aspect-ratio: 1/1) {
-  .pl-top { flex-direction: row; justify-content: center; gap: 8px; }
+  .pl-sound { top: calc(8px + var(--safe-t)); }
+  .pl-top { flex-direction: row; gap: 8px; }
+  .pl-top::before, .pl-top::after { content: ""; }
   .pl-arrow { transform: rotate(90deg); }
   .pl-hint { top: auto; bottom: calc(8px + var(--safe-b)); }
-  .pl-headline { flex-direction: row; align-items: baseline; gap: 14px; padding: 6px 18px 8px; }
+  .pl-headline { flex-direction: row; align-items: baseline; gap: 12px; padding: 6px 14px 8px; }
 }
 
 /* The card after a match: a box for each team, below each other or side by side. */

@@ -35,8 +35,21 @@ describe("the payload page", () => {
     vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => frames.push(next));
     const renderer = { render: vi.fn(), compile: vi.fn() };
     const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }) };
+    const heard: string[] = [];
+    const hear = (what: string) => () => void heard.push(what);
+    const sound = {
+      settings: () => ({ on: true, music: true, effects: true }),
+      status: () => "on",
+      onChange: vi.fn(),
+      tapSpeaker: hear("speaker"),
+      play: (cue: string) => (heard.push(cue), () => {}),
+      startMusic: hear("music"),
+      stopMusic: hear("music off"),
+      playWin: hear("win"),
+      stopAll: hear("cut"),
+    };
     document.body.replaceChildren(document.createElement("button"));
-    openPayload({ renderer, controls, ui: document.body, player: PLAYER } as never);
+    openPayload({ renderer, controls, ui: document.body, sound, player: PLAYER } as never);
     let now = performance.now();
     const play = (ms: number, frameMs = 20) => {
       for (const end = now + ms; now < end; ) frames.shift()!((now += frameMs));
@@ -44,7 +57,7 @@ describe("the payload page", () => {
       const [, shot] = stage.look.mock.lastCall as [View, Shot];
       return { match, count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)!, shot };
     };
-    return { renderer, controls, play };
+    return { renderer, controls, play, heard };
   }
 
   it("counts down, and then the thumb moves the player", () => {
@@ -74,7 +87,7 @@ describe("the payload page", () => {
 
   it("has its signs behind the buttons, and the labels of the fighters behind the signs", () => {
     openPage().play(100);
-    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text pop", "pl-result"]);
+    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text pop", "pl-result", "sound-controls pl-sound"]);
     expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 1:00ROUND 1");
   });
 
@@ -111,6 +124,25 @@ describe("the payload page", () => {
     expect(count).toBe("3");
     expect(card.hidden).toBe(true);
     expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
+  }, 30_000);
+
+  it("has sounds from the first number to the winner, a buzz when the player falls, and a speaker", () => {
+    const vibrate = vi.fn();
+    vi.stubGlobal("navigator", { vibrate });
+    const { play, heard } = openPage();
+    while (!["ride", "over"].includes(play(100, 100).match.phase));
+    const round = ["tick", "tick", "tick", "go", "music", "music off"];
+    const outcomes = ["win", "lose", "button"];
+    expect(heard.filter((what) => round.includes(what) || outcomes.includes(what))).toEqual([...round, ...round, expect.toBeOneOf(outcomes)]);
+    expect(heard).toContain("hit");
+    expect(vibrate).toHaveBeenCalledWith([60, 40, 90]);
+
+    heard.length = 0;
+    document.querySelector<HTMLElement>(".pl-result .btn")!.click();
+    play(20);
+    expect(heard).toEqual(["cut", "tick"]);
+    document.querySelector<HTMLElement>(".pl-sound .sound-btn")!.click();
+    expect(heard.at(-1)).toBe("speaker");
   }, 30_000);
 
   it("has a camera that goes along, or stands still for whoever wants less motion", () => {

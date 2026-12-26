@@ -93,7 +93,7 @@ function isPushing({ round }: PayloadMatch): boolean {
   return round.players.find((p) => p.id === YOU)!.team === round.pushing;
 }
 
-const isExtraTime = ({ pusherAtMs }: PayloadMatch) => pusherAtMs >= PAYLOAD.ROUND_MS;
+export const isExtraTime = ({ pusherAtMs }: PayloadMatch): boolean => pusherAtMs >= PAYLOAD.ROUND_MS;
 
 /** In the second round: what the first team reached. */
 const markOf = ({ results }: PayloadMatch): RoundResult | undefined => results[0];

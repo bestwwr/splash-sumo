@@ -395,7 +395,7 @@ const splash = createSplashScreen(ui, {
       rotateDismissed = true; // it also works upright
       checkOrientation();
       const player = { nickname: profile.nickname, character: profile.equippedFighter };
-      void import("./payload/open").then(({ openPayload }) => openPayload({ renderer: gs.renderer, controls, ui, player }));
+      void import("./payload/open").then(({ openPayload }) => openPayload({ renderer: gs.renderer, controls, ui, sound, player }));
       return;
     }
     if (openProfileOnBoot) {
