@@ -1,6 +1,9 @@
 import * as THREE from "three";
-import { CONFIG, SKILL_OF, SkillPhase, isDashing, isShelled, spiritPosition, type MatchState, type SimEvent } from "@splash-sumo/shared";
+import { CONFIG, isDashing, isShelled, spiritPosition, type MatchState, type SimEvent } from "@splash-sumo/shared";
+import { prefersReducedMotion } from "../ui/resultsMotion";
 import { SLOT_COLORS } from "./fighters";
+import { SlamClock, thrownBy, windupMs, type SlamImpact } from "./groundSlam";
+import { createSlamFloor, type SlamLines, type SlamWave } from "./slamFloor";
 
 /**
  * Skill, rock, eruption and spirit visuals. Pooled meshes, shared geometries,
@@ -18,6 +21,10 @@ const Y = 0.12; // just above the tile surface
 const MAX_ERUPTION = 6;
 const MAX_ROCKS = 8;
 const BURST_LIFE = 0.45;
+/** Two Tanks can slam at about the same time; more waves are made when needed. */
+const READY_WAVES = 2;
+/** The picture is behind the newest state by at most one step of the match, or two snaps online (ms). */
+const MAX_BEHIND = 2 * CONFIG.NET_SNAP_MS;
 /**
  * Spirits are drawn at a smaller ring than the sim's SPIRIT_RING_RADIUS (7.2) so they stay
  * inside the camera's fit radius (6.7) on every aspect. Rocks launch from the drawn orb.
@@ -65,7 +72,8 @@ interface Burst {
   peak: number;
 }
 
-export function createSkillFx(scene: THREE.Scene): SkillFx {
+/** `lightFloor`: the lines on it must be dark. */
+export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): SkillFx {
   const group = new THREE.Group();
   scene.add(group);
 
@@ -85,10 +93,24 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
     return o;
   };
 
+  // --- Ground Slam ---
+  const slamFloor = createSlamFloor(lightFloor);
+  const newWave = () => {
+    const wave = slamFloor.wave();
+    group.add(wave.group);
+    return wave;
+  };
+  const waves: SlamWave[] = [];
+  const wavesFree = Array.from({ length: READY_WAVES }, newWave);
+  /** Landings since the last frame: only the frame knows how far behind the picture is. */
+  const landings: Array<{ slam: SlamImpact; state: MatchState }> = [];
+  const behind = (state: MatchState, renderTimeMs: number) => THREE.MathUtils.clamp(state.timeMs - renderTimeMs, 0, MAX_BEHIND);
+
   // --- per-player skill visuals (index matches state.players) ---
   interface PerPlayer {
-    slamRing: THREE.Mesh;
-    slamFull: THREE.Mesh;
+    slam: SlamLines;
+    slamClock: SlamClock;
+    slamCalm: boolean;
     streak: THREE.Mesh;
     glow: THREE.Mesh;
     orb: THREE.Mesh;
@@ -100,14 +122,16 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
     while (per.length < n) {
       const orbMat = basic("#ffffff", 0.55, true);
       const entry: PerPlayer = {
-        slamRing: add(new THREE.Mesh(ringGeo, basic("#ffb347", 0.95, true))),
-        slamFull: add(new THREE.Mesh(ringGeo, basic("#ff6a2a", 0.35, true))),
+        slam: slamFloor.lines(),
+        slamClock: new SlamClock(),
+        slamCalm: false,
         streak: add(new THREE.Mesh(streakGeo, basic("#fff3c4", 0.7, true))),
         glow: add(new THREE.Mesh(sphereGeo, basic("#7fe0ff", 0.35, true))),
         orb: add(new THREE.Mesh(sphereGeo, orbMat)),
         orbCore: add(new THREE.Mesh(sphereGeo, basic("#ffffff", 0.9, true))),
         orbMat,
       };
+      group.add(entry.slam.group);
       per.push(entry);
     }
   }
@@ -149,8 +173,7 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
   function onEvent(e: SimEvent, state: MatchState) {
     switch (e.type) {
       case "slamImpact":
-        burst("ring", "#ffcf7a", e.x, e.z, CONFIG.SLAM_RADIUS);
-        burst("ring", "#ff7a2a", e.x, e.z, CONFIG.SLAM_RADIUS * 0.7, 0.35, 0.7);
+        landings.push({ slam: e, state });
         break;
       case "rockImpact":
         burst("ring", "#ff8a3a", e.x, e.z, CONFIG.ROCK_HIT_RADIUS * 1.6, 0.35);
@@ -173,24 +196,23 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
 
     for (let i = state.players.length; i < per.length; i++) {
       const f = per[i]!;
-      f.slamRing.visible = f.slamFull.visible = f.streak.visible = f.glow.visible = f.orb.visible = f.orbCore.visible = false;
+      f.slam.hide();
+      f.slamClock.stop();
+      f.streak.visible = f.glow.visible = f.orb.visible = f.orbCore.visible = false;
     }
     for (let i = 0; i < state.players.length; i++) {
       const p = state.players[i]!;
       const f = per[i]!;
-      const skill = SKILL_OF[p.character];
       const standing = p.alive && p.fallingMs < 0;
 
-      // Slam: ring grows to SLAM_RADIUS over the wind-up; faint full-size ring shows where it will land.
-      const winding = standing && skill === "slam" && p.skillPhase === SkillPhase.WINDUP;
-      f.slamRing.visible = f.slamFull.visible = winding;
-      if (winding) {
-        const k = 1 - p.skillPhaseMs / CONFIG.SLAM_WINDUP_MS;
-        const r = Math.max(0.1, CONFIG.SLAM_RADIUS * k);
-        f.slamRing.position.set(p.x, Y + 0.02, p.z);
-        f.slamRing.scale.set(r, 1, r);
-        f.slamFull.position.set(p.x, Y + 0.01, p.z);
-        f.slamFull.scale.set(CONFIG.SLAM_RADIUS, 1, CONFIG.SLAM_RADIUS);
+      // Slam: a steady line where it will land, and one that closes in on him as the time runs out.
+      const windup = standing ? windupMs(p) : -1;
+      if (windup < 0) {
+        f.slam.hide();
+        f.slamClock.stop();
+      } else {
+        if (f.slamClock.ms < 0) f.slamCalm = prefersReducedMotion();
+        f.slam.show(p.x, p.z, f.slamClock.step(Math.max(0, windup - behind(state, renderTimeMs)), dt * 1000), f.slamCalm);
       }
 
       // Dash streak behind the monkey.
@@ -280,6 +302,17 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
       }
     }
 
+    // Slam waves.
+    for (let i = waves.length - 1; i >= 0; i--) {
+      if (waves[i]!.step(dt * 1000)) continue;
+      wavesFree.push(...waves.splice(i, 1));
+    }
+    for (const { slam, state: then } of landings.splice(0)) {
+      const wave = wavesFree.pop() ?? newWave();
+      wave.start(slam.x, slam.z, { ms: -behind(then, renderTimeMs), hit: thrownBy(slam, then.players).length > 0, calm: prefersReducedMotion() });
+      waves.push(wave);
+    }
+
     // Bursts.
     for (let i = bursts.length - 1; i >= 0; i--) {
       const b = bursts[i]!;
@@ -301,7 +334,9 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
 
   function reset() {
     for (const f of per) {
-      f.slamRing.visible = f.slamFull.visible = f.streak.visible = f.glow.visible = f.orb.visible = f.orbCore.visible = false;
+      f.slam.hide();
+      f.slamClock.stop();
+      f.streak.visible = f.glow.visible = f.orb.visible = f.orbCore.visible = false;
     }
     for (const r of rocks) r.rock.visible = r.shadow.visible = r.mark.visible = false;
     for (const e of eruptions) e.fill.visible = e.ring.visible = false;
@@ -310,6 +345,12 @@ export function createSkillFx(scene: THREE.Scene): SkillFx {
       burstFree.push(b);
     }
     bursts.length = 0;
+    landings.length = 0;
+    for (const wave of waves) {
+      wave.hide();
+      wavesFree.push(wave);
+    }
+    waves.length = 0;
   }
 
   return {

@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { CONFIG, Phase, SKILL_OF, SkillPhase, cooldownOf, hexKey, worldToHex, type MatchResult, type MatchState, type SimEvent } from "@splash-sumo/shared";
 import type { GameScene } from "../render/scene";
+import { thrownBy, type SlamImpact } from "../render/groundSlam";
 import { createPlayers, type PlayersView } from "../render/players";
 import type { Controls } from "../input/input";
 import type { Hud } from "../ui/hud";
@@ -38,7 +39,7 @@ export interface MatchViewOptions {
 export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source: MatchSource, opts: MatchViewOptions) {
   const localId = source.localId;
   let state = source.frame().cur;
-  const players: PlayersView = createPlayers(state.players, localId);
+  const players: PlayersView = createPlayers(state.players, localId, (at) => gs.fx.dust(at));
   gs.scene.add(players.group);
   gs.skillFx.reset();
   hud.setPlayers(state.players, localId);
@@ -82,7 +83,11 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     }, delayMs);
   }
 
-  function handleEvents(events: SimEvent[], state: MatchState) {
+  /** The slam that has thrown your own fighter ahead of time; its event must not throw it again. */
+  let ownThrow: SlamImpact | null = null;
+
+  /** `sinceMs`: from these events to the moment that is drawn, below 0 when the picture is not there yet. */
+  function handleEvents(events: SimEvent[], state: MatchState, sinceMs: number) {
     for (const e of events) {
       switch (e.type) {
         case "hit": {
@@ -98,6 +103,11 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
           }
           break;
         }
+        case "slamImpact":
+          for (const id of thrownBy(e, state.players)) {
+            if (id !== localId || e !== ownThrow) players.thrown(id, e.x, e.z, Math.min(0, sinceMs));
+          }
+          break;
         case "eliminated": {
           const p = state.players.find((q) => q.id === e.playerId)!;
           gs.fx.poof(new THREE.Vector3(p.x, 0, p.z));
@@ -146,9 +156,14 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     const events = source.advance(dtMs, input);
     const f = source.frame();
     state = f.cur;
+    const thrownNow = source.ownThrow?.();
+    if (thrownNow) {
+      ownThrow = thrownNow;
+      players.thrown(localId, thrownNow.x, thrownNow.z);
+    }
     for (const batch of events) {
       for (const ev of batch.events) gs.skillFx.onEvent(ev, batch.state);
-      handleEvents(batch.events, batch.state);
+      handleEvents(batch.events, batch.state, f.renderTimeMs - batch.state.timeMs);
       cues?.events(batch.events, batch.state);
       help?.events(batch.events);
     }

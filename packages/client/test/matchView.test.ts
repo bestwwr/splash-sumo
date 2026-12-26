@@ -4,8 +4,9 @@ import { CONFIG, Phase, createMatch, type MatchResult, type MatchState, type Pla
 import type { MatchSource } from "../src/game/matchSource";
 import type { FirstMatchHelp } from "../src/game/firstMatchHelp";
 
+const thrown = vi.fn();
 vi.mock("../src/render/players", () => ({
-  createPlayers: () => ({ group: {}, update: vi.fn(), squash: vi.fn(), dispose: vi.fn() }),
+  createPlayers: () => ({ group: {}, update: vi.fn(), squash: vi.fn(), thrown, dispose: vi.fn() }),
 }));
 
 const { runMatchView } = await import("../src/game/matchView");
@@ -47,7 +48,7 @@ function harness(localId: string, state: MatchState, events: Array<{ events: unk
   const view = runMatchView(gs as never, controls as never, hud as never, source, { subtitle: () => "sub", actions: [], onResult, help });
   let t = 0;
   const frame = () => frames.shift()!((t += 16));
-  return { frame, hud, controls, view, gs };
+  return { frame, hud, controls, view, gs, source };
 }
 
 describe("matchView", () => {
@@ -89,6 +90,41 @@ describe("matchView", () => {
     }).not.toThrow();
     expect(h.controls.setSkillState).not.toHaveBeenCalled();
     h.view.stop();
+  });
+
+  describe("rivals thrown by a Ground Slam", () => {
+    const slam = (hitIds: string[]) => ({ type: "slamImpact", playerId: "p2", x: 1, z: 2, hitIds });
+    /** The picture is this long after the landing (ms). */
+    function play(match: MatchState, event: ReturnType<typeof slam>, { sinceMs = 0, own = [] as unknown[] } = {}) {
+      thrown.mockClear();
+      const h = harness("p1", match, [{ events: [], state: match }, { events: [event], state: { ...match, timeMs: -sinceMs } }], true);
+      h.source.ownThrow = () => (own.shift() ?? null) as never;
+      h.frame();
+      const early = [...thrown.mock.calls];
+      h.frame();
+      h.view.stop();
+      return { early, later: thrown.mock.calls.slice(early.length) };
+    }
+
+    it("each rival is thrown away from the Tank, when the picture gets to the landing", () => {
+      const match = createMatch(1, [...setups, { id: "p3", nickname: "C", character: "turtle", isBot: true }]);
+      expect(play(match, slam(["p1", "p3"])).later).toEqual([["p1", 1, 2, 0], ["p3", 1, 2, 0]]);
+      expect(play(match, slam(["p1"]), { sinceMs: -20 }).later).toEqual([["p1", 1, 2, -20]]);
+      expect(play(match, slam(["p1"]), { sinceMs: 12 }).later).toEqual([["p1", 1, 2, 0]]);
+    });
+
+    it("your own fighter is thrown as soon as the push is there, and only once", () => {
+      const event = slam(["p1", "p2"]);
+      const r = play(createMatch(1, setups), event, { own: [event] });
+      expect(r.early).toEqual([["p1", 1, 2]]);
+      expect(r.later).toEqual([["p2", 1, 2, 0]]);
+    });
+
+    it("the next slam throws your own fighter again", () => {
+      const r = play(createMatch(1, setups), slam(["p1"]), { own: [slam(["p1"])] });
+      expect(r.early).toHaveLength(1);
+      expect(r.later).toHaveLength(1);
+    });
   });
 
   describe("camera and vibration", () => {
