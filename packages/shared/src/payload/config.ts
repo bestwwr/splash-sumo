@@ -6,11 +6,15 @@ export const PAYLOAD = {
   // --- Teams ---
   /** Who can play here. A new fighter is not in this mode until it is added to this list. */
   FIGHTERS: ["elephant", "monkey", "turtle"],
-  /** Where the teams start, in meters along the path: the pushers behind the tub, the defenders in front of it. */
-  PUSHERS_START: -3,
-  DEFENDERS_START: 4,
+  /** Where the teams start, in meters along the path: the pushers behind the tub, the defenders right in front of it. */
+  PUSHERS_START: -4,
+  DEFENDERS_START: 1.8,
 
   // --- Rounds ---
+  /** The defenders start this much earlier. */
+  SETUP_MS: 30_000,
+  /** Until then, the pushers wait behind a gate across the path, here in meters along it. */
+  GATE: -2.6,
   ROUND_MS: 60_000,
   /** With a pusher at the tub when the time runs out, the round goes on for this long at most. */
   EXTRA_MS: 10_000,
@@ -85,6 +89,11 @@ export const PAYLOAD = {
     LOOK_S: 0.6,
     /** In the last seconds and the extra time, everyone goes to the tub. */
     ALL_IN_MS: 10_000,
+    /** In the set-up, it takes a few slow steps now and then, to places this far from where it started. 1 is as fast as it can. */
+    STROLL: 0.6,
+    STROLL_SPEED: 0.4,
+    STROLL_MIN_MS: 2000,
+    STROLL_MAX_MS: 5000,
   },
   /**
    * How strong the bots are, from the easiest match to the hardest: the two teammates of the player and the three

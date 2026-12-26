@@ -9,7 +9,7 @@ import {
   type RoundResult,
   type Team,
 } from "@splash-sumo/shared/src/payload";
-import { createSigns } from "../src/payload/signs";
+import { countdownOf, createSigns } from "../src/payload/signs";
 import { YOU } from "../src/payload/solo";
 
 const TEAMS = pickPayloadTeams(1, { id: YOU, nickname: "Player", character: "monkey" });
@@ -68,6 +68,8 @@ describe("the signs of the payload mode", () => {
   });
 
   it.each([
+    ["at the start of the set-up", -30, {}, "0:30 ROUND 1"],
+    ["just before the round starts", -0.1, {}, "0:01 ROUND 1"],
     ["at the start", 0, {}, "1:00 ROUND 1"],
     ["after 18.6 seconds", 18.6, {}, "0:42 ROUND 1"],
     ["just before the end", 59.9, {}, "0:01 ROUND 1"],
@@ -95,8 +97,14 @@ describe("the signs of the payload mode", () => {
     expect(show(THEM, { home: true, seconds: 64.2 })).toEqual({ notch: null, beat: "TO BEAT 64.2 s", setBy: "us" });
   });
 
-  it("make the last ten seconds stand out", () => {
-    expect([49.9, 50, 59].map((seconds) => signsAt(seconds).standsOut)).toEqual([false, true, true]);
+  it("make the last ten seconds of the round stand out", () => {
+    expect([-5, 49.9, 50, 59].map((seconds) => signsAt(seconds).standsOut)).toEqual([false, false, true, true]);
+  });
+
+  it("count down in the last three seconds of the set-up, and then say GO! for a moment", () => {
+    const counts = [-30, -3.1, -3, -2.1, -2, -1, -0.1, 0, 0.5, 0.6].map((seconds) => countdownOf(matchAt(seconds, {})));
+    expect(counts).toEqual([null, null, 3, 3, 2, 1, 1, "GO!", "GO!", null]);
+    expect(countdownOf(matchAt(0.5, { phase: "break" }))).toBe(null);
   });
 
   it("have an arrow for each pusher and a brake for each defender at the tub, always in the same places", () => {

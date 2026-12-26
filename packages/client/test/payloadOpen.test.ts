@@ -73,11 +73,12 @@ describe("the payload page", () => {
     return { renderer, controls, play, pause, heard, open, me, menus, frames };
   }
 
-  it("counts down, and then the thumb moves the player", () => {
+  it("counts down to GO!, and then the thumb moves the player along the path", () => {
     const { renderer, controls, play } = openPage();
     const start = play(100);
     expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
-    expect(start.count).toBe("3");
+    expect(start.count).toBe("");
+    expect(play(PAYLOAD.SETUP_MS - CONFIG.SOLO_COUNTDOWN_MS).count).toBe("3");
     expect(play(CONFIG.SOLO_COUNTDOWN_MS).count).toBe("GO!");
     const later = play(CONFIG.GO_DISPLAY_MS);
     expect(later.count).toBe("");
@@ -100,8 +101,8 @@ describe("the payload page", () => {
 
   it("has its signs behind the buttons, and the labels of the fighters behind the signs", () => {
     openPage().play(100);
-    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text pop", "pl-result", "sound-controls pl-sound"]);
-    expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 1:00ROUND 1");
+    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text", "pl-result", "sound-controls pl-sound"]);
+    expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 0:30ROUND 1");
   });
 
   it.each([
@@ -132,9 +133,7 @@ describe("the payload page", () => {
     expect(lines).toEqual(Array(6).fill(expect.stringMatching(/^(YOU)?(Pushed|Stopped|Splashed|Never) /)));
 
     card.querySelector("button")!.click();
-    const { match, count } = play(20);
-    expect(match).toMatchObject({ phase: "round", results: [] });
-    expect(count).toBe("3");
+    expect(play(20).match).toMatchObject({ phase: "round", results: [] });
     expect(card.hidden).toBe(true);
     expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
   }, 30_000);
@@ -158,7 +157,7 @@ describe("the payload page", () => {
     heard.length = 0;
     document.querySelector<HTMLElement>(".pl-result .btn")!.click();
     play(20);
-    expect(heard).toEqual(["cut", "tick"]);
+    expect(heard).toEqual(["cut"]);
     document.querySelector<HTMLElement>(".pl-sound .sound-btn")!.click();
     expect(heard.at(-1)).toBe("speaker");
   }, 30_000);
@@ -203,8 +202,9 @@ describe("the payload page", () => {
     const again = play(980);
     expect(again.match).toMatchObject({ phase: "round", results: [], round: { pushing: 1 - match.round.pushing } });
     expect(again.me.character).toBe("turtle");
-    expect(again.count).toBe("3");
-    expect(play(40).count).toBe("2");
+    // The time in the menus does not count.
+    expect(again.match.round.timeMs).toBeLessThan(-29_000);
+    expect(play(60).match.round.timeMs).toBeGreaterThan(-29_000);
     expect(layers()).toHaveLength(6);
     expect(document.querySelector<HTMLElement>(".pl-result")!.hidden).toBe(true);
     // What takes long is done only once.
@@ -212,15 +212,16 @@ describe("the payload page", () => {
     expect([createStage, createFighters, createEndings].map((create) => vi.mocked(create).mock.calls.length)).toEqual(created);
   }, 30_000);
 
-  it("has a camera that goes along, or stands still for whoever wants less motion", () => {
+  it("has a camera that goes along with the tub, or stands still for whoever wants less motion", () => {
     const wayOfCamera = (lessMotion: boolean) => {
       vi.stubGlobal("matchMedia", (q: string) => ({ matches: lessMotion && q === "(prefers-reduced-motion: reduce)" }));
       const { play } = openPage();
       expect(createStage).toHaveBeenLastCalledWith(expect.anything(), lessMotion);
       expect(createFighters).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), lessMotion);
       expect(createEndings).toHaveBeenLastCalledWith(expect.anything(), lessMotion, expect.any(Function));
-      const from = play(CONFIG.SOLO_COUNTDOWN_MS).shot;
-      const to = play(10_000).shot;
+      const from = play(100).shot;
+      while (play(100, 100).match.round.tubAt < 3);
+      const to = play(100).shot;
       return { from, moved: Math.hypot(to.right - from.right, to.up - from.up, to.away - from.away) };
     };
     const normal = wayOfCamera(false);

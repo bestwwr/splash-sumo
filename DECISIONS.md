@@ -320,3 +320,10 @@ A second mode, three against three, built in small steps next to today's game.
 - **In the picker:** only dev and test builds have the map (`PAYLOAD` in `ui/screens/setup.ts`), and `assertNoPayload` stops every other build that contains the mode. The map is not in `ARENAS`: what is in that list can be saved in the profile, also on the server, and starts today's match. So the choice lasts until the page is closed, and a match changes nothing in the profile.
 - **No level to choose:** the bots look for the right one on their own (D-PL-7).
 - **Cost if wrong:** small. When the mode becomes a part of the game, its map moves into `ARENAS`, and the two guards go away.
+
+### D-PL-9: the defenders start first
+- **Clock:** the 30 seconds of the set-up are below 0, and the round itself still starts at 0. So the results, the extra time and the cracks in the floor stayed as they were.
+- **Gate:** until then, the pushers wait behind a line across the path, and nobody gets through it from either side. It is a rule and no wall of tiles, because both teams cross that place later.
+- **At the gate, one stands still:** the path starts at a slant. When fighters could slide along the gate, whoever ran straight to the right slid off the floor within two seconds.
+- **No hits before 0:** everyone can walk about and try their skill, but nobody can shove a rival. Bots stay near their start place, so that the player finds them where the round starts.
+- **Cost if wrong:** small. The time, the start of both teams and the place of the gate are four numbers in `payload/config.ts`.

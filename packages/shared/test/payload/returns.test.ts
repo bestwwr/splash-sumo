@@ -12,7 +12,7 @@ import {
 import { isDashing } from "../../src/physics";
 import { createMatch, isSupported, step } from "../../src/simulation";
 import { SkillPhase, type PlayerInput } from "../../src/types";
-import { randomThumbs, TEAMS } from "./helpers";
+import { openRound, randomThumbs, TEAMS } from "./helpers";
 
 const SECOND = CONFIG.TICK_HZ;
 const LAVA = { x: 9, z: 12 };
@@ -102,11 +102,11 @@ describe("coming back", () => {
         const path = new Set(state.tiles.filter(isPath).map((t) => hexKey(t.q, t.r)));
         for (const team of [0, 1]) {
           // Three who come back together stand side by side.
-          const row = state.players.filter((p) => p.team === team).map((p) => onPath(p, team === pushing ? Math.max(-3, tubAt - 6) : 23.4));
+          const row = state.players.filter((p) => p.team === team).map((p) => onPath(p, team === pushing ? Math.max(-4, tubAt - 6) : 23.4));
           expect(row.sort((a, b) => a.aside - b.aside)).toEqual([-1.5, 0, 1.5].map((aside) => ({ ahead: 0, aside })));
         }
         for (const p of state.players) {
-          const s = p.team === pushing ? Math.max(-3, tubAt - 6) : 23.4;
+          const s = p.team === pushing ? Math.max(-4, tubAt - 6) : 23.4;
           const { dirX, dirZ } = pathPoint(s);
           expect((Math.sin(p.facing) * dirX + Math.cos(p.facing) * dirZ) * (p.team === pushing ? 1 : -1)).toBeCloseTo(1, 6);
           const h = worldToHex(p.x, p.z);
@@ -213,7 +213,7 @@ describe("the first second after coming back", () => {
 describe("a long, wild round", () => {
   it.each(Array.from({ length: 20 }, (_, i) => i + 1))("everybody who falls comes back on safe floor (seed %i)", (seed) => {
     const thumbs = randomThumbs(seed);
-    let round = createPayloadRound(seed, TEAMS, (seed % 2) as 0 | 1);
+    let round = openRound(seed, TEAMS, (seed % 2) as 0 | 1);
     const since = new Map<string, { type: string; tick: number }>();
     let returns = 0;
     for (let tick = 1; tick <= 90 * SECOND; tick++) {

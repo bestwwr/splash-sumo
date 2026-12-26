@@ -3,7 +3,6 @@ import { CONFIG } from "../../src/config";
 import { hexKey, worldToHex } from "../../src/hex";
 import {
   countAtTub,
-  createPayloadRound,
   fightersAtTub,
   isPath,
   makesADifference,
@@ -17,7 +16,7 @@ import {
 } from "../../src/payload";
 import { isDashing } from "../../src/physics";
 import { SkillPhase, type PlayerInput } from "../../src/types";
-import { around, randomThumbs, TEAMS } from "./helpers";
+import { around, openRound, randomThumbs, TEAMS } from "./helpers";
 
 const SECOND = CONFIG.TICK_HZ;
 const IDLE: PlayerInput = { seq: 0, dirX: 0, dirZ: 0, skill: false };
@@ -28,7 +27,7 @@ const CLOSE = RIM + 0.15;
 
 /** You, bot2 and bot4 push, bot1, bot3 and bot5 defend. Whoever is not in `changes` stands at their start line. */
 function roundAt(tubAt: number, changes: Record<string, Partial<PayloadPlayer>>, more: Partial<PayloadRound> = {}): PayloadRound {
-  const round = { ...createPayloadRound(1, TEAMS, 0), tubAt, ...more };
+  const round = { ...openRound(1, TEAMS, 0), tubAt, ...more };
   for (const p of round.players) Object.assign(p, changes[p.id]);
   return round;
 }
@@ -96,7 +95,7 @@ describe("how fast the tub rolls", () => {
   ])("%i pushers and %i defenders at it: %d m/s", (pushers, defenders, speed) => {
     for (const pushing of [0, 1] as const) {
       for (const tubSpeed of [0, 1]) {
-        const rounds = gather({ ...createPayloadRound(1, TEAMS, pushing), tubAt: 9, tubSpeed }, pushers, defenders, 2 * SECOND);
+        const rounds = gather({ ...openRound(1, TEAMS, pushing), tubAt: 9, tubSpeed }, pushers, defenders, 2 * SECOND);
         expect(countAtTub(rounds.at(-1)!)).toEqual({ pushers, defenders });
         // After one second it has reached its speed, and it keeps it.
         const second = rounds.slice(SECOND);
@@ -114,7 +113,7 @@ describe("how fast the tub rolls", () => {
     [3, 1],
   ])("reacts at once, but starts and stops softly over about 0.3 s (%i pushers)", (pushers, speed) => {
     for (const [from, to, there] of [[0, speed, pushers], [speed, 0, 0]] as const) {
-      const start = { ...createPayloadRound(1, TEAMS, 0), tubAt: 9, tubSpeed: from };
+      const start = { ...openRound(1, TEAMS, 0), tubAt: 9, tubSpeed: from };
       const speeds = [from, ...gather(start, there, 0, SECOND).map((r) => r.tubSpeed)];
       const changes = speeds.slice(1).map((v, i) => Math.abs(v - speeds[i]!));
       expect(changes[0]).toBeCloseTo(2.5 / SECOND, 9);
@@ -126,7 +125,7 @@ describe("how fast the tub rolls", () => {
   });
 
   it("stops at the finish, 20 m along the path", () => {
-    const places = gather({ ...createPayloadRound(1, TEAMS, 0), tubAt: 19.5 }, 3, 0, SECOND).map((r) => r.tubAt);
+    const places = gather({ ...openRound(1, TEAMS, 0), tubAt: 19.5 }, 3, 0, SECOND).map((r) => r.tubAt);
     expect(places.at(-1)).toBe(20);
     expect(Math.max(...places)).toBe(20);
   });
@@ -135,8 +134,8 @@ describe("how fast the tub rolls", () => {
 describe("who is at the tub", () => {
   it("whoever has the middle of their body within 2.4 m of its middle: the line counts too", () => {
     for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      expect(countAtTub(roundAt(0, { you: { x: 2.4 * x, z: 2.4 * z } }))).toEqual({ pushers: 1, defenders: 0 });
-      expect(countAtTub(roundAt(0, { you: { x: 2.401 * x, z: 2.401 * z } }))).toEqual({ pushers: 0, defenders: 0 });
+      expect(countAtTub(roundAt(0, { you: { x: 2.4 * x, z: 2.4 * z } })).pushers).toBe(1);
+      expect(countAtTub(roundAt(0, { you: { x: 2.401 * x, z: 2.401 * z } })).pushers).toBe(0);
     }
   });
 
@@ -173,7 +172,7 @@ describe("one more fighter at the tub", () => {
   ])("a %s %s", (side, _, changes, others) => {
     const pushing = side === "pusher" ? 0 : 1;
     for (const [pushers, defenders] of others) {
-      const round = { ...createPayloadRound(1, TEAMS, pushing), tubAt: 9 };
+      const round = { ...openRound(1, TEAMS, pushing), tubAt: 9 };
       const more = round.players.slice(1);
       const there = [
         ...more.filter((p) => p.team === pushing).slice(0, pushers),
@@ -282,7 +281,7 @@ describe("the body of the tub", () => {
   });
 
   it("never pushes anyone into lava: from its middle to its rim, there is only floor that never breaks", () => {
-    const round = createPayloadRound(1, TEAMS, 0);
+    const round = openRound(1, TEAMS, 0);
     const path = new Set(round.tiles.filter(isPath).map((t) => hexKey(t.q, t.r)));
     for (let tubAt = 0; tubAt <= 20; tubAt += 0.05) {
       for (let degrees = 0; degrees < 60; degrees += 5) {
@@ -303,7 +302,7 @@ describe("the body of the tub", () => {
 describe("a long, wild fight around the tub", () => {
   it.each(Array.from({ length: 20 }, (_, i) => i + 1))("the tub keeps its rules (seed %i)", (seed) => {
     const thumbs = randomThumbs(seed);
-    let round = createPayloadRound(seed, TEAMS, (seed % 2) as Team);
+    let round = openRound(seed, TEAMS, (seed % 2) as Team);
     for (let tick = 1; tick <= 60 * SECOND; tick++) {
       const { state } = stepPayloadRound(round, thumbs(tick, round));
       expect(state.tubAt - round.tubAt).toBeCloseTo(state.tubAt < 20 ? state.tubSpeed / SECOND : 20 - round.tubAt, 9);

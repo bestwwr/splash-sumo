@@ -130,8 +130,8 @@ describe("the floor", () => {
     expect(Math.min(...widths)).toBeGreaterThan(4.7);
   });
 
-  it("has room for three fighters side by side on the path, from the start line to 3 m behind the finish", () => {
-    for (let cm = -300; cm <= 2300; cm++) {
+  it("has room for three fighters side by side on the path, from the start line to 4 m behind the finish", () => {
+    for (let cm = -400; cm <= 2400; cm++) {
       const row = rowAcross(cm / 100, "ahead");
       expect(row).toHaveLength(3);
       for (const { x, z } of row) {

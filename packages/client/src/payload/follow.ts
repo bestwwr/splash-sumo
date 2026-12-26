@@ -34,6 +34,7 @@ export function createFollow(view: View, margins: Margins, edges: Margins): (mat
   let shot: Shot | undefined;
   let speed: Shot = { right: 0, up: 0, away: 0 };
   let leash = LEASH;
+  let lastMs = 0;
 
   return (match, seconds) => {
     const { phase, round } = match;
@@ -50,7 +51,9 @@ export function createFollow(view: View, margins: Margins, edges: Margins): (mat
     const { x, z } = pathPoint(Math.min(round.tubAt + AHEAD, LAST));
     const goal = view.keep(view.closeUp(new THREE.Vector3(x, 0.5, z), margins), wanted, margins);
 
-    if (!shot || round.timeMs === 0) {
+    const isNewRound = round.timeMs < lastMs;
+    lastMs = round.timeMs;
+    if (!shot || isNewRound) {
       shot = goal; // a new round begins somewhere else
       speed = { right: 0, up: 0, away: 0 };
       return shot;

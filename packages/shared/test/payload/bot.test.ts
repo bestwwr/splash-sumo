@@ -407,9 +407,9 @@ describe("whole matches", () => {
     let [standing, waiting] = [0, 0];
     const end = playBots(seed, TEAMS, 0, create(), ({ round }, inputs) => {
       for (const [id, input] of Object.entries(inputs)) {
-        // Not at all, as far as it goes, or only so far when it is easy.
+        // Not at all, as far as it goes, or only so far when it is easy. In the set-up, they go slowly.
         const thumb = Math.hypot(input!.dirX, input!.dirZ);
-        if (![0, CONFIG.BOT_WEIGHTS.easy.speed, 1].some((far) => Math.abs(thumb - far) < 1e-9)) mistakes.add(`${id} moves its thumb ${thumb}`);
+        if (![0, PAYLOAD.BOT.STROLL_SPEED, CONFIG.BOT_WEIGHTS.easy.speed, 1].some((far) => Math.abs(thumb - far) < 1e-9)) mistakes.add(`${id} moves its thumb ${thumb}`);
       }
       const now = Object.keys(inputs).filter((id) => inputs[id]!.skill);
       if (now.some((id) => pressed.includes(id))) mistakes.add("holds the button");
