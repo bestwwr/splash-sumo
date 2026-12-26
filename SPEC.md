@@ -159,7 +159,7 @@ Host taps Start → phase=countdown (3 s) → phase=playing, seed chosen
 
 Every client frame (~60 Hz):  read input → predict local movement → render
 Every 33 ms (client):          send "input" {seq, dirX, dirZ, skill}
-Every 33 ms (server tick):     apply latest input per player (bots too)
+Every 33 ms (server tick):     apply latest input per player (bots too); a skill tap shorter than a tick counts once
                                → sim.step(dt) → collisions / tiles / eliminations
                                → emit events (hit, eliminated, eruption...)
 Every 50 ms (server patch):    Colyseus delta-syncs state to all clients

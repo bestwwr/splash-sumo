@@ -3,6 +3,7 @@ import {
   BotController,
   CONFIG,
   Phase,
+  SkillButton,
   createMatch,
   pickBotSetup,
   step,
@@ -28,6 +29,8 @@ export class LocalSource implements MatchSource {
   private sinceGo = 0;
   private acc = 0;
   private seq = 0;
+  /** On a fast screen, a frame can be over before the next step. */
+  private readonly skill = new SkillButton();
 
   constructor(profile: Profile, seed: number) {
     const botSetups = pickBotSetup(seed, 3);
@@ -54,12 +57,13 @@ export class LocalSource implements MatchSource {
     }
     this.sinceGo += frameMs;
     if (this.state.phase !== Phase.PLAYING) return out;
+    this.skill.set(local.skill);
     this.acc += frameMs;
     let steps = 0;
     while (this.acc >= CONFIG.TICK_MS && steps < CONFIG.MAX_CATCHUP_STEPS) {
       this.seq++;
       const inputs: Record<string, PlayerInput> = {
-        [LOCAL_ID]: { seq: this.seq, dirX: local.dirX, dirZ: local.dirZ, skill: local.skill },
+        [LOCAL_ID]: { seq: this.seq, dirX: local.dirX, dirZ: local.dirZ, skill: this.skill.look() },
       };
       for (const b of this.bots) inputs[b.playerId] = b.input(this.state, this.seq);
       this.prev = this.state;
