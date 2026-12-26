@@ -3,7 +3,7 @@
  * Owns the room connection; screens and the match view are driven from its messages.
  */
 import type { CharacterId, ClientMsg, ServerMsg, StartMsg } from "@splash-sumo/shared";
-import { Phase } from "@splash-sumo/shared";
+import { CONFIG, Phase } from "@splash-sumo/shared";
 import type { GameScene } from "../render/scene";
 import type { FighterPreview } from "../render/fighterPreview";
 import type { Controls } from "../input/input";
@@ -63,7 +63,13 @@ export interface OnlineApi {
 /** When the online results card looks for the server-recorded XP (ms after results), and its one retry. */
 const ONLINE_XP_LOOK_MS = 2000;
 const ONLINE_XP_RETRY_MS = 5000;
-const UNAVAILABLE = "Room not available — create your own room";
+/** Why a room did not let the player in, and what to do next. */
+const REFUSED = {
+  FULL: `This room is full: ${CONFIG.NET_MAX_HUMANS} players. Create your own room, or tap Join again later`,
+  IN_PROGRESS: "A match is running in this room. Tap Join again in about a minute",
+  NOT_FOUND: "No open room has this code. Check it, or ask your friend for a new link",
+};
+const CLOSED = "Your room is closed now. Create a new one";
 /** Why the way back from Home did not work. */
 const NO_WAY_BACK = {
   FULL: "Your room is full right now",
@@ -295,7 +301,9 @@ export function createOnlineFlow(deps: OnlineDeps) {
             break;
           }
           if (!entered) deps.analytics?.joinFailed(via, JOIN_FAILURE[m.code]);
-          fail(UNAVAILABLE);
+          const closed = entered && m.code === "NOT_FOUND";
+          fail(closed ? CLOSED : REFUSED[m.code]);
+          friends.setCode(closed ? "" : code);
         }
         break;
     }
@@ -368,7 +376,8 @@ export function createOnlineFlow(deps: OnlineDeps) {
     else {
       deps.analytics?.joinFailed(via, JOIN_FAILURE[r]);
       friends.setBusy(false);
-      friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : UNAVAILABLE, true);
+      friends.setMessage(r === "TOO_MANY" ? TOO_MANY : r === "DOWN" ? DOWN : REFUSED[r], true);
+      friends.setCode(c);
     }
   }
 

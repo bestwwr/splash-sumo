@@ -161,15 +161,42 @@ describe("online flow", () => {
     expect(t.conns[0]!.close).toHaveBeenCalled();
   });
 
-  it("IN_PROGRESS check still connects; server IN_PROGRESS error shows unavailable", async () => {
+  it("IN_PROGRESS check still connects; server IN_PROGRESS error says that a match is running", async () => {
     const t = setup({ check: "IN_PROGRESS" });
     t.flow.openFriends();
     t.typeJoin("ABCD");
     await t.tick();
     expect(t.conns.length).toBe(1);
     t.conns[0]!.handlers.onMsg({ t: "error", code: "IN_PROGRESS" });
-    expect(t.el(".friends-msg").textContent).toContain("Room not available");
+    expect(t.el(".friends-msg").textContent).toContain("A match is running in this room");
     expect(t.hidden(".friends-screen")).toBe(false);
+  });
+
+  it.each([
+    ["FULL", "This room is full: 4 players"],
+    ["IN_PROGRESS", "A match is running in this room"],
+    ["NOT_FOUND", "No open room has this code"],
+  ] as const)("a link into a room that says %s: a text of its own, and the code is filled in to try again", async (code, text) => {
+    const early = setup({ check: code });
+    early.flow.joinCode("ABCD");
+    await early.tick();
+    const late = setup(); // the look-up said ok, the room said no a moment later
+    late.flow.joinCode("ABCD");
+    await late.tick();
+    late.conns[0]!.handlers.onMsg({ t: "error", code });
+    for (const t of code === "IN_PROGRESS" ? [late] : [early, late]) {
+      expect(t.el(".friends-msg").textContent).toContain(text);
+      expect((t.el(".friends-code") as HTMLInputElement).value).toBe("ABCD");
+      expect((t.el(".friends-join") as HTMLButtonElement).disabled).toBe(false);
+    }
+  });
+
+  it("a room that closes while its player is away says so, and leaves no code to try", async () => {
+    const t = setup();
+    const h = await toLobby(t);
+    h.onMsg({ t: "error", code: "NOT_FOUND" });
+    expect(t.el(".friends-msg").textContent).toContain("Your room is closed now");
+    expect((t.el(".friends-code") as HTMLInputElement).value).toBe("");
   });
 
   it("over the request limit: create and join say to wait and stay usable", async () => {
@@ -326,7 +353,7 @@ describe("the way back into a room", () => {
     await t.tick();
     expect(t.conns.length).toBe(2);
     t.conns[1]!.handlers.onMsg({ t: "error", code: "FULL" });
-    expect(t.el(".friends-msg").textContent).toContain("Room not available");
+    expect(t.el(".friends-msg").textContent).toContain("This room is full");
   });
 });
 
