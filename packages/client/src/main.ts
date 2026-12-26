@@ -370,7 +370,37 @@ const setup = createSetupScreen(ui, {
     setup.hide();
     startMatch();
   },
+  // The payload mode is not in the game yet. Only a dev or test build offers it; the live build leaves it out.
+  ...((import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") && { loadPayload }),
 });
+/** What opens the payload mode, once it is made. */
+let openPayload: (() => void) | undefined;
+/** Loads the payload mode and returns what opens it, or what says that it did not load. */
+function loadPayload(): Promise<() => void> {
+  return import("./payload/open").then(
+    ({ createPayload }) => () => {
+      openPayload ??= createPayload({
+        renderer: gs.renderer,
+        controls,
+        ui,
+        sound,
+        player: () => ({ nickname: profile.nickname, character: profile.equippedFighter }),
+        onHome() {
+          idleActive = true;
+          backToHome();
+        },
+        onChangeFighter() {
+          idleActive = true;
+          setup.show();
+        },
+      });
+      setup.hide();
+      idleActive = false;
+      openPayload();
+    },
+    () => () => toast(ui, "Couldn't load Big Splash. Please reload the page.", 5000),
+  );
+}
 // ?room=ABCD deep link: consumed once, then removed from the address bar.
 const linkedRoom = normalizeRoomCode(new URLSearchParams(location.search).get("room") ?? "");
 if (new URLSearchParams(location.search).has("room")) {
@@ -389,37 +419,6 @@ const splash = createSplashScreen(ui, {
   onContinue: () => {
     splash.hide();
     sound.unlock();
-    // The payload mode is not in the game yet. Only a dev or test build opens it, at ?payload; the live build leaves it out.
-    if ((import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") && new URLSearchParams(location.search).has("payload")) {
-      idleActive = false;
-      const wasDismissed = rotateDismissed;
-      rotateDismissed = true; // it also works upright
-      checkOrientation();
-      const showMenus = () => {
-        idleActive = true;
-        rotateDismissed = wasDismissed;
-        checkOrientation();
-      };
-      void import("./payload/open").then(({ createPayload }) => {
-        const open = createPayload({
-          renderer: gs.renderer,
-          controls,
-          ui,
-          sound,
-          player: () => ({ nickname: profile.nickname, character: profile.equippedFighter }),
-          onHome() {
-            showMenus();
-            backToHome();
-          },
-          onChangeFighter() {
-            showMenus();
-            setup.show();
-          },
-        });
-        open();
-      });
-      return;
-    }
     if (openProfileOnBoot) {
       idleActive = true;
       openProfile(backToHome, loginOutcome);
