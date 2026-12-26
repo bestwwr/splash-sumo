@@ -5,6 +5,7 @@ import type { Controls, SkillButtonState } from "../input/input";
 import { SKILL_INFO } from "../meta/catalog";
 import { prefersReducedMotion } from "../ui/resultsMotion";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
+import { createEndings } from "./endings";
 import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
 import { createGoal } from "./goal";
@@ -38,7 +39,8 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   const stage = createStage(tiles, lessMotion);
   const tub = createTub();
   const goal = createGoal();
-  stage.scene.add(tub.group, goal.group);
+  const endings = createEndings(tub, lessMotion);
+  stage.scene.add(tub.group, goal.group, endings.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
   const showSigns = createSigns(ui);
   const showTags = createTags(ui); // behind the signs
@@ -59,6 +61,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
   }
   window.addEventListener("resize", resize);
   resize();
+  renderer.compile(stage.scene, stage.camera); // also what shows up later, so that nothing stutters then
 
   let last = performance.now();
   let sinceEnd = 0;
@@ -75,6 +78,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     stage.floor.update(round.tiles, round.timeMs + sinceEnd);
     tub.place(round.tubAt);
     goal.show(match);
+    endings.update(match, ms / 1000);
     fighters.update(match, now / 1000, ms / 1000);
     showSigns(match);
     showCountdown(matches.countdown());

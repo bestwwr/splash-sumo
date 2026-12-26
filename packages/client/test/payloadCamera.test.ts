@@ -1,6 +1,14 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { createPayloadTiles, pathPoint, PAYLOAD, PayloadBot, returnPlace, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import {
+  createPayloadTiles,
+  pathPoint,
+  PAYLOAD,
+  PayloadBot,
+  returnPlace,
+  type PayloadMatch,
+  type RoundResult,
+} from "@splash-sumo/shared/src/payload";
 import { createView, mapPoints, type Shot, type View } from "../src/payload/camera";
 import { createFollow } from "../src/payload/follow";
 import { createSoloMatches, YOU } from "../src/payload/solo";
@@ -138,11 +146,14 @@ describe("the payload camera during a match", () => {
   }
 
   /** A match in which the tub and the player are at these meters of the path. */
-  function matchAt(tubAt: number, playerAt: number, phase: PayloadMatch["phase"] = "round"): PayloadMatch {
+  function matchAt(tubAt: number, playerAt: number, end: Pick<PayloadMatch, "phase" | "results"> = { phase: "round", results: [] }): PayloadMatch {
     const [{ round, ...match }] = frames as [PayloadMatch];
     const players = round.players.map((p) => (p.id === YOU ? { ...p, ...pathPoint(playerAt) } : p));
-    return { ...match, phase, round: { ...round, timeMs: 1000, tubAt, players } };
+    return { ...match, ...end, round: { ...round, timeMs: 1000, tubAt, players } };
   }
+
+  /** This team stopped before it was home. */
+  const stopped = (team: 0 | 1, meters: number): RoundResult => ({ team, home: false, meters, seconds: 60 });
 
   /** How far inside the margins a place on the floor is, in screen points. */
   function inside({ x, z }: { x: number; z: number }, camera: THREE.Camera, [width, height]: readonly [number, number], margins = EDGES) {
@@ -204,8 +215,31 @@ describe("the payload camera during a match", () => {
     const close = away(matchAt(18, 18));
     expect(away(matchAt(18, 16))).toBe(close);
     expect(away(matchAt(18, -2))).toBeGreaterThan(close);
-    // After the round, it goes along with the tub alone.
-    expect(away(matchAt(18, -2, "ride"))).toBe(close);
+    // On the ride home, it goes along with the tub alone.
+    expect(away(matchAt(10, -2, { phase: "ride", results: [stopped(1, 9), stopped(0, 10)] }))).toBe(away(matchAt(10, 10)));
+  });
+
+  it.each(SCREENS)("slides to the drain when the tub did not get home, on a screen of %i x %i", (...screen) => {
+    for (const meters of [5, 12, 19]) {
+      const view = createView(...screen);
+      const shoot = createFollow(view, MARGINS, EDGES);
+      let last = cameraAt(view, shoot(matchAt(meters, meters), FRAME)).position;
+      let fastest = 0;
+      const after = (seconds: number) => {
+        let camera!: THREE.Camera;
+        for (let t = 0; t < seconds; t += FRAME) {
+          camera = cameraAt(view, shoot(matchAt(meters, meters, { phase: "break", results: [stopped(0, meters)] }), FRAME));
+          fastest = Math.max(fastest, camera.position.distanceTo(last) / FRAME);
+          last = camera.position;
+        }
+        return camera;
+      };
+      // It is there when the plug lands.
+      expect(inside(pathPoint(20), after(1.6), screen)).toBeGreaterThan(0);
+      const camera = after(2);
+      for (const place of [pathPoint(20), pathPoint(meters)]) expect(inside(place, camera, screen, MARGINS)).toBeGreaterThan(0);
+      expect(fastest).toBeLessThan(7); // meters a second
+    }
   });
 
   it("begins a round where it should be, instead of sliding across the map", () => {
