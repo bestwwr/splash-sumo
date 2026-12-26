@@ -9,9 +9,9 @@ import { merge, shape } from "./shapes";
 
 const OURS = "#4ff0e6";
 const THEIRS = "#ff7d66";
-/** The path is three tiles wide, and the towels stand at its edge. */
-const EDGE = 1.75;
-const STRIPES = 16;
+/** The towels stand at the edge of the path, this far from its middle (m). */
+const EDGE = 2.85;
+const STRIPES = 26;
 
 export interface Goal {
   group: THREE.Group;

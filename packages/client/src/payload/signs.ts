@@ -3,7 +3,8 @@
  * a round, a headline takes their place. As on the floor, turquoise is the player's team and coral the rivals. The
  * shapes say the rest: an arrow pushes the tub, a brake stops it. Nothing here moves by itself, blinks or fades.
  */
-import { countAtTub, PAYLOAD, type PayloadMatch, type RoundResult } from "@splash-sumo/shared/src/payload";
+import { CONFIG } from "@splash-sumo/shared";
+import { countAtTub, isSetup, PAYLOAD, type PayloadMatch, type RoundResult } from "@splash-sumo/shared/src/payload";
 import { headlineOf } from "./headline";
 import { YOU } from "./solo";
 
@@ -61,7 +62,7 @@ export function createSigns(ui: HTMLElement): (match: PayloadMatch) => void {
     write(role, push ? "PUSH" : "GUARD");
     const seconds = secondsLeft(match);
     write(clock, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`);
-    time.classList.toggle("last", seconds <= LAST_SECONDS);
+    time.classList.toggle("last", !isSetup(round) && seconds <= LAST_SECONDS);
     write(part, partOf(match));
     course.style.setProperty("--at", partOfCourse(round.tubAt));
 
@@ -98,8 +99,15 @@ export const isExtraTime = ({ pusherAtMs }: PayloadMatch): boolean => pusherAtMs
 /** In the second round: what the first team reached. */
 const markOf = ({ results }: PayloadMatch): RoundResult | undefined => results[0];
 
-/** How many seconds are left. In extra time they count down once more, from 10. */
+/** The big number in the last three seconds of the set-up, and then GO! */
+export function countdownOf({ phase, round: { timeMs } }: PayloadMatch): number | "GO!" | null {
+  if (phase !== "round" || timeMs < -CONFIG.SOLO_COUNTDOWN_MS || timeMs >= CONFIG.GO_DISPLAY_MS) return null;
+  return timeMs < 0 ? Math.ceil(-timeMs / 1000) : "GO!";
+}
+
+/** How many seconds are left, first of the set-up and then of the round. In extra time they count down once more, from 10. */
 function secondsLeft(match: PayloadMatch): number {
+  if (isSetup(match.round)) return Math.ceil(-match.round.timeMs / 1000);
   const mark = markOf(match);
   const limit = isExtraTime(match) ? PAYLOAD.ROUND_MS + PAYLOAD.EXTRA_MS : PAYLOAD.ROUND_MS;
   const end = mark?.home ? Math.min(mark.seconds * 1000, limit) : limit;

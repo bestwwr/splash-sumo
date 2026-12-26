@@ -14,7 +14,7 @@ import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
 import { createGoal } from "./goal";
 import { createResult } from "./result";
-import { backIn, createSigns } from "./signs";
+import { backIn, countdownOf, createSigns } from "./signs";
 import { createSoloMatches, YOU, type Me } from "./solo";
 import { createSounds } from "./sounds";
 import { createStage } from "./stage";
@@ -117,8 +117,8 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
     const seen = endings.update(match, ms / 1000);
     fighters.update(match, now / 1000, ms / 1000);
     showSigns(match);
-    showCountdown(matches.countdown());
-    playSounds(match, moments, matches.countdown());
+    showCountdown(countdownOf(match));
+    playSounds(match, moments);
     const isWon = winnerOf(match) !== null;
     showResult(match, isWon && seen >= (lessMotion ? RESULT_AFTER_STILL : RESULT_AFTER));
     controls.setEnabled(!isWon); // the thumb now has buttons to tap where the stick was
@@ -155,8 +155,8 @@ function clearOfNotch({ left, right, top, bottom }: Margins): Margins {
 }
 
 /**
- * The skill button is lit when the skill can be used and, as in today's game, also in the countdown. While the
- * player is out, it counts the seconds until they come back.
+ * The skill button is lit when the skill can be used. While the player is out, it counts the seconds until they come
+ * back.
  */
 export function skillState(match: PayloadMatch): SkillButtonState {
   const { phase, round } = match;
@@ -170,7 +170,7 @@ export function skillState(match: PayloadMatch): SkillButtonState {
   };
 }
 
-/** The big number in the middle of the screen before a round. */
+/** The big number in the middle of the screen before the gate opens. */
 function createCountdown(ui: HTMLElement): (count: number | "GO!" | null) => void {
   const text = document.createElement("div");
   text.className = "center-text";

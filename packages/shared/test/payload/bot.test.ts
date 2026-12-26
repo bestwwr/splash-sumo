@@ -24,6 +24,9 @@ import { around, matchAt, playBots, TEAMS } from "./helpers";
 const SECOND = CONFIG.TICK_HZ;
 const LEVELS = ["easy", "medium", "hard"] as const;
 const { FIGHTERS } = PAYLOAD;
+/** Meters from the middle of the tub: right next to it, and just not at it any more. */
+const CLOSE = PAYLOAD.TUB_RADIUS + CONFIG.PLAYER_RADIUS + 0.15;
+const OUTSIDE = PAYLOAD.TUB_REACH + 0.1;
 
 interface Place {
   x: number;
@@ -103,7 +106,7 @@ describe("its way", () => {
       for (const [id, from] of Object.entries(ways)) {
         // A rival is at the tub, so there is a reason to go.
         const rival = id === "bot1" ? "bot2" : "bot1";
-        const start = onlyPath(scene({ [id]: pathPoint(from), [rival]: around(tubAt, 90, 1.2) }, tubAt));
+        const start = onlyPath(scene({ [id]: pathPoint(from), [rival]: around(tubAt, 90, CLOSE) }, tubAt));
         const way = play(start, id, level, 10, (m) => fromTub(m, id) <= PAYLOAD.TUB_REACH);
         expect(way.length / SECOND, `the way to the tub at ${tubAt} m, for ${id}`).toBeLessThan(1.5 + Math.abs(from - tubAt) / 3.2);
         expect(way.filter((m) => meters(fighter(m, id), pathPoint(from)) < 1.5).length / SECOND).toBeLessThan(2);
@@ -114,9 +117,9 @@ describe("its way", () => {
 });
 
 describe("who it plays against", () => {
-  const me = around(9, 180, 2.8);
+  const me = around(9, 180, CLOSE);
   /** Just outside of the ring, so they do not count at the tub. Next to a hole, so a rival is worth a shove. */
-  const next = around(9, 130, 2.1);
+  const next = around(9, 90, OUTSIDE);
   const alone = (level: BotDifficulty) => watch(onlyPath(scene({ bot2: me })), "bot2", level, 3);
 
   it.each<[string, string, Partial<PayloadPlayer>]>([
@@ -148,8 +151,8 @@ describe("who it plays against", () => {
     const ways = [0, 45, 90, 135, 180, 225, 270, 315].flatMap((degrees) => {
       return [45, -45].map((side) => {
         // One hole, to the left or to the right behind the rival. The bot is on the other side.
-        const rival = around(9, degrees, 1.3);
-        const there = scene({ bot1: rival, bot2: around(9, degrees - side, 1.2) });
+        const rival = around(9, degrees, CLOSE + 0.1);
+        const there = scene({ bot1: rival, bot2: around(9, degrees - side, CLOSE) });
         const fromHole = (t: Tile) => meters(hexToWorld(t), around(9, degrees + side, 2.6));
         const tile = there.round.tiles.reduce((a, b) => (fromHole(b) < fromHole(a) ? b : a));
         const hole = hexToWorld(tile);
@@ -165,13 +168,13 @@ describe("who it plays against", () => {
   });
 
   it("one that makes no difference at the tub goes for a rival there, and one that does stays", () => {
-    const [here, rival] = [around(9, 180, 1.2), around(9, 180, 1.9)];
+    const [here, rival] = [around(9, 20, CLOSE), around(9, 20, CLOSE + 0.7)];
     const goes = (more: Record<string, Fighter>): number =>
       toward(watch(scene({ bot2: here, bot1: rival, ...more }), "bot2", "hard", 4).slice(SECOND), here, rival);
     // One against one: the tub stands still, with it or without it.
     expect(goes({})).toBeGreaterThan(0.6);
     // Two against one: it only rolls because both are there.
-    expect(goes({ bot4: around(9, 300, 1.2) })).toBeLessThan(0.3);
+    expect(goes({ bot4: around(9, 260, CLOSE) })).toBeLessThan(0.3);
   });
 
   it.each([
@@ -183,7 +186,7 @@ describe("who it plays against", () => {
     for (const [id, rival, start] of [["bot2", "bot1", 180], ["bot1", "bot2", 0]] as const) {
       for (const character of FIGHTERS) {
         for (const degrees of [45, 135, 225, 315]) {
-          const there = { [id]: { ...around(9, start, 3), character }, [rival]: around(9, degrees, 1.2) };
+          const there = { [id]: { ...around(9, start, 3), character }, [rival]: around(9, degrees, CLOSE) };
           seconds.push(play(scene(there), id, level, 20, (m) => fromTub(m, rival) > PAYLOAD.TUB_REACH).length / SECOND);
         }
       }
@@ -195,7 +198,7 @@ describe("who it plays against", () => {
 describe("its place at the tub", () => {
   /** On average over a few seconds: the angle between a teammate of the bot and the bot, seen from the tub. */
   function angleTo(isBot: boolean, degrees: number, level: BotDifficulty): number {
-    const mate = (tubAt: number) => ({ you: around(tubAt, degrees, 1.2) });
+    const mate = (tubAt: number) => ({ you: around(tubAt, degrees, CLOSE) });
     const start = scene({ you: { ...mate(9).you, isBot }, bot2: around(9, 180, 3) });
     const late = play(start, "bot2", level, 5, () => false, mate).slice(3 * SECOND);
     return mean(
@@ -220,7 +223,7 @@ describe("its place at the tub", () => {
    * pusher makes no difference.
    */
   function goesIn(level: BotDifficulty, seconds: number, first?: Partial<RoundResult>): number {
-    const there = { bot1: around(5, 20, 1.2), bot3: around(5, 160, 1.2), bot5: around(5, 180, 1.6) };
+    const there = { bot1: around(5, 200, CLOSE), bot3: around(5, 340, CLOSE), bot5: around(5, 0, CLOSE + 0.6) };
     const results = first ? [{ team: 1 as const, home: false, meters: 10, seconds: 60, ...first }] : [];
     const thumbs = watch({ ...scene(there, 5, seconds), results }, "bot5", level, 4).slice(SECOND);
     return toward(thumbs, there.bot5, pathPoint(5));
@@ -244,15 +247,15 @@ describe("its place at the tub", () => {
 describe("its skill", () => {
   /** At a tub that has come 9 m: the bot, and a rival who runs toward it. */
   const AT_TUB = {
-    elephant: [around(9, 180, 1.2), around(9, 120, 1.3)],
-    monkey: [around(9, 130, 1.2), around(9, 90, 1.7)],
-    turtle: [around(9, 180, 1.2), around(9, 135, 1.3)],
+    elephant: [around(9, 180, CLOSE), around(9, 120, CLOSE + 0.1)],
+    monkey: [around(9, 130, CLOSE), around(9, 90, CLOSE + 0.5)],
+    turtle: [around(9, 180, CLOSE), around(9, 145, CLOSE + 0.1)],
   } as const;
-  /** The same on the path, with holes on both sides, and the tub is far away. */
+  /** The same at the side of the path, with holes next to it, and the tub is far away. */
   const AT_HOLE = {
-    elephant: [around(9, 270, 0.4), around(9, 90, 1.2)],
-    monkey: [around(9, 270, 0.4), around(9, 90, 1.2)],
-    turtle: [around(9, 90, 1.2), around(9, 90, 0.1)],
+    elephant: [around(9, 90, 1), around(9, 90, 2.2)],
+    monkey: [around(9, 90, 0.6), around(9, 90, 2.2)],
+    turtle: [around(9, 90, 2.2), around(9, 90, 1.1)],
   } as const;
   function pair(character: (typeof FIGHTERS)[number], [here, there]: readonly [Place, Place]): { bot2: Fighter; bot1: Fighter } {
     const far = meters(here, there);
@@ -301,7 +304,7 @@ describe("its skill", () => {
   });
 
   it("only a hard monkey does not dash a rival toward the tub", () => {
-    const match = scene({ bot2: { ...around(9, 90, 2.4), character: "monkey" }, bot1: around(9, 90, 1.3) });
+    const match = scene({ bot2: { ...around(9, 90, CLOSE + 1.2), character: "monkey" }, bot1: around(9, 90, CLOSE + 0.1) });
     expectChance(match, "easy");
     expectChance(match, "medium");
     expect(presses(match, "hard")).toBe(0);
@@ -389,7 +392,7 @@ describe("like a player", () => {
   });
 
   it("it only looks at the match, and never changes it", () => {
-    const match = scene({ bot2: { ...around(9, 180, 1.2), character: "monkey" }, bot1: around(9, 90, 1.7), you: around(9, 0, 1.2) });
+    const match = scene({ bot2: { ...around(9, 180, CLOSE), character: "monkey" }, bot1: around(9, 90, CLOSE + 0.5), you: around(9, 0, CLOSE) });
     const before = JSON.stringify(match);
     for (const level of LEVELS) watch(match, "bot2", level, 3);
     expect(JSON.stringify(match)).toBe(before);
@@ -404,9 +407,9 @@ describe("whole matches", () => {
     let [standing, waiting] = [0, 0];
     const end = playBots(seed, TEAMS, 0, create(), ({ round }, inputs) => {
       for (const [id, input] of Object.entries(inputs)) {
-        // Not at all, as far as it goes, or only so far when it is easy.
+        // Not at all, as far as it goes, or only so far when it is easy. In the set-up, they go slowly.
         const thumb = Math.hypot(input!.dirX, input!.dirZ);
-        if (![0, CONFIG.BOT_WEIGHTS.easy.speed, 1].some((far) => Math.abs(thumb - far) < 1e-9)) mistakes.add(`${id} moves its thumb ${thumb}`);
+        if (![0, PAYLOAD.BOT.STROLL_SPEED, CONFIG.BOT_WEIGHTS.easy.speed, 1].some((far) => Math.abs(thumb - far) < 1e-9)) mistakes.add(`${id} moves its thumb ${thumb}`);
       }
       const now = Object.keys(inputs).filter((id) => inputs[id]!.skill);
       if (now.some((id) => pressed.includes(id))) mistakes.add("holds the button");

@@ -10,6 +10,7 @@
  * 5. It saves its skill for rivals at the tub or next to a hole.
  * 6. It follows the path, also on its way back, and never waits where its rivals come back.
  * 7. When the time runs out, everyone goes to the tub.
+ * 8. In the set-up, it stays near its start place and saves its skill.
  *
  * Pure and deterministic: its only randomness is its own RngState.
  */
@@ -24,6 +25,8 @@ import { SkillPhase, type BotDifficulty, type MatchState, type Player, type Play
 import { PAYLOAD } from "./config";
 import { metersAlong, pathPoint } from "./map";
 import { timeLeft, type PayloadMatch } from "./match";
+import type { PayloadRound } from "./round";
+import { isSetup, startRow } from "./setup";
 import { isProtected, type PayloadPlayer } from "./teams";
 import { makesADifference } from "./tub";
 
@@ -71,7 +74,7 @@ export class PayloadBot {
   private nextThinkMs = Infinity;
   private last = IDLE;
   private wander: Place = { x: 0, z: 0 };
-  private nextWanderMs = 0;
+  private nextWanderMs = -Infinity;
 
   constructor(playerId: string, difficulty: BotDifficulty, seed: number) {
     this.playerId = playerId;
@@ -94,7 +97,8 @@ export class PayloadBot {
       this.nextThinkMs = now + nextFloat(this.rng) * CONFIG.BOT_THINK_MS;
     }
     if (now >= this.nextThinkMs) {
-      this.queue.push({ ...this.think(match, me), atMs: now + this.reactionMs });
+      // In the set-up there is nothing to react to.
+      this.queue.push({ ...this.think(match, me), atMs: isSetup(match.round) ? now : now + this.reactionMs });
       while (this.nextThinkMs <= now) this.nextThinkMs += CONFIG.BOT_THINK_MS;
     }
     let skill = false;
@@ -110,17 +114,14 @@ export class PayloadBot {
     this.queue = [];
     this.active = this.last = IDLE;
     this.nextThinkMs = Infinity;
-    this.nextWanderMs = 0;
+    this.nextWanderMs = -Infinity;
   }
 
   private think(match: PayloadMatch, me: PayloadPlayer): Move {
     const { weights: w, rng, last } = this;
     const now = match.round.timeMs;
-    if (w.wander > 0 && now >= this.nextWanderMs) {
-      const angle = nextFloat(rng) * Math.PI * 2;
-      this.wander = { x: Math.cos(angle), z: Math.sin(angle) };
-      this.nextWanderMs = now + nextRange(rng, CONFIG.BOT_WANDER_MIN_MS, CONFIG.BOT_WANDER_MAX_MS);
-    }
+    if (isSetup(match.round)) return this.stroll(match.round, me);
+    if (w.wander > 0 && now >= this.nextWanderMs) this.pickWay(now, CONFIG.BOT_WANDER_MIN_MS, CONFIG.BOT_WANDER_MAX_MS);
 
     const sight = this.look(match, me);
     const noise = CONFIG.BOT_NOISE[this.difficulty];
@@ -138,6 +139,24 @@ export class PayloadBot {
 
     const aim = this.aimSkill(sight, move, now);
     return aim ? { dirX: aim.x, dirZ: aim.z, skill: true } : move;
+  }
+
+  /** Any direction, for some time. */
+  private pickWay(now: number, minMs: number, maxMs: number): void {
+    const angle = nextFloat(this.rng) * Math.PI * 2;
+    this.wander = { x: Math.cos(angle), z: Math.sin(angle) };
+    this.nextWanderMs = now + nextRange(this.rng, minMs, maxMs);
+  }
+
+  /** The set-up: a few slow steps around its start place now and then, so that it does not look asleep. */
+  private stroll(round: PayloadRound, me: PayloadPlayer): Move {
+    if (round.timeMs >= this.nextWanderMs) this.pickWay(round.timeMs, BOT.STROLL_MIN_MS, BOT.STROLL_MAX_MS);
+    const mates = round.players.filter((p) => p.team === me.team);
+    const place = startRow(me.team === round.pushing)[mates.indexOf(me)]!;
+    const goal = { x: place.x + this.wander.x * BOT.STROLL, z: place.z + this.wander.z * BOT.STROLL };
+    if (distance(me, goal) < BOT.STROLL / 2) return IDLE;
+    const way = direction(me, goal);
+    return { dirX: way.x * BOT.STROLL_SPEED, dirZ: way.z * BOT.STROLL_SPEED, skill: false };
   }
 
   private look(match: PayloadMatch, me: PayloadPlayer): Sight {

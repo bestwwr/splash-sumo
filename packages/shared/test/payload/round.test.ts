@@ -14,14 +14,14 @@ import {
 } from "../../src/payload";
 import { createMatch, step } from "../../src/simulation";
 import type { Inputs } from "../../src/types";
-import { randomThumbs, TEAMS } from "./helpers";
+import { openRound, randomThumbs, TEAMS } from "./helpers";
 
 describe("the start of a round", () => {
-  it.each([0, 1] as const)("team %i pushes: it starts 3 m behind the tub, the other team 4 m in front of it", (pushing) => {
+  it.each([0, 1] as const)("team %i pushes: it starts 4 m behind the tub, the other team right in front of it", (pushing) => {
     const round = createPayloadRound(1, TEAMS, pushing);
-    expect(round).toMatchObject({ pushing, tubAt: 0, tubSpeed: 0, tick: 0, timeMs: 0 });
+    expect(round).toMatchObject({ pushing, tubAt: 0, tubSpeed: 0, tick: -900, timeMs: -30_000 });
     for (const team of [0, 1] as const) {
-      const line = pathPoint(team === pushing ? -3 : 4);
+      const line = pathPoint(team === pushing ? -4 : 1.8);
       const toTub = team === pushing ? 1 : -1;
       const row = round.players.filter((p) => p.team === team);
       const places = row.map((p) => ({
@@ -30,7 +30,7 @@ describe("the start of a round", () => {
         // 1 = looks straight at the other team
         look: toTub * (Math.sin(p.facing) * line.dirX + Math.cos(p.facing) * line.dirZ),
       }));
-      expect(places.map((p) => Object.values(p).map((v) => +v.toFixed(6) + 0))).toEqual([[0, 0, 1], [0, 1.05, 1], [0, -1.05, 1]]);
+      expect(places.map((p) => Object.values(p).map((v) => +v.toFixed(6) + 0))).toEqual([[0, 0, 1], [0, 1.5, 1], [0, -1.5, 1]]);
     }
   });
 
@@ -74,14 +74,14 @@ describe("a round", () => {
   it.each(PAIRS)("rivals fight exactly as in today's game (%s against %s)", (a, b) => {
     const setups = duel(1, a, b);
     let today = createMatch(1, setups);
-    let round: PayloadRound = { ...createPayloadRound(1, setups, 0), tubAt };
+    let round: PayloadRound = { ...openRound(1, setups, 0), tubAt };
     for (const s of [today, round]) s.players.forEach((p, i) => Object.assign(p, { x: i * 2 - 1, z: 0, facing: 0 }));
     const seen = new Set<string>();
     for (let tick = 1; tick <= 9 * CONFIG.TICK_HZ; tick++) {
       const before = step({ ...today, tiles }, fight(tick, today.players));
       const now = stepPayloadRound({ ...round, tiles }, fight(tick, round.players));
       expect(now.events).toEqual(before.events);
-      const same = before.state.players.map((p, i) => ({ ...p, lastHitAtMs: Math.round(p.lastHitAtMs), team: i, protectedUntilMs: 0 }));
+      const same = before.state.players.map((p, i) => ({ ...p, lastHitAtMs: Math.round(p.lastHitAtMs), team: i, protectedUntilMs: -30_000 }));
       expect(now.state.players).toEqual(same);
       [today, round] = [before.state, now.state];
       for (const e of now.events) seen.add(e.type);
@@ -91,7 +91,7 @@ describe("a round", () => {
   });
 
   it.each(PAIRS)("teammates never hurt each other, whatever they do (%s with %s)", (a, b) => {
-    let round: PayloadRound = { ...createPayloadRound(1, duel(0, a, b), 0), tubAt };
+    let round: PayloadRound = { ...openRound(1, duel(0, a, b), 0), tubAt };
     let bumps = 0;
     for (let tick = 1; tick <= 40 * CONFIG.TICK_HZ; tick++) {
       const { state, events } = stepPayloadRound({ ...round, tiles }, fight(tick, round.players));
@@ -110,7 +110,7 @@ describe("a round", () => {
     const seen = new Set<PayloadEvent["type"]>();
     for (const seed of [1, 2, 3, 4]) {
       const thumbs = randomThumbs(seed);
-      let round = createPayloadRound(seed, TEAMS, 0);
+      let round = openRound(seed, TEAMS, 0);
       for (let tick = 1; tick <= 100 * CONFIG.TICK_HZ; tick++) {
         const { state, events } = stepPayloadRound(round, thumbs(tick, round));
         for (const e of events) seen.add(e.type);
@@ -118,13 +118,13 @@ describe("a round", () => {
       }
     }
     expect([...seen].sort()).toEqual(["eliminated", "fall", "hit", "returned", "skillUsed", "slamImpact"]);
-  });
+  }, 30_000);
 
   it("leaves the state it was given alone, and plays out the same for the same seed", () => {
     const play = (): PayloadRound => {
       const thumbs = randomThumbs(8);
       let round = createPayloadRound(8, TEAMS, 1);
-      for (let tick = 1; tick <= 20 * CONFIG.TICK_HZ; tick++) {
+      for (let tick = 1; tick <= 50 * CONFIG.TICK_HZ; tick++) {
         const before = JSON.stringify(round);
         const next = stepPayloadRound(round, thumbs(tick, round)).state;
         if (tick % 10 === 0) expect(JSON.stringify(round)).toBe(before);

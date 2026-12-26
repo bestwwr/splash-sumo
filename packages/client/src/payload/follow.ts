@@ -12,13 +12,13 @@ import { YOU } from "./solo";
 /** It looks at a point this far in front of the tub, in meters. */
 const AHEAD = 0.5;
 /** It stops here, so that the last meters show the path and not only the wall behind it. */
-const LAST = 17;
+const LAST = 16;
 /** The floor it wants to show around the tub, around the player and around the drain, in meters. */
-const TUB_ROOM = 1.9;
+const TUB_ROOM = 2.4;
 const YOUR_ROOM = 1.2;
-const DRAIN_ROOM = 1.3;
+const DRAIN_ROOM = 2.1;
 /** The floor around them that never leaves the screen, in meters. */
-const TUB_SIZE = 1.2;
+const TUB_SIZE = 1.6;
 const YOUR_SIZE = 0.6;
 /** How hard it pulls to where it should be. The higher, the faster it gets there. */
 const PULL = 4;
@@ -34,6 +34,7 @@ export function createFollow(view: View, margins: Margins, edges: Margins): (mat
   let shot: Shot | undefined;
   let speed: Shot = { right: 0, up: 0, away: 0 };
   let leash = LEASH;
+  let lastMs = 0;
 
   return (match, seconds) => {
     const { phase, round } = match;
@@ -50,7 +51,9 @@ export function createFollow(view: View, margins: Margins, edges: Margins): (mat
     const { x, z } = pathPoint(Math.min(round.tubAt + AHEAD, LAST));
     const goal = view.keep(view.closeUp(new THREE.Vector3(x, 0.5, z), margins), wanted, margins);
 
-    if (!shot || round.timeMs === 0) {
+    const isNewRound = round.timeMs < lastMs;
+    lastMs = round.timeMs;
+    if (!shot || isNewRound) {
       shot = goal; // a new round begins somewhere else
       speed = { right: 0, up: 0, away: 0 };
       return shot;
