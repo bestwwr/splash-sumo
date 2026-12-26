@@ -48,12 +48,12 @@ describe("the mark to beat on the road", () => {
     expect(-back).toBeCloseTo(front);
     expect(front).toBeLessThan(0.1);
     const [left, right] = range(points.map(aside));
-    expect(left).toBeCloseTo(-1.75);
-    expect(right).toBeCloseTo(1.75);
+    expect(left).toBeCloseTo(-2.85);
+    expect(right).toBeCloseTo(2.85);
     // Just above the tiles, where the rails lie too.
     for (const { y } of points) expect(y).toBeCloseTo(0.11);
 
-    expect(towels.map(({ position }) => aside(position).toFixed(2))).toEqual(["-1.75", "1.75"]);
+    expect(towels.map(({ position }) => aside(position).toFixed(2))).toEqual(["-2.85", "2.85"]);
     for (const { position } of towels) expect(along(position)).toBeCloseTo(0);
   });
 

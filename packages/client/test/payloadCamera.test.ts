@@ -69,7 +69,7 @@ describe("the payload camera", () => {
     const wide = ends.map((p) => onScreen(p, wholeMap(844, 390).camera, 844, 390));
     expect(wide[1]!.x - wide[0]!.x).toBeGreaterThan(400);
     const tall = ends.map((p) => onScreen(p, wholeMap(390, 844).camera, 390, 844));
-    expect(tall[0]!.y - tall[1]!.y).toBeGreaterThan(300);
+    expect(tall[0]!.y - tall[1]!.y).toBeGreaterThan(200);
   });
 
   it.each(SCREENS)("steers to where the thumb points on a screen of %i x %i", (width, height) => {
@@ -132,13 +132,13 @@ describe("the payload camera during a match", () => {
   const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
   const frames = playMatch();
 
-  /** What a match of bots looks like, frame by frame. One of them plays for the player. */
+  /** What a match of bots looks like, frame by frame. One of them plays for the player, and often runs off the floor. */
   function playMatch(): PayloadMatch[] {
     const matches = createSoloMatches(() => ({ nickname: "Player", character: "monkey" }), () => 3);
     const hands = new PayloadBot(YOU, "easy", 3);
     const seen = [matches.frame()];
     for (let seq = 1; seen.at(-1)!.phase !== "over"; seq++) {
-      const { dirX, dirZ, skill } = hands.input(seen.at(-1)!, seq);
+      const { dirX, dirZ, skill } = seq % 450 > 360 ? { dirX: 0, dirZ: 1, skill: false } : hands.input(seen.at(-1)!, seq);
       matches.advance(FRAME * 1000, { dirX, dirZ, skill });
       seen.push(matches.frame());
     }
@@ -172,7 +172,8 @@ describe("the payload camera during a match", () => {
       const camera = cameraAt(view, shoot(match, FRAME));
       const me = match.round.players.find((p) => p.id === YOU)!;
       least.tub = Math.min(least.tub, inside(pathPoint(match.round.tubAt), camera, screen));
-      if (me.alive && me.fallingMs < 0) least.player = Math.min(least.player, inside(me, camera, screen));
+      // After a round, it shows only the tub and the finish.
+      if (match.phase === "round" && me.alive && me.fallingMs < 0) least.player = Math.min(least.player, inside(me, camera, screen));
       if (last && match.round.timeMs > 0) {
         fastest = Math.max(fastest, camera.position.distanceTo(last.camera.position) / FRAME);
         if (me.alive && !last.alive) {

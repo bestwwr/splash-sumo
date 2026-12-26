@@ -51,7 +51,7 @@ export const PAYLOAD = {
   /** How far each bend swings to the side. */
   PATH_BEND: 2,
   /** Three fighters fit side by side on the path: one in the middle, and one this far to each side. */
-  SIDE_STEP: 1.05,
+  SIDE_STEP: 1.5,
 
   // --- Tiles beside the path. Warning and sinking take as long as in today's game. ---
   CRACK_FIRST_MS: 4000,
@@ -73,7 +73,7 @@ export const PAYLOAD = {
     /** Further away than this, it walks along the path in steps of this length. */
     STEP: 2.6,
     /** For shoving a rival who is at the tub, and so many times more if it makes no difference at the tub. */
-    SHOVE: { easy: 0.5, medium: 1, hard: 2.2 },
+    SHOVE: { easy: 0.75, medium: 1.5, hard: 3.3 },
     SHOVE_FREE: 1.5,
     /** When the player is at the tub, its teammates want to be on the other side, this far from the middle of the tub. */
     ROOM: 1,

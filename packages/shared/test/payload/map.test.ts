@@ -90,9 +90,9 @@ describe("how far along the line somebody is", () => {
     for (const s of [-3, -0.5, ...everyTenCm, 20.5, 23]) expect(metersAlong(pathPoint(s))).toBeCloseTo(s, 6);
   });
 
-  it("is less than 1 m off everywhere on the path", () => {
+  it("is about 1 m off at most, for three fighters side by side", () => {
     for (const s of [-3, ...everyTenCm, 23]) {
-      for (const place of rowAcross(s, "ahead")) expect(Math.abs(metersAlong(place) - s)).toBeLessThan(1);
+      for (const place of rowAcross(s, "ahead")) expect(Math.abs(metersAlong(place) - s)).toBeLessThan(1.1);
     }
   });
 });
@@ -124,10 +124,10 @@ describe("the floor", () => {
     }
   });
 
-  it("has a path of 3 tiles: 3.3 m on average, and never under 2.3 m", () => {
+  it("has a path of 5.5 m on average, and never under 4.7 m", () => {
     const widths = everyTenCm.map((s) => widthAt(s).path);
-    expect(widths.reduce((sum, w) => sum + w, 0) / widths.length).toBeCloseTo(3.3, 1);
-    expect(Math.min(...widths)).toBeGreaterThan(2.3);
+    expect(widths.reduce((sum, w) => sum + w, 0) / widths.length).toBeCloseTo(5.5, 1);
+    expect(Math.min(...widths)).toBeGreaterThan(4.7);
   });
 
   it("has room for three fighters side by side on the path, from the start line to 3 m behind the finish", () => {
@@ -145,9 +145,9 @@ describe("the floor", () => {
     for (const s of [5, 15]) {
       const { path, floor } = widthAt(s);
       expect(floor).toBeCloseTo(path, 6);
-      expect(floor).toBeLessThan(3.5);
+      expect(floor).toBeLessThan(5.3);
     }
-    for (const s of [0, 1, 2, 8, 9, 10, 11, 12, 18, 19, 20]) expect(widthAt(s).floor, `at ${s} m`).toBeGreaterThan(5.4);
+    for (const s of [0, 1, 2, 8, 9, 10, 11, 12, 18, 19, 20]) expect(widthAt(s).floor, `at ${s} m`).toBeGreaterThan(7);
   });
 
   it("looks the same after half a turn, so no end of the map is easier", () => {

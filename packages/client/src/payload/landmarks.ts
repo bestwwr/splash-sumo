@@ -8,6 +8,9 @@ import { merge, ON_FLOOR, shape } from "./shapes";
 
 const NARROW_PLACES = [5, 15];
 const HALFWAY = PAYLOAD.PATH_LENGTH / 2;
+/** Meters from the middle of the path: the pipes stand in the lava beside it, and the thin lines lie just inside its edges. */
+const PIPES = 3.3;
+const EDGE_LINES = 2.1;
 /** Flat lines lie just above the tiles, and fighters walk just above the lines. */
 export const LINE_Y = 0.105;
 
@@ -32,7 +35,7 @@ export function createLandmarks(): THREE.Group {
   for (const meters of NARROW_PLACES) {
     const inside = meters < HALFWAY ? water : dark;
     // As low as the floor, so that nobody's feet are hidden behind the one in front.
-    for (const side of [-2.35, 2.35]) add(pipe(copper, inside), meters, side, -0.25);
+    for (const side of [-PIPES, PIPES]) add(pipe(copper, inside), meters, side, -0.25);
   }
   add(drain(copper), PAYLOAD.PATH_LENGTH);
   const lines = merge(rails());
@@ -93,7 +96,7 @@ function rails(): THREE.Group {
   const g = new THREE.Group();
   for (const side of [-1, 1]) {
     g.add(new THREE.Mesh(band(side * 0.42, 0.09), iron));
-    g.add(new THREE.Mesh(band(side * 1.38, 0.06, change), edge));
+    g.add(new THREE.Mesh(band(side * EDGE_LINES, 0.06, change), edge));
   }
   return g;
 }
