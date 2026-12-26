@@ -18,7 +18,8 @@ export interface Stage {
   update(seconds: number): void;
 }
 
-export function createStage(tiles: readonly Tile[], options: { sparks: boolean }): Stage {
+/** With `still`, the lava stands still and there are no sparks. */
+export function createStage(tiles: readonly Tile[], still: boolean): Stage {
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(DUSK);
   scene.fog = fog;
@@ -33,7 +34,7 @@ export function createStage(tiles: readonly Tile[], options: { sparks: boolean }
   const floor = createFloor(tiles);
   const lava = createLava();
   const sparks = createSparks();
-  sparks.points.visible = options.sparks;
+  sparks.points.visible = !still;
   scene.add(floor.group, createLandmarks(), createWalls(), lava.mesh, sparks.points);
 
   return {
@@ -47,6 +48,7 @@ export function createStage(tiles: readonly Tile[], options: { sparks: boolean }
       fog.far = shot.away + 42;
     },
     update(seconds) {
+      if (still) return;
       lava.update(seconds);
       sparks.update(seconds);
     },

@@ -9,7 +9,9 @@ import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
 import { createSoloMatches, YOU } from "./solo";
 import { createStage } from "./stage";
+import { createTags } from "./tags";
 import { createTub } from "./tub";
+import "./signs.css";
 
 /** Room for the clock above the map and for the thumbs below it, in screen points. */
 const WHOLE_MAP = { upright: { left: 8, right: 8, top: 96, bottom: 170 }, sideways: { left: 24, right: 24, top: 52, bottom: 90 } };
@@ -28,12 +30,14 @@ export interface PayloadPage {
 
 /** Opens the payload mode: one player and five bots, match after match, until the page is closed. */
 export function openPayload({ renderer, controls, ui, player }: PayloadPage): void {
+  const lessMotion = prefersReducedMotion();
   const matches = createSoloMatches(player, () => Math.floor(Math.random() * 2 ** 32));
   const { tiles } = matches.frame().round;
-  const stage = createStage(tiles, { sparks: !prefersReducedMotion() });
+  const stage = createStage(tiles, lessMotion);
   const tub = createTub();
   stage.scene.add(tub.group);
-  const fighters = createFighters(stage.scene, stage.floor);
+  const fighters = createFighters(stage.scene, stage.floor, lessMotion);
+  const showTags = createTags(ui);
   const showCountdown = createCountdown(ui);
   controls.setEnabled(true);
 
@@ -44,7 +48,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     const { innerWidth: width, innerHeight: height } = window;
     const way = height > width ? "upright" : "sideways";
     view = createView(width, height);
-    if (prefersReducedMotion()) {
+    if (lessMotion) {
       const wholeMap = view.fit(points, clearOfNotch(WHOLE_MAP[way]));
       shoot = () => wholeMap;
     } else shoot = createFollow(view, clearOfNotch(CLOSE[way]), clearOfNotch(EDGES));
@@ -70,6 +74,7 @@ export function openPayload({ renderer, controls, ui, player }: PayloadPage): vo
     showCountdown(matches.countdown());
     controls.setSkillState(skillState(match));
     stage.look(view, shoot(match, ms / 1000));
+    showTags(match, fighters.feet, stage.camera);
     stage.update(now / 1000);
     renderer.render(stage.scene, stage.camera);
   }
