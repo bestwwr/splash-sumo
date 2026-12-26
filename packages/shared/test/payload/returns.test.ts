@@ -93,7 +93,7 @@ describe("a fall", () => {
 });
 
 describe("coming back", () => {
-  it("pushers come back 6 m behind the tub or at their start line, defenders 3 m behind the finish", () => {
+  it("pushers come back 6 m behind the tub or at their start line, defenders 3.4 m behind the finish", () => {
     const all = Object.fromEntries(TEAMS.map((s) => [s.id, nearlyBack(0)]));
     for (const pushing of [0, 1] as const) {
       for (let tubAt = 0; tubAt <= 20; tubAt += 0.1) {
@@ -102,11 +102,11 @@ describe("coming back", () => {
         const path = new Set(state.tiles.filter(isPath).map((t) => hexKey(t.q, t.r)));
         for (const team of [0, 1]) {
           // Three who come back together stand side by side.
-          const row = state.players.filter((p) => p.team === team).map((p) => onPath(p, team === pushing ? Math.max(-3, tubAt - 6) : 23));
+          const row = state.players.filter((p) => p.team === team).map((p) => onPath(p, team === pushing ? Math.max(-3, tubAt - 6) : 23.4));
           expect(row.sort((a, b) => a.aside - b.aside)).toEqual([-1.5, 0, 1.5].map((aside) => ({ ahead: 0, aside })));
         }
         for (const p of state.players) {
-          const s = p.team === pushing ? Math.max(-3, tubAt - 6) : 23;
+          const s = p.team === pushing ? Math.max(-3, tubAt - 6) : 23.4;
           const { dirX, dirZ } = pathPoint(s);
           expect((Math.sin(p.facing) * dirX + Math.cos(p.facing) * dirZ) * (p.team === pushing ? 1 : -1)).toBeCloseTo(1, 6);
           const h = worldToHex(p.x, p.z);

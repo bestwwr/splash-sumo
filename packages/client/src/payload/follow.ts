@@ -14,11 +14,11 @@ const AHEAD = 0.5;
 /** It stops here, so that the last meters show the path and not only the wall behind it. */
 const LAST = 17;
 /** The floor it wants to show around the tub, around the player and around the drain, in meters. */
-const TUB_ROOM = 1.9;
+const TUB_ROOM = 2.4;
 const YOUR_ROOM = 1.2;
-const DRAIN_ROOM = 1.3;
+const DRAIN_ROOM = 2.1;
 /** The floor around them that never leaves the screen, in meters. */
-const TUB_SIZE = 1.2;
+const TUB_SIZE = 1.6;
 const YOUR_SIZE = 0.6;
 /** How hard it pulls to where it should be. The higher, the faster it gets there. */
 const PULL = 4;

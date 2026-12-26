@@ -11,6 +11,10 @@ const HALFWAY = PAYLOAD.PATH_LENGTH / 2;
 /** Meters from the middle of the path: the pipes stand in the lava beside it, and the thin lines lie just inside its edges. */
 const PIPES = 3.3;
 const EDGE_LINES = 2.1;
+/** The two rails run under the wheels of the tub. */
+const RAILS = 0.72;
+/** From the middle of the drain to the inside of its copper ring (m). */
+export const DRAIN = 1.53;
 /** Flat lines lie just above the tiles, and fighters walk just above the lines. */
 export const LINE_Y = 0.105;
 
@@ -47,9 +51,9 @@ function spring(water: THREE.Material): THREE.Group {
   const stone = new THREE.MeshStandardMaterial({ color: "#e0b98a", roughness: 0.8, flatShading: true });
   const foam = new THREE.MeshStandardMaterial({ color: "#f3ffff", transparent: true, opacity: 0.85, roughness: 0.2 });
   const g = new THREE.Group();
-  g.add(shape(new THREE.CylinderGeometry(1.12, 1.2, 0.1, 28), stone, 0, 0.065));
-  g.add(shape(new THREE.CircleGeometry(0.96, 32).rotateX(-Math.PI / 2), water, 0, 0.12));
-  for (const [x, z, size] of [[0.35, -0.3, 0.12], [-0.4, 0.25, 0.09], [0.1, 0.45, 0.07], [-0.2, -0.45, 0.06]] as const) {
+  g.add(shape(new THREE.CylinderGeometry(1.87, 2, 0.1, 36), stone, 0, 0.065));
+  g.add(shape(new THREE.CircleGeometry(1.6, 40).rotateX(-Math.PI / 2), water, 0, 0.12));
+  for (const [x, z, size] of [[0.58, -0.5, 0.18], [-0.67, 0.42, 0.14], [0.17, 0.75, 0.11], [-0.33, -0.75, 0.1]] as const) {
     g.add(shape(new THREE.SphereGeometry(size, 10, 8), foam, x, 0.15, z));
   }
   return g;
@@ -59,15 +63,15 @@ function drain(copper: THREE.Material): THREE.Group {
   const hot = new THREE.MeshStandardMaterial({ color: "#241215", emissive: "#8a1f0c", emissiveIntensity: 0.7 });
   const rivet = new THREE.MeshStandardMaterial({ color: "#ffd9a0", roughness: 0.8 });
   const g = new THREE.Group();
-  g.add(shape(new THREE.CylinderGeometry(1.2, 1.28, 0.12, 28), copper, 0, 0.055));
-  g.add(shape(new THREE.CircleGeometry(0.92, 32).rotateX(-Math.PI / 2), hot, 0, 0.12));
-  for (let bar = -3; bar <= 3; bar++) {
-    const x = bar * 0.24;
-    g.add(shape(new THREE.BoxGeometry(0.09, 0.07, 2 * Math.sqrt(0.9 ** 2 - x ** 2)), copper, x, 0.1));
+  g.add(shape(new THREE.CylinderGeometry(2, 2.13, 0.12, 36), copper, 0, 0.055));
+  g.add(shape(new THREE.CircleGeometry(DRAIN, 40).rotateX(-Math.PI / 2), hot, 0, 0.12));
+  for (let bar = -4; bar <= 4; bar++) {
+    const x = bar * 0.32;
+    g.add(shape(new THREE.BoxGeometry(0.13, 0.07, 2 * Math.sqrt((DRAIN - 0.03) ** 2 - x ** 2)), copper, x, 0.1));
   }
-  for (let i = 0; i < 8; i++) {
-    const angle = (i / 8) * Math.PI * 2 + 0.2;
-    g.add(shape(new THREE.SphereGeometry(0.055, 8, 6), rivet, Math.cos(angle) * 1.07, 0.11, Math.sin(angle) * 1.07));
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2 + 0.2;
+    g.add(shape(new THREE.SphereGeometry(0.08, 8, 6), rivet, Math.cos(angle) * 1.78, 0.11, Math.sin(angle) * 1.78));
   }
   return g;
 }
@@ -95,7 +99,7 @@ function rails(): THREE.Group {
   const change = (meters: number) => cool.clone().lerp(hot, THREE.MathUtils.smoothstep(meters, HALFWAY - 1.5, HALFWAY + 1.5));
   const g = new THREE.Group();
   for (const side of [-1, 1]) {
-    g.add(new THREE.Mesh(band(side * 0.42, 0.09), iron));
+    g.add(new THREE.Mesh(band(side * RAILS, 0.14), iron));
     g.add(new THREE.Mesh(band(side * EDGE_LINES, 0.06, change), edge));
   }
   return g;
@@ -112,7 +116,7 @@ function band(side: number, width: number, colorAt?: (meters: number) => THREE.C
   const colors: number[] = [];
   const corners: number[] = [];
   for (let i = 0; i <= pieces; i++) {
-    const meters = -1.1 + ((PAYLOAD.PATH_LENGTH + 2.2) * i) / pieces; // from under the spring to under the drain
+    const meters = -1.8 + ((PAYLOAD.PATH_LENGTH + 3.6) * i) / pieces; // from under the spring to under the drain
     const { x, z, dirX, dirZ } = pathPoint(meters);
     for (const s of [side - width / 2, side + width / 2]) {
       places.push(x - dirZ * s, LINE_Y, z + dirX * s);

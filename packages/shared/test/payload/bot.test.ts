@@ -249,7 +249,7 @@ describe("its skill", () => {
   const AT_TUB = {
     elephant: [around(9, 180, CLOSE), around(9, 120, CLOSE + 0.1)],
     monkey: [around(9, 130, CLOSE), around(9, 90, CLOSE + 0.5)],
-    turtle: [around(9, 180, CLOSE), around(9, 135, CLOSE + 0.1)],
+    turtle: [around(9, 180, CLOSE), around(9, 145, CLOSE + 0.1)],
   } as const;
   /** The same at the side of the path, with holes next to it, and the tub is far away. */
   const AT_HOLE = {

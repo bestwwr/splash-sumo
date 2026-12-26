@@ -94,24 +94,24 @@ describe("the good line of each fighter", () => {
   });
 
   it("shows what a fighter did best, and a teammate rather something else", () => {
-    tubWith(["you", "bot2"], 100, 0.09);
-    fall("bot1", "you", 4);
-    fall("bot1", "bot2", 4);
-    fall("bot1", "bot4", 4);
-    // Nine meters are more than four rivals: these are what a bot reaches in an average match, nearly.
-    expect(lines()).toMatchObject({ you: "Pushed it 9.0 m", bot2: "Splashed 4 rivals", bot4: "Splashed 4 rivals" });
+    tubWith(["you", "bot2"], 100, 0.11);
+    fall("bot1", "you", 2);
+    fall("bot1", "bot2", 2);
+    fall("bot1", "bot4", 2);
+    // Eleven meters are more than two rivals: that is nearly what a bot reaches in an average match.
+    expect(lines()).toMatchObject({ you: "Pushed it 11.0 m", bot2: "Splashed 2 rivals", bot4: "Splashed 2 rivals" });
   });
 
   it("repeats a job if a fighter is far better at it", () => {
-    tubWith(["you", "bot2"], 100, 0.09);
-    fall("bot1", "bot2", 2);
-    expect(lines()).toMatchObject({ you: "Pushed it 9.0 m", bot2: "Pushed it 9.0 m" });
+    tubWith(["you", "bot2"], 100, 0.11);
+    fall("bot1", "bot2", 1);
+    expect(lines()).toMatchObject({ you: "Pushed it 11.0 m", bot2: "Pushed it 11.0 m" });
   });
 
   it("lets both teams be good at the same", () => {
-    fall("bot1", "you", 5);
-    fall("you", "bot1", 5);
-    tubWith(["bot1", "bot3", "you"], 13 * SECOND); // a bit less than five rivals
-    expect(lines()).toMatchObject({ you: "Splashed 5 rivals", bot1: "Splashed 5 rivals", bot3: "Stopped it for 13 s" });
+    fall("bot1", "you", 3);
+    fall("you", "bot1", 3);
+    tubWith(["bot1", "bot3", "you"], 28 * SECOND); // a bit less than three rivals
+    expect(lines()).toMatchObject({ you: "Splashed 3 rivals", bot1: "Splashed 3 rivals", bot3: "Stopped it for 28 s" });
   });
 });

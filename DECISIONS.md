@@ -294,7 +294,7 @@ A second mode, three against three, built in small steps next to today's game.
 - **Count:** who is at the tub decides in the same tick. Only the speed needs about 0.3 s to change, so the tub can roll up to 0.2 m further after the last pusher has left.
 - **Body:** nobody can walk or be shoved into the tub. Whoever is in its way slides aside at 1 m/s or less. That is no hit: it does not stun or throw, and nobody gets the credit when that fighter falls later. A fighter exactly in front of the tub is pushed along the path. A dash goes across.
 - **The tub never pushes anyone into the lava:** from its middle to its rim there is only path, along the whole way, and path never breaks.
-- **Cost if wrong:** the tub fits the path with almost no room to spare. A wider tub needs a new drawing in `payload/map.ts`; the tub tests fail until it is there.
+- **Cost if wrong:** small. The path is wide enough for a tub of 4 m. A wider one needs a new drawing in `payload/map.ts`; the tests of the map fail until it is there.
 
 ### D-PL-6: how a round ends, and what counts
 - **One decimal, cut:** meters and seconds are cut to one decimal, never rounded up, and those numbers are compared. So a tub that stops 4 cm before the finish shows 19.9 m and is not home, and a team has passed the mark only when it shows more than the mark.

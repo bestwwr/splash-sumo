@@ -34,7 +34,7 @@ function playRound(match: PayloadMatch, atTub: (seconds: number) => AtTub): Payl
   while (match.phase === "round") {
     const there = atTub((match.round.tick + 1) / SECOND);
     const players = match.round.players.map((p, i) => {
-      const place = p.id in there ? around(match.round.tubAt, i * 60, 1.3) : { x: start[i]!.x, z: start[i]!.z };
+      const place = p.id in there ? around(match.round.tubAt, i * 60, 1.7) : { x: start[i]!.x, z: start[i]!.z };
       return { ...p, vx: 0, vz: 0, ...place, ...there[p.id] };
     });
     match = stepPayloadMatch({ ...match, round: { ...match.round, players } }, {}).state;
@@ -261,7 +261,7 @@ describe("after the end", () => {
       for (const aside of [-1, -0.3, 0, 0.3, 1]) {
         const { round, ...end } = playRound(chaseAt({ meters: mark }, 30, mark), oneStays);
         // Four stand in its way, and two behind it. Only the path is left.
-        const spots = [1, 2.7, 4.4, 6.1].map((ahead) => around(mark + ahead, 90, aside)).concat(around(-3, 90, -1), around(-3, 90, 1));
+        const spots = [1.4, 3.1, 4.8, 6.5].map((ahead) => around(mark + ahead, 90, aside)).concat(around(-3, 90, -1), around(-3, 90, 1));
         const players = round.players.map((p, i) => ({ ...p, vx: 0, vz: 0, ...spots[i]! }));
         const { matches, events } = playOn({ ...end, round: { ...round, players, tiles: round.tiles.filter(isPath) } }, 4);
         expect(events).toEqual([]); // nobody falls
