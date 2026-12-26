@@ -119,6 +119,28 @@ describe("payload matches against bots", () => {
     });
   }, 30_000);
 
+  it("knows what each fighter did best in this match", () => {
+    const matches = newMatches();
+    const over = () => matches.frame().phase === "over";
+    for (let i = 0; i < 2; i++) {
+      expect([...matches.highlights().values()]).toEqual(Array(6).fill("Never fell once"));
+      const splashes: Record<string, number> = {};
+      playUntil(matches, over, (moments) => {
+        for (const e of moments.flatMap(({ events }) => events)) {
+          if (e.type === "eliminated" && e.byId) splashes[e.byId] = (splashes[e.byId] ?? 0) + 1;
+        }
+      });
+      const lines = [...matches.highlights()];
+      expect(lines.map(([id]) => id)).toEqual(matches.frame().setups.map(({ id }) => id));
+      const shown = lines.filter(([, line]) => line.startsWith("Splashed"));
+      expect(shown.length).toBeGreaterThan(0);
+      for (const [id, line] of shown) expect(line).toBe(`Splashed ${splashes[id]} rivals`);
+      expect(lines.some(([, line]) => line.startsWith("Pushed"))).toBe(true);
+      expect(lines.some(([, line]) => line.startsWith("Stopped"))).toBe(true);
+      matches.rematch();
+    }
+  }, 30_000);
+
   it("knows the player", () => {
     const [me] = newMatches().frame().setups;
     expect(me).toMatchObject({ id: YOU, team: 0, ...PLAYER });

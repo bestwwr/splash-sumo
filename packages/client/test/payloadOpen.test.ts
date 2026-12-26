@@ -102,6 +102,8 @@ describe("the payload page", () => {
     endings.update.mockReturnValue(after);
     play(20);
     expect(card.hidden).toBe(false);
+    const lines = [...card.querySelectorAll("li")].map((li) => li.textContent);
+    expect(lines).toEqual(Array(6).fill(expect.stringMatching(/^(YOU)?(Pushed|Stopped|Splashed|Never) /)));
 
     card.querySelector("button")!.click();
     const { match, count } = play(20);
