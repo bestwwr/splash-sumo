@@ -172,7 +172,8 @@ describe("the payload camera during a match", () => {
       const camera = cameraAt(view, shoot(match, FRAME));
       const me = match.round.players.find((p) => p.id === YOU)!;
       least.tub = Math.min(least.tub, inside(pathPoint(match.round.tubAt), camera, screen));
-      if (me.alive && me.fallingMs < 0) least.player = Math.min(least.player, inside(me, camera, screen));
+      // After a round, it shows only the tub and the finish.
+      if (match.phase === "round" && me.alive && me.fallingMs < 0) least.player = Math.min(least.player, inside(me, camera, screen));
       if (last && match.round.timeMs > 0) {
         fastest = Math.max(fastest, camera.position.distanceTo(last.camera.position) / FRAME);
         if (me.alive && !last.alive) {
