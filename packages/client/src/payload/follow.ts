@@ -1,0 +1,77 @@
+/**
+ * The camera during a match: close to the tub, and it slides along with it. It backs off only as far as it takes to
+ * keep the player on the screen too. While the player is out, it already goes to where they come back.
+ */
+import * as THREE from "three";
+import { pathPoint, returnPlace, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import type { Margins, Shot, View } from "./camera";
+import { YOU } from "./solo";
+
+/** It looks at a point this far in front of the tub, in meters. */
+const AHEAD = 0.5;
+/** It stops here, so that the last meters show the path and not only the wall behind it. */
+const LAST = 17;
+/** The floor it wants to show around the tub and around the player, in meters. */
+const TUB_ROOM = 1.9;
+const YOUR_ROOM = 1.2;
+/** The floor around them that never leaves the screen, in meters. */
+const TUB_SIZE = 1.2;
+const YOUR_SIZE = 0.6;
+/** How hard it pulls to where it should be. The higher, the faster it gets there. */
+const PULL = 4;
+/** It heads for a point at most this far away, in meters. So it does not rush: 6 m/s at most. */
+const LEASH = 3;
+/** While the player is out: this part of the way. So it is there in time, and no faster than it takes. */
+const LEASH_OUT = 1 / 4;
+
+const WAYS = ["right", "up", "away"] as const;
+
+/** `margins` are where it wants to keep the tub and the player, `edges` are where it must. */
+export function createFollow(view: View, margins: Margins, edges: Margins): (match: PayloadMatch, seconds: number) => Shot {
+  let shot: Shot | undefined;
+  let speed: Shot = { right: 0, up: 0, away: 0 };
+  let leash = LEASH;
+
+  return ({ phase, round }, seconds) => {
+    const tub = pathPoint(round.tubAt);
+    const me = round.players.find((p) => p.id === YOU)!;
+    const wanted = around(tub, TUB_ROOM);
+    const needed = around(tub, TUB_SIZE);
+    if (phase === "round") {
+      wanted.push(...around(me.alive ? me : returnPlace(round, me), YOUR_ROOM));
+      if (me.alive && me.fallingMs < 0) needed.push(...around(me, YOUR_SIZE));
+    }
+    const { x, z } = pathPoint(Math.min(round.tubAt + AHEAD, LAST));
+    const goal = view.keep(view.closeUp(new THREE.Vector3(x, 0.5, z), margins), wanted, margins);
+
+    if (!shot || round.timeMs === 0) {
+      shot = goal; // a new round begins somewhere else
+      speed = { right: 0, up: 0, away: 0 };
+      return shot;
+    }
+    const far = Math.hypot(goal.right - shot.right, goal.up - shot.up, goal.away - shot.away);
+    leash = me.alive ? LEASH : Math.max(leash, far * LEASH_OUT);
+    const part = Math.min(1, leash / far);
+    const next = { ...shot };
+    for (const way of WAYS) {
+      const aim = shot[way] + (goal[way] - shot[way]) * part;
+      [next[way], speed[way]] = glide(shot[way], speed[way], aim, seconds);
+    }
+    shot = view.keep(next, needed, edges);
+    return shot;
+  };
+}
+
+/** Starts slowly, stops slowly, and never goes too far (a critically damped spring). */
+function glide(at: number, speed: number, goal: number, seconds: number): [at: number, speed: number] {
+  const gap = at - goal;
+  const push = speed + PULL * gap;
+  const left = Math.exp(-PULL * seconds);
+  return [goal + (gap + push * seconds) * left, (speed - PULL * push * seconds) * left];
+}
+
+/** The floor around a place, and the height of a head above it. */
+function around({ x, z }: { x: number; z: number }, room: number): THREE.Vector3[] {
+  const corners = [-room, room].flatMap((dx) => [-room, room].map((dz) => new THREE.Vector3(x + dx, 0, z + dz)));
+  return [...corners, new THREE.Vector3(x, 1.6, z)];
+}

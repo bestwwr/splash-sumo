@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { createPayloadTiles, pathPoint } from "@splash-sumo/shared/src/payload";
-import { createView, mapPoints } from "../src/payload/camera";
+import { createPayloadTiles, pathPoint, PAYLOAD, PayloadBot, returnPlace, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { createView, mapPoints, type Shot, type View } from "../src/payload/camera";
+import { createFollow } from "../src/payload/follow";
+import { createSoloMatches, YOU } from "../src/payload/solo";
 
 const SCREENS = [
   [390, 844],
@@ -9,6 +11,7 @@ const SCREENS = [
   [768, 1024],
   [844, 390],
   [932, 430],
+  [1024, 768],
   [1280, 720],
 ] as const;
 const MARGINS = { left: 10, right: 30, top: 60, bottom: 100 };
@@ -19,14 +22,18 @@ function onScreen(point: THREE.Vector3, camera: THREE.Camera, width: number, hei
   return { x: ((p.x + 1) / 2) * width, y: ((1 - p.y) / 2) * height };
 }
 
+function cameraAt(view: View, shot: Shot): THREE.PerspectiveCamera {
+  const camera = new THREE.PerspectiveCamera();
+  view.aim(camera, shot);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
 /** A camera that shows the whole map. */
 function wholeMap(width: number, height: number) {
   const points = mapPoints(createPayloadTiles());
-  const camera = new THREE.PerspectiveCamera();
   const view = createView(width, height);
-  view.aim(camera, view.fit(points, MARGINS));
-  camera.updateMatrixWorld();
-  return { points, camera };
+  return { points, camera: cameraAt(view, view.fit(points, MARGINS)) };
 }
 
 describe("the payload camera", () => {
@@ -75,5 +82,147 @@ describe("the payload camera", () => {
     expect(move(1, 0).down).toBeCloseTo(0);
     expect(move(0, -0.5).down).toBeLessThan(-1);
     expect(move(0, -0.5).right).toBeCloseTo(0);
+  });
+});
+
+describe.each(SCREENS)("a close-up on a screen of %i x %i", (width, height) => {
+  const view = createView(width, height);
+  const tub = new THREE.Vector3(9, 0, 1);
+  const closeUp = view.closeUp(tub, MARGINS);
+  const right = view.steer({ dirX: 1, dirZ: 0, skill: false });
+  const beside = (meters: number) => new THREE.Vector3(tub.x + right.dirX * meters, 0, tub.z + right.dirZ * meters);
+  const place = (point: THREE.Vector3, shot: Shot) => onScreen(point, cameraAt(view, shot), width, height);
+  /** From the middle of the screen to its edge, in meters. */
+  const half = (3.6 * width) / Math.min(width, height);
+
+  it("shows the point in the middle, and 7.2 m from edge to edge of the shorter side", () => {
+    const { x, y } = place(tub, closeUp);
+    expect(x).toBeCloseTo((MARGINS.left + width - MARGINS.right) / 2);
+    expect(y).toBeCloseTo((MARGINS.top + height - MARGINS.bottom) / 2);
+    expect(place(beside(half), closeUp).x - x).toBeCloseTo(width / 2);
+  });
+
+  it("stays the same while everything is in the picture", () => {
+    expect(view.keep(closeUp, [tub, beside(1)], MARGINS)).toEqual(closeUp);
+  });
+
+  it("moves only as far as it takes to show one more point", () => {
+    const shot = view.keep(closeUp, [tub, beside(half)], MARGINS);
+    expect(place(beside(half), shot).x).toBeCloseTo(width - MARGINS.right);
+    expect(shot).toEqual({ ...closeUp, right: shot.right });
+  });
+
+  it("backs off only as far as it takes to show two points that are far apart", () => {
+    const shot = view.keep(closeUp, [tub, beside(2 * half)], MARGINS);
+    expect(place(tub, shot).x).toBeCloseTo(MARGINS.left);
+    expect(place(beside(2 * half), shot).x).toBeCloseTo(width - MARGINS.right);
+  });
+});
+
+describe("the payload camera during a match", () => {
+  const FRAME = 1 / 30; // seconds
+  const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
+  const frames = playMatch();
+
+  /** What a match of bots looks like, frame by frame. One of them plays for the player. */
+  function playMatch(): PayloadMatch[] {
+    const matches = createSoloMatches({ nickname: "Player", character: "monkey" }, () => 3);
+    const hands = new PayloadBot(YOU, "easy", 3);
+    const seen = [matches.frame()];
+    for (let seq = 1; seen.at(-1)!.phase !== "over"; seq++) {
+      const { dirX, dirZ, skill } = hands.input(seen.at(-1)!, seq);
+      matches.advance(FRAME * 1000, { dirX, dirZ, skill });
+      seen.push(matches.frame());
+    }
+    return seen;
+  }
+
+  /** A match in which the tub and the player are at these meters of the path. */
+  function matchAt(tubAt: number, playerAt: number, phase: PayloadMatch["phase"] = "round"): PayloadMatch {
+    const [{ round, ...match }] = frames as [PayloadMatch];
+    const players = round.players.map((p) => (p.id === YOU ? { ...p, ...pathPoint(playerAt) } : p));
+    return { ...match, phase, round: { ...round, timeMs: 1000, tubAt, players } };
+  }
+
+  /** How far inside the margins a place on the floor is, in screen points. */
+  function inside({ x, z }: { x: number; z: number }, camera: THREE.Camera, [width, height]: readonly [number, number], margins = EDGES) {
+    const at = onScreen(new THREE.Vector3(x, 0, z), camera, width, height);
+    return Math.min(at.x - margins.left, width - margins.right - at.x, at.y - margins.top, height - margins.bottom - at.y);
+  }
+
+  it.each(SCREENS)("never loses the tub or the player, and never rushes, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const shoot = createFollow(view, MARGINS, EDGES);
+    const least = { tub: Infinity, player: Infinity, back: Infinity };
+    let returns = 0;
+    let fastest = 0;
+    let last: { camera: THREE.Camera; alive: boolean } | undefined;
+    for (const match of frames) {
+      const camera = cameraAt(view, shoot(match, FRAME));
+      const me = match.round.players.find((p) => p.id === YOU)!;
+      least.tub = Math.min(least.tub, inside(pathPoint(match.round.tubAt), camera, screen));
+      if (me.alive && me.fallingMs < 0) least.player = Math.min(least.player, inside(me, camera, screen));
+      if (last && match.round.timeMs > 0) {
+        fastest = Math.max(fastest, camera.position.distanceTo(last.camera.position) / FRAME);
+        if (me.alive && !last.alive) {
+          returns++;
+          least.back = Math.min(least.back, inside(me, camera, screen, MARGINS));
+        }
+      }
+      last = { camera, alive: me.alive };
+    }
+    expect(least.tub).toBeGreaterThan(50);
+    expect(least.player).toBeGreaterThan(15);
+    // While the player was out, it went to the place where they came back.
+    expect(returns).toBeGreaterThan(5);
+    expect(least.back).toBeGreaterThan(0);
+    expect(fastest).toBeLessThan(20); // meters a second
+  });
+
+  it.each(SCREENS)("is there when the player comes back, however long the way is, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const shoot = createFollow(view, MARGINS, EDGES);
+    const match = matchAt(1, 1);
+    match.round.pushing = 1; // guards come back at the finish
+    let shot = shoot(match, FRAME);
+    const me = match.round.players.find((p) => p.id === YOU)!;
+    me.alive = false;
+    for (let ms = 0; ms < PAYLOAD.OUT_MS; ms += FRAME * 1000) shot = shoot(match, FRAME);
+    expect(inside(returnPlace(match.round, me), cameraAt(view, shot), screen, MARGINS)).toBeGreaterThan(0);
+  });
+
+  it.each(SCREENS)("shows both at once, however strong a shove was, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const shoot = createFollow(view, MARGINS, EDGES);
+    shoot(matchAt(18, 18), FRAME);
+    const camera = cameraAt(view, shoot(matchAt(18, -2), FRAME));
+    for (const meters of [18, -2]) expect(inside(pathPoint(meters), camera, screen)).toBeGreaterThan(0);
+  });
+
+  it.each(SCREENS)("is close as long as the player is near the tub, on a screen of %i x %i", (...screen) => {
+    const away = (match: PayloadMatch) => createFollow(createView(...screen), MARGINS, EDGES)(match, FRAME).away;
+    const close = away(matchAt(18, 18));
+    expect(away(matchAt(18, 16))).toBe(close);
+    expect(away(matchAt(18, -2))).toBeGreaterThan(close);
+    // After the round, it goes along with the tub alone.
+    expect(away(matchAt(18, -2, "ride"))).toBe(close);
+  });
+
+  it("begins a round where it should be, instead of sliding across the map", () => {
+    const newCamera = () => createFollow(createView(390, 844), MARGINS, EDGES);
+    const secondRound = frames.findIndex((m) => m.phase === "round" && m.results.length === 1);
+    const shoot = newCamera();
+    const shots = frames.slice(0, secondRound + 1).map((m) => shoot(m, FRAME));
+    expect(shots.at(-1)).toEqual(newCamera()(frames[secondRound]!, FRAME));
+    expect(shots.at(-1)).not.toEqual(shots.at(-2));
+  });
+
+  it("shows more of the path than of the wall behind it when the tub is at the finish", () => {
+    const [width, height] = [390, 844];
+    const view = createView(width, height);
+    const camera = cameraAt(view, createFollow(view, MARGINS, EDGES)(matchAt(20, 20), FRAME));
+    const { x, z } = pathPoint(20);
+    const middle = (MARGINS.top + height - MARGINS.bottom) / 2;
+    expect(onScreen(new THREE.Vector3(x, 0, z), camera, width, height).y).toBeLessThan(middle - 50);
   });
 });
