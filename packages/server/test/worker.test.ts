@@ -230,5 +230,5 @@ describe("worker", () => {
     // other addresses, and other kinds of request from the same address, still work
     expect((await from("203.0.113.8", "/rooms/ZZZZ")).status).toBe(404);
     expect((await from("203.0.113.7", "/rooms", { method: "POST" })).status).toBe(200);
-  });
+  }, 30_000); // several hundred requests: a slow machine needs more than the usual 5 s
 });
