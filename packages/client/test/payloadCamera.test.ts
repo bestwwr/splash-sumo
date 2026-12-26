@@ -101,9 +101,9 @@ describe.each(SCREENS)("a close-up on a screen of %i x %i", (width, height) => {
   const beside = (meters: number) => new THREE.Vector3(tub.x + right.dirX * meters, 0, tub.z + right.dirZ * meters);
   const place = (point: THREE.Vector3, shot: Shot) => onScreen(point, cameraAt(view, shot), width, height);
   /** From the middle of the screen to its edge, in meters. */
-  const half = (3.6 * width) / Math.min(width, height);
+  const half = (4.7 * width) / Math.min(width, height);
 
-  it("shows the point in the middle, and 7.2 m from edge to edge of the shorter side", () => {
+  it("shows the point in the middle, and 9.4 m from edge to edge of the shorter side", () => {
     const { x, y } = place(tub, closeUp);
     expect(x).toBeCloseTo((MARGINS.left + width - MARGINS.right) / 2);
     expect(y).toBeCloseTo((MARGINS.top + height - MARGINS.bottom) / 2);
@@ -207,15 +207,15 @@ describe("the payload camera during a match", () => {
     const view = createView(...screen);
     const shoot = createFollow(view, MARGINS, EDGES);
     shoot(matchAt(18, 18), FRAME);
-    const camera = cameraAt(view, shoot(matchAt(18, -2), FRAME));
-    for (const meters of [18, -2]) expect(inside(pathPoint(meters), camera, screen)).toBeGreaterThan(0);
+    const camera = cameraAt(view, shoot(matchAt(18, -4), FRAME));
+    for (const meters of [18, -4]) expect(inside(pathPoint(meters), camera, screen)).toBeGreaterThan(0);
   });
 
   it.each(SCREENS)("is close as long as the player is near the tub, on a screen of %i x %i", (...screen) => {
     const away = (match: PayloadMatch) => createFollow(createView(...screen), MARGINS, EDGES)(match, FRAME).away;
     const close = away(matchAt(18, 18));
     expect(away(matchAt(18, 16))).toBe(close);
-    expect(away(matchAt(18, -2))).toBeGreaterThan(close);
+    expect(away(matchAt(18, -4))).toBeGreaterThan(close);
     // On the ride home, it goes along with the tub alone.
     expect(away(matchAt(10, -2, { phase: "ride", results: [stopped(1, 9), stopped(0, 10)] }))).toBe(away(matchAt(10, 10)));
   });
