@@ -183,7 +183,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     const t = now / 1000;
     gs.arena.update(state.tiles, f.renderTimeMs, t);
     players.update(f.prev.players, state.players, f.alpha, t, dtSec, groundY);
-    gs.skillFx.update(state, f.renderTimeMs, dtSec);
+    gs.skillFx.update(state, f.renderTimeMs, dtSec, f.prev.players, f.alpha);
     const me = state.players.find((p) => p.id === localId);
     if (!me) {
       // Not a participant (spectating): no skill button.

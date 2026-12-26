@@ -87,7 +87,7 @@ export interface SlamLines {
 
 export interface SlamWave {
   group: THREE.Group;
-  /** `ms` is below 0 when the picture is not there yet. */
+  /** `ms` since the landing. */
   start(x: number, z: number, opts: { ms: number; hit: boolean; calm: boolean }): void;
   /** False once it is over. */
   step(dtMs: number): boolean;
@@ -160,7 +160,7 @@ export function createSlamFloor(lightFloor: boolean): { lines(): SlamLines; wave
       let at = 0, height = 1, still = false;
 
       function draw() {
-        const ms = Math.max(0, at);
+        const ms = at;
         const reach = still ? REACH : waveReach(ms);
         const strength = still ? 0.8 * (1 - smooth(ms, 120, WAVE_END)) : 0.95 * (1 - smooth(ms, 110, 360));
         fade(shade, 0.5 * (still ? 1 - smooth(ms, 120, WAVE_END) : 1 - smooth(ms, 60, 300)));

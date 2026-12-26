@@ -92,6 +92,17 @@ describe("matchView", () => {
     h.view.stop();
   });
 
+  it("draws the skills at the same moment as the fighters, between two states", () => {
+    const [prev, cur] = [createMatch(1, setups), createMatch(1, setups)];
+    const h = harness("p1", cur);
+    h.source.frame = () => ({ prev, cur, alpha: 0.25, renderTimeMs: 40 });
+    h.frame();
+    const [state, renderTimeMs, , before, alpha] = h.gs.skillFx.update.mock.calls[0]!;
+    expect([state, renderTimeMs, before, alpha]).toEqual([cur, 40, prev.players, 0.25]);
+    expect(before).toBe(prev.players);
+    h.view.stop();
+  });
+
   describe("rivals thrown by a Ground Slam", () => {
     const slam = (hitIds: string[]) => ({ type: "slamImpact", playerId: "p2", x: 1, z: 2, hitIds });
     /** The picture is this long after the landing (ms). */
