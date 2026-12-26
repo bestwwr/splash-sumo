@@ -5,13 +5,13 @@ import { hasModel, instantiate, loadModel, type JointTurn, type ModelInstance } 
 /** Slot colors (belt + outline). Paired with slot numbers in the HUD so color is never the only cue. */
 export const SLOT_COLORS = ["#ff4d4d", "#3fa7ff", "#5bd85b", "#ffd23f"] as const;
 
-export type FighterPose = "idle" | "walk" | "windup" | "dash" | "shell" | "fall";
+export type FighterPose = "idle" | "walk" | "dash" | "shell" | "fall";
 
 export interface FighterModel {
   root: THREE.Group;
   /** Facing/scale target for the renderer; contains the animated rig. */
   body: THREE.Group;
-  /** t: seconds for looping poses (idle/walk), 0..1 progress for windup, ignored otherwise. `turns` add to the pose (selectionMoves.ts). */
+  /** t: seconds for looping poses (idle/walk), ignored otherwise. `turns` add to the pose (selectionMoves.ts, groundSlam.ts). */
   setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>): void;
 }
 
@@ -168,12 +168,6 @@ export function buildFighter(character: CharacterId, slot: number, opts: { isLoc
       case "idle":
         if (!model) rig.scale.y = 1 + Math.sin(t * 2.5) * 0.02;
         break;
-      case "windup": {
-        const k = Math.min(1, Math.max(0, t));
-        rig.scale.set(1 + 0.12 * k, 1 - 0.22 * k, 1 + 0.12 * k);
-        rig.position.y = -0.04 * k;
-        break;
-      }
       case "dash":
         rig.rotation.x = 0.55;
         rig.scale.set(0.92, 0.95, 1.2);
