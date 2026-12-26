@@ -62,7 +62,7 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
   const pageLayers = [...ui.children];
   const showSigns = createSigns(ui);
-  const showTags = createTags(ui); // behind the signs
+  const showTags = createTags(ui, lessMotion); // behind the signs
   const showCountdown = createCountdown(ui);
   const showResult = createResult(ui, {
     highlights: matches.highlights,
