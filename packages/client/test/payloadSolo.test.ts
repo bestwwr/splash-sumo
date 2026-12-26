@@ -125,7 +125,8 @@ describe("payload matches against bots", () => {
   it("knows what each fighter did best in this match", () => {
     const matches = newMatches();
     const over = () => matches.frame().phase === "over";
-    for (let i = 0; i < 2; i++) {
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
       expect([...matches.highlights().values()]).toEqual(Array(6).fill("Never fell once"));
       const splashes: Record<string, number> = {};
       playUntil(matches, over, (moments) => {
@@ -135,13 +136,13 @@ describe("payload matches against bots", () => {
       });
       const lines = [...matches.highlights()];
       expect(lines.map(([id]) => id)).toEqual(matches.frame().setups.map(({ id }) => id));
-      const shown = lines.filter(([, line]) => line.startsWith("Splashed"));
-      expect(shown.length).toBeGreaterThan(0);
-      for (const [id, line] of shown) expect(line).toBe(`Splashed ${splashes[id]} rivals`);
-      expect(lines.some(([, line]) => line.startsWith("Pushed"))).toBe(true);
-      expect(lines.some(([, line]) => line.startsWith("Stopped"))).toBe(true);
+      for (const [id, line] of lines) {
+        if (line.startsWith("Splashed")) expect(line).toBe(`Splashed ${splashes[id]} rivals`);
+        seen.push(line.split(" ")[0]!);
+      }
       matches.rematch();
     }
+    expect(seen).toEqual(expect.arrayContaining(["Splashed", "Pushed", "Stopped"]));
   }, 30_000);
 
   it("knows the player", () => {

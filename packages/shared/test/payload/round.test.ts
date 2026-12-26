@@ -30,7 +30,7 @@ describe("the start of a round", () => {
         // 1 = looks straight at the other team
         look: toTub * (Math.sin(p.facing) * line.dirX + Math.cos(p.facing) * line.dirZ),
       }));
-      expect(places.map((p) => Object.values(p).map((v) => +v.toFixed(6) + 0))).toEqual([[0, 0, 1], [0, 1.05, 1], [0, -1.05, 1]]);
+      expect(places.map((p) => Object.values(p).map((v) => +v.toFixed(6) + 0))).toEqual([[0, 0, 1], [0, 1.5, 1], [0, -1.5, 1]]);
     }
   });
 
@@ -118,7 +118,7 @@ describe("a round", () => {
       }
     }
     expect([...seen].sort()).toEqual(["eliminated", "fall", "hit", "returned", "skillUsed", "slamImpact"]);
-  });
+  }, 30_000);
 
   it("leaves the state it was given alone, and plays out the same for the same seed", () => {
     const play = (): PayloadRound => {

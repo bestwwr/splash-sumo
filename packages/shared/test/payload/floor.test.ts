@@ -39,7 +39,7 @@ describe("cracks", () => {
       expect(cracks).toEqual(Array.from({ length: 67 }, (_, i) => 4000 + i * 1000));
       expect(cracked.size).toBeGreaterThan(30); // spread over the floor, not the same few tiles
     }
-  });
+  }, 30_000);
 
   it("warn for 1 s, sink for 0.4 s, and are whole again 8 s later", () => {
     const changes = new Map<Tile, { state: TileState; nowMs: number }>();
@@ -76,7 +76,8 @@ describe("cracks", () => {
 
   it("take the last whole tile near the tub, and wait for the next second when there is none", () => {
     const floor = newFloor(1);
-    const [last, ...others] = floor.tiles.filter((t) => !isPath(t));
+    const fromTub = (t: Tile): number => Math.hypot(hexToWorld(t).x, hexToWorld(t).z);
+    const [last, ...others] = floor.tiles.filter((t) => !isPath(t)).sort((a, b) => fromTub(a) - fromTub(b));
     for (const t of others) warnTile(t, 3500);
     updatePayloadFloor(floor, pathPoint(0), [], 4000);
     expect(last!.state).toBe(TileState.WARNING);

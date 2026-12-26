@@ -103,7 +103,7 @@ describe("coming back", () => {
         for (const team of [0, 1]) {
           // Three who come back together stand side by side.
           const row = state.players.filter((p) => p.team === team).map((p) => onPath(p, team === pushing ? Math.max(-3, tubAt - 6) : 23));
-          expect(row.sort((a, b) => a.aside - b.aside)).toEqual([-1.05, 0, 1.05].map((aside) => ({ ahead: 0, aside })));
+          expect(row.sort((a, b) => a.aside - b.aside)).toEqual([-1.5, 0, 1.5].map((aside) => ({ ahead: 0, aside })));
         }
         for (const p of state.players) {
           const s = p.team === pushing ? Math.max(-3, tubAt - 6) : 23;
@@ -119,13 +119,13 @@ describe("coming back", () => {
   it.each([
     ["nobody near: in the middle", {}, 0],
     ["a rival more than 3 m away: in the middle", { bot1: 3.1 }, 0],
-    ["a rival less than 3 m away: on the other side", { bot1: 2.9 }, -1.05],
-    ["a rival in the middle", { bot1: 0.1 }, -1.05],
-    ["a rival in the middle, on the other side", { bot1: -0.1 }, 1.05],
-    ["rivals in the middle and on one side", { bot1: 0, bot3: 1.05 }, -1.05],
-    ["rivals everywhere: where there is most room", { bot1: 0, bot3: 1.05, bot5: -1.3 }, -1.05],
-    ["a teammate in the middle", { bot2: 0 }, 1.05],
-    ["no free place: better on top of a teammate than of a rival", { bot1: 0, bot3: 1.05, bot2: -1.05 }, -1.05],
+    ["a rival less than 3 m away: on the other side", { bot1: 2.9 }, -1.5],
+    ["a rival in the middle", { bot1: 0.1 }, -1.5],
+    ["a rival in the middle, on the other side", { bot1: -0.1 }, 1.5],
+    ["rivals in the middle and on one side", { bot1: 0, bot3: 1.5 }, -1.5],
+    ["rivals everywhere: where there is most room", { bot1: 0, bot3: 1.5, bot5: -1.3 }, -1.5],
+    ["a teammate in the middle", { bot2: 0 }, 1.5],
+    ["no free place: better on top of a teammate than of a rival", { bot1: 0, bot3: 1.5, bot2: -1.5 }, -1.5],
   ])("%s", (_, others, aside) => {
     const line = pathPoint(2);
     const round = roundAt(0, { you: nearlyBack(0) }, { tubAt: 8 });
