@@ -29,7 +29,7 @@ describe("the payload page", () => {
     vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => frames.push(next));
     const renderer = { render: vi.fn() };
     const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }) };
-    document.body.replaceChildren();
+    document.body.replaceChildren(document.createElement("button"));
     openPayload({ renderer, controls, ui: document.body, player: PLAYER } as never);
     let now = performance.now();
     const play = (ms: number) => {
@@ -55,6 +55,12 @@ describe("the payload page", () => {
     expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
     expect(document.querySelector(".pl-tag:not([hidden])")!.textContent).toContain("YOU");
     expect(controls.setSkillState).toHaveBeenLastCalledWith({ label: "Dash", cooldownFrac: 0, ready: true });
+  });
+
+  it("has its signs behind the buttons, and the labels of the fighters behind the signs", () => {
+    openPage().play(100);
+    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text pop"]);
+    expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 1:00ROUND 1");
   });
 
   it("has a camera that goes along, or stands still for whoever wants less motion", () => {
@@ -98,6 +104,17 @@ describe("the skill button of the payload mode", () => {
 
   it("is not lit between the rounds", () => {
     expect(stateOf({}, { phase: "break" }).ready).toBe(false);
+  });
+
+  it.each([
+    [0, "3"],
+    [1, "3"],
+    [1000, "2"],
+    [2999, "1"],
+  ])("counts the seconds until the player is back: %i ms after the fall", (ms, label) => {
+    expect(stateOf({ alive: false, eliminatedAtMs: 5000 - ms }).label).toBe(label);
+    // After a round nobody comes back.
+    expect(stateOf({ alive: false, eliminatedAtMs: 5000 - ms }, { phase: "break" }).label).toBe("Dash");
   });
 
   it("shows how much of the wait is left", () => {

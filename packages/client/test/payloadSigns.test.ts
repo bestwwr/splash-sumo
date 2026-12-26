@@ -1,0 +1,134 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+import {
+  createPayloadMatch,
+  pathPoint,
+  pickPayloadTeams,
+  type PayloadMatch,
+  type PayloadPlayer,
+  type RoundResult,
+  type Team,
+} from "@splash-sumo/shared/src/payload";
+import { createSigns } from "../src/payload/signs";
+import { YOU } from "../src/payload/solo";
+
+const TEAMS = pickPayloadTeams(1, { id: YOU, nickname: "Player", character: "monkey" });
+const [US, THEM] = [0, 1] as const;
+
+interface Moment {
+  phase: PayloadMatch["phase"];
+  pushing: Team;
+  tubAt: number;
+  /** How many of them stand at the tub. */
+  pushers: number;
+  defenders: number;
+  me: Partial<PayloadPlayer>;
+  /** What the first team reached. */
+  first: Partial<RoundResult>;
+}
+
+function matchAt(seconds: number, { phase = "round", pushing = US, tubAt = 5, pushers = 0, defenders = 0, me, first }: Partial<Moment>): PayloadMatch {
+  const match = createPayloadMatch(1, TEAMS, pushing);
+  const timeMs = seconds * 1000;
+  const [atTub, far] = [pathPoint(tubAt), { x: -50, z: 0 }];
+  const placed = { [pushing]: pushers, [1 - pushing]: defenders };
+  const players = match.round.players.map((p) => ({ ...p, ...(placed[p.team]!-- > 0 ? atTub : far), ...(p.id === YOU ? me : {}) }));
+  const results = first ? [{ team: (1 - pushing) as Team, home: false, meters: 12.4, seconds: 60, ...first }] : [];
+  return { ...match, phase, results, pusherAtMs: pushers > 0 ? timeMs : -1, round: { ...match.round, timeMs, tubAt, players } };
+}
+
+/** What the signs say at this moment. */
+function signsAt(seconds: number, moment: Partial<Moment> = {}) {
+  const ui = document.createElement("div");
+  createSigns(ui)(matchAt(seconds, moment));
+  return read(ui);
+}
+
+function read(ui: HTMLElement) {
+  const find = (what: string) => ui.querySelector<HTMLElement>(what)!;
+  const text = (what: string) => (find(what).hidden ? null : find(what).textContent);
+  return {
+    role: `${find(".pl-signs").dataset.role} ${text(".pl-role")}`,
+    time: `${text(".pl-time b")} ${text(".pl-time small")}`,
+    standsOut: find(".pl-time").classList.contains("last"),
+    course: find(".pl-course").style.getPropertyValue("--at"),
+    count: find(".pl-count").hidden ? null : [...ui.querySelectorAll(".pl-slot")].map((slot) => (slot.classList.contains("on") ? "x" : ".")).join(""),
+    hint: text(".pl-hint"),
+  };
+}
+
+describe("the signs of the payload mode", () => {
+  it("say what the player has to do, and how far the tub has come", () => {
+    expect(signsAt(20, { pushing: US, tubAt: 5 })).toMatchObject({ role: "push PUSH", course: "0.250" });
+    expect(signsAt(20, { pushing: THEM, tubAt: 20 })).toMatchObject({ role: "guard GUARD", course: "1.000" });
+  });
+
+  it.each([
+    ["at the start", 0, {}, "1:00 ROUND 1"],
+    ["after 18.6 seconds", 18.6, {}, "0:42 ROUND 1"],
+    ["just before the end", 59.9, {}, "0:01 ROUND 1"],
+    ["when the time is up", 60, { phase: "break" }, "0:00 ROUND 1"],
+    ["when a pusher is at the tub in that moment", 60, { pushers: 1 }, "0:10 EXTRA TIME"],
+    ["in extra time", 63.2, { pushers: 1 }, "0:07 EXTRA TIME"],
+    ["in the second round", 0, { first: {} }, "1:00 ROUND 2"],
+    ["against a distance, in extra time", 60, { pushers: 1, first: { seconds: 63 } }, "0:10 EXTRA TIME"],
+    ["against 45 seconds", 0, { first: { home: true, seconds: 45 } }, "0:45 ROUND 2"],
+    ["against 45 seconds, later", 44.5, { first: { home: true, seconds: 45 } }, "0:01 ROUND 2"],
+    ["when 45 seconds have passed", 45.1, { phase: "over", first: { home: true, seconds: 45 } }, "0:00 ROUND 2"],
+    ["against 64.2 seconds", 0, { first: { home: true, seconds: 64.2 } }, "1:00 ROUND 2"],
+    ["against 64.2 seconds, in extra time", 61, { pushers: 1, first: { home: true, seconds: 64.2 } }, "0:04 EXTRA TIME"],
+    ["after the first round, where it stopped", 45, { phase: "break", first: { home: true, seconds: 45 } }, "0:15 ROUND 1"],
+    ["after the second round, where it stopped", 40, { phase: "over", first: { home: true, seconds: 45 } }, "0:05 ROUND 2"],
+  ] as const)("show the time that is left %s", (_, seconds, moment, time) => {
+    expect(signsAt(seconds, moment).time).toBe(time);
+  });
+
+  it("make the last ten seconds stand out", () => {
+    expect([49.9, 50, 59].map((seconds) => signsAt(seconds).standsOut)).toEqual([false, true, true]);
+  });
+
+  it("have an arrow for each pusher and a brake for each defender at the tub, always in the same places", () => {
+    const ui = document.createElement("div");
+    const show = createSigns(ui);
+    const slots = [...ui.querySelectorAll(".pl-slot")];
+    const [arrow, brake] = ["pl-arrow", "pl-brake"];
+    expect(slots.map((slot) => slot.firstElementChild!.getAttribute("class"))).toEqual([arrow, arrow, arrow, brake, brake, brake]);
+    const count = (pushers: number, defenders: number, pushing: Team) => {
+      show(matchAt(20, { pushers, defenders, pushing }));
+      return read(ui).count;
+    };
+    expect(count(0, 0, US)).toBe("......");
+    expect(count(3, 1, US)).toBe("xxxx..");
+    expect(count(1, 2, US)).toBe("x..xx.");
+    expect(count(2, 3, THEM)).toBe("xx.xxx");
+    expect([...ui.querySelectorAll(".pl-slot")]).toEqual(slots);
+  });
+
+  it("give the skill button its big number only while the player is out", () => {
+    const ui = document.createElement("div");
+    const show = createSigns(ui);
+    const isOut = (moment: Partial<Moment>) => {
+      show(matchAt(20, moment));
+      return ui.classList.contains("pl-out");
+    };
+    const me = { alive: false, eliminatedAtMs: 19_000 };
+    expect([isOut({}), isOut({ me }), isOut({ me, phase: "break" })]).toEqual([false, true, false]);
+  });
+
+  it.each(["break", "ride", "over"] as const)("do not count at the tub any more in the phase %s", (phase) => {
+    expect(signsAt(55, { pushers: 2, defenders: 1, phase, first: {} })).toMatchObject({ count: null, hint: null });
+  });
+
+  it.each([
+    ["at the start", 2.9, {}, "Stand by the tub to push it", "Stand by the tub to stop it"],
+    ["after three seconds", 3, {}, null, null],
+    ["just before the last ten seconds", 49.9, {}, null, null],
+    ["ten seconds before the end", 50, {}, "Be at the tub at 0:00 for extra time!", "Get them off the tub before 0:00!"],
+    ["in extra time", 60, { pushers: 1 }, "Extra time! Stay by the tub!", "Extra time! Get them off the tub!"],
+    ["when the time to beat is short, as nobody gets extra time then", 40, { first: { home: true, seconds: 45 } }, null, null],
+    ["when it took the first team extra time", 55, { first: { home: true, seconds: 64.2 } }, "Be at the tub at 0:00 for extra time!", "Get them off the tub before 0:00!"],
+  ] as const)("help %s", (_, seconds, moment, push, guard) => {
+    expect(signsAt(seconds, { ...moment, pushing: US }).hint).toBe(push);
+    expect(signsAt(seconds, { ...moment, pushing: THEM }).hint).toBe(guard);
+  });
+});
