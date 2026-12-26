@@ -60,6 +60,10 @@ export function createFx(scene: THREE.Scene) {
         spawn("#fff1b8", tmp.copy(at).setY(0.6), v, 0.3, 0.06, -0.1, true);
       }
     },
+    /** A small puff on the floor, behind somebody who is thrown. */
+    dust(at: THREE.Vector3, color = "#d8c6b8") {
+      spawn(color, tmp.copy(at).setY(at.y + 0.3), v.set(0, 1.1, 0), 0.3, 0.2, -0.33, false);
+    },
     update(dt: number) {
       for (let i = active.length - 1; i >= 0; i--) {
         const p = active[i]!;

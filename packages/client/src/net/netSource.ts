@@ -19,10 +19,13 @@ import {
 } from "@splash-sumo/shared";
 import type { InputState } from "../input/input";
 import type { MatchSource, SourceEvents } from "../game/matchSource";
+import { thrownBy, type SlamImpact } from "../render/groundSlam";
 import { InputSender } from "./inputSender";
 import { LocalPredictor, type Predicted } from "./prediction";
 
 const BUF_KEEP_MS = 1000;
+/** A push of your own fighter that is older than this is not shown any more, such as after a hidden tab. */
+const OWN_THROW_MS = 250;
 
 /**
  * Maps local time onto server match time from PLAYING snap arrivals.
@@ -96,6 +99,7 @@ export class NetSource implements MatchSource {
   private readonly clock = new JitterClock();
   private readonly predictor: LocalPredictor;
   private predicted: Predicted | null = null;
+  private thrown: { slam: SlamImpact; recvMs: number } | null = null;
 
   constructor(
     private readonly start: StartMsg,
@@ -139,6 +143,9 @@ export class NetSource implements MatchSource {
     const me = state.players.find((p) => p.id === this.localId);
     const predictable = CONFIG.NET_PREDICT_LOCAL && s.phase === Phase.PLAYING && me?.alive === true;
     this.predictor.onSnap(predictable ? me : null, s.timeMs, recvMs);
+    if (predictable) {
+      for (const e of s.events) if (e.type === "slamImpact" && thrownBy(e, state.players).includes(this.localId)) this.thrown = { slam: e, recvMs };
+    }
     if (first) this.renderT = t - CONFIG.NET_INTERP_DELAY_MS;
     // While the tab is hidden advance() stops running: keep only ~1 s of history behind the newest snap.
     while (this.buf.length > 2 && this.buf[1]!.t < t - BUF_KEEP_MS) this.buf.shift();
@@ -215,6 +222,13 @@ export class NetSource implements MatchSource {
       }
     }
     return { prev: newest.state, cur: newest.state, alpha: 1, renderTimeMs: r };
+  }
+
+  /** The prediction moves your own fighter as soon as the push arrives, before `advance` hands out the event. */
+  ownThrow(): SlamImpact | null {
+    const t = this.thrown;
+    this.thrown = null;
+    return t && this.nowMs() - t.recvMs < OWN_THROW_MS ? t.slam : null;
   }
 
   countdown(): number | "GO!" | null {
