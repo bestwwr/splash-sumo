@@ -1,0 +1,72 @@
+// @vitest-environment happy-dom
+import * as THREE from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONFIG, SkillPhase } from "@splash-sumo/shared";
+import { createPayloadMatch, PAYLOAD, pickPayloadTeams, type PayloadMatch, type PayloadPlayer } from "@splash-sumo/shared/src/payload";
+import { openPayload, skillState } from "../src/payload/open";
+import { YOU } from "../src/payload/solo";
+
+const PLAYER = { nickname: "Player", character: "monkey" } as const;
+
+const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
+const fighters = { update: vi.fn(), show: vi.fn() };
+vi.mock("../src/payload/stage", () => ({ createStage: () => stage }));
+vi.mock("../src/payload/fighters", () => ({ createFighters: () => fighters }));
+
+describe("the payload page", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("counts down, and then the thumb moves the player", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => frames.push(next));
+    const renderer = { render: vi.fn() };
+    const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }) };
+    openPayload({ renderer, controls, ui: document.body, player: PLAYER } as never);
+    expect(controls.setEnabled).toHaveBeenCalledWith(true);
+
+    let now = performance.now();
+    const play = (ms: number) => {
+      for (const end = now + ms; now < end; ) frames.shift()!((now += 20));
+      const [match] = fighters.update.mock.lastCall as [PayloadMatch];
+      return { count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)! };
+    };
+    const start = play(100);
+    expect(start.count).toBe("3");
+    expect(play(CONFIG.SOLO_COUNTDOWN_MS).count).toBe("GO!");
+    const later = play(CONFIG.GO_DISPLAY_MS);
+    expect(later.count).toBe("");
+    // The window is wider than high here, so the path leads to the right.
+    expect(later.me.x).toBeGreaterThan(start.me.x + 1);
+    expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
+    expect(controls.setSkillState).toHaveBeenLastCalledWith({ label: "Dash", cooldownFrac: 0, ready: true });
+  });
+});
+
+describe("the skill button of the payload mode", () => {
+  function stateOf(me: Partial<PayloadPlayer>, change: { phase?: "break" } = {}) {
+    const match = createPayloadMatch(1, pickPayloadTeams(1, { id: YOU, ...PLAYER }), 0);
+    match.round.timeMs = 5000;
+    Object.assign(match.round.players.find((p) => p.id === YOU)!, me);
+    return skillState({ ...match, ...change });
+  }
+
+  it("is lit when the skill can be used", () => {
+    expect(stateOf({}).ready).toBe(true);
+  });
+
+  it.each([
+    ["while the skill recharges", { skillCooldownMs: 1 }],
+    ["while the skill runs", { skillPhase: SkillPhase.ACTIVE }],
+    ["during a fall", { fallingMs: 0 }],
+    ["while the player is out", { alive: false }],
+    ["in the protected second", { protectedUntilMs: 5000 + PAYLOAD.PROTECTED_MS }],
+  ])("is not lit %s", (_, me) => expect(stateOf(me).ready).toBe(false));
+
+  it("is not lit between the rounds", () => {
+    expect(stateOf({}, { phase: "break" }).ready).toBe(false);
+  });
+
+  it("shows how much of the wait is left", () => {
+    expect(stateOf({ skillCooldownMs: CONFIG.DASH_COOLDOWN_MS / 2 }).cooldownFrac).toBe(0.5);
+  });
+});

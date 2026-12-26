@@ -4,8 +4,9 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CONFIG, HEX_SIZE, TileState, createRng, hexToWorld, type Tile } from "@splash-sumo/shared";
+import { CONFIG, HEX_SIZE, TileState, createRng, hexKey, hexToWorld, worldToHex, type Tile } from "@splash-sumo/shared";
 import { isPath } from "@splash-sumo/shared/src/payload";
+import { ON_FLOOR } from "./shapes";
 import { LAVA_Y } from "./volcano";
 
 /** How far a tile has gone down when it no longer holds anybody. */
@@ -17,6 +18,8 @@ const RISE_MS = 250;
 
 const COLUMN = 3;
 const PLATE = 0.07;
+/** Fighters walk on the path at this height: just above everything that is painted on it. */
+const WALK_Y = 0.12;
 
 const PATH = ["#a596a0", "#9a8b96", "#af9fa7"].map((c) => new THREE.Color(c));
 const SIDE = ["#5a4a55", "#52434d"].map((c) => new THREE.Color(c));
@@ -56,8 +59,8 @@ export function tileLook(tile: Tile, timeMs: number): TileLook {
 export interface Floor {
   group: THREE.Group;
   update(tiles: readonly Tile[], timeMs: number): void;
-  /** The height that fighters stand at on this tile right now. */
-  top(index: number): number;
+  /** How high fighters stand at this place. It is the same above a hole, because falling is a move of their own. */
+  heightAt(x: number, z: number): number;
 }
 
 export function createFloor(tiles: readonly Tile[]): Floor {
@@ -81,6 +84,7 @@ export function createFloor(tiles: readonly Tile[]): Floor {
   for (const mesh of [stones, oldCracks, splits]) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false; // its tiles are spread over the whole map
+    mesh.renderOrder = ON_FLOOR.CRACKS;
     group.add(mesh);
   }
 
@@ -92,12 +96,12 @@ export function createFloor(tiles: readonly Tile[]): Floor {
     return {
       ...hexToWorld(tile),
       path,
-      y: path ? bump * 0.4 : bump - 0.06, // the path is smoother and a bit higher
+      y: path ? bump * 0.4 : bump - 0.045, // the path is smoother and a bit higher
       turn: (Math.floor(random() * 6) * Math.PI) / 3,
       color: colors[Math.floor(random() * colors.length)]!,
     };
   });
-  const tops = places.map((place) => place.y + PLATE);
+  const heights = new Map(tiles.map((tile, i) => [hexKey(tile.q, tile.r), places[i]!.path ? WALK_Y : places[i]!.y + PLATE]));
 
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
@@ -110,14 +114,11 @@ export function createFloor(tiles: readonly Tile[]): Floor {
     now.forEach((tile, i) => {
       const place = places[i]!;
       const { sunk, split, visible } = tileLook(tile, timeMs);
-      const y = place.y - sunk;
-      tops[i] = y + PLATE;
-
       color.copy(place.color);
       if (tile.state === TileState.WARNING) color.lerp(ABOUT_TO_SINK, 0.5);
       else if (tile.state !== TileState.SOLID) color.lerp(SINKING, 0.7);
       rotation.setFromAxisAngle(upwards, place.turn);
-      stones.setMatrixAt(i, matrix.compose(position.set(place.x, y, place.z), rotation, scale.setScalar(visible ? 1 : 0)));
+      stones.setMatrixAt(i, matrix.compose(position.set(place.x, place.y - sunk, place.z), rotation, scale.setScalar(visible ? 1 : 0)));
       stones.setColorAt(i, color);
 
       position.y += PLATE + 0.005;
@@ -132,7 +133,14 @@ export function createFloor(tiles: readonly Tile[]): Floor {
   }
   update(tiles, 0);
 
-  return { group, update, top: (i) => tops[i]! };
+  return {
+    group,
+    update,
+    heightAt(x, z) {
+      const { q, r } = worldToHex(x, z);
+      return heights.get(hexKey(q, r)) ?? 0;
+    },
+  };
 }
 
 /** A column of dark stone that glows close to the lava, and a lighter plate on it with a warm seam all around. */

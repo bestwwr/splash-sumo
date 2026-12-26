@@ -4,12 +4,12 @@
  */
 import * as THREE from "three";
 import { PAYLOAD, pathPoint } from "@splash-sumo/shared/src/payload";
-import { merge, shape } from "./shapes";
+import { merge, ON_FLOOR, shape } from "./shapes";
 
 const NARROW_PLACES = [5, 15];
 const HALFWAY = PAYLOAD.PATH_LENGTH / 2;
-/** Flat lines lie just above the tiles. */
-const LINE_Y = 0.105;
+/** Flat lines lie just above the tiles, and fighters walk just above the lines. */
+export const LINE_Y = 0.105;
 
 /** Puts something on the path, or `side` meters beside its middle, turned the way the path leads. */
 export function placeOnPath(object: THREE.Object3D, meters: number, side = 0, y = 0): void {
@@ -34,18 +34,19 @@ export function createLandmarks(): THREE.Group {
     for (const side of [-2.35, 2.35]) add(pipe(copper, inside), meters, side, 0.12);
   }
   add(drain(copper), PAYLOAD.PATH_LENGTH);
-  all.add(rails());
-  return merge(all);
+  const lines = merge(rails());
+  for (const line of lines.children) line.renderOrder = ON_FLOOR.LINES;
+  return merge(all).add(lines);
 }
 
 function spring(water: THREE.Material): THREE.Group {
   const stone = new THREE.MeshStandardMaterial({ color: "#e0b98a", roughness: 0.8, flatShading: true });
   const foam = new THREE.MeshStandardMaterial({ color: "#f3ffff", transparent: true, opacity: 0.85, roughness: 0.2 });
   const g = new THREE.Group();
-  g.add(shape(new THREE.CylinderGeometry(1.12, 1.2, 0.1, 28), stone, 0, 0.08));
-  g.add(shape(new THREE.CircleGeometry(0.96, 32).rotateX(-Math.PI / 2), water, 0, 0.14));
+  g.add(shape(new THREE.CylinderGeometry(1.12, 1.2, 0.1, 28), stone, 0, 0.065));
+  g.add(shape(new THREE.CircleGeometry(0.96, 32).rotateX(-Math.PI / 2), water, 0, 0.12));
   for (const [x, z, size] of [[0.35, -0.3, 0.12], [-0.4, 0.25, 0.09], [0.1, 0.45, 0.07], [-0.2, -0.45, 0.06]] as const) {
-    g.add(shape(new THREE.SphereGeometry(size, 10, 8), foam, x, 0.17, z));
+    g.add(shape(new THREE.SphereGeometry(size, 10, 8), foam, x, 0.15, z));
   }
   return g;
 }
@@ -54,15 +55,15 @@ function drain(copper: THREE.Material): THREE.Group {
   const hot = new THREE.MeshStandardMaterial({ color: "#241215", emissive: "#8a1f0c", emissiveIntensity: 0.7 });
   const rivet = new THREE.MeshStandardMaterial({ color: "#ffd9a0", roughness: 0.8 });
   const g = new THREE.Group();
-  g.add(shape(new THREE.CylinderGeometry(1.2, 1.28, 0.12, 28), copper, 0, 0.09));
-  g.add(shape(new THREE.CircleGeometry(0.92, 32).rotateX(-Math.PI / 2), hot, 0, 0.16));
+  g.add(shape(new THREE.CylinderGeometry(1.2, 1.28, 0.12, 28), copper, 0, 0.055));
+  g.add(shape(new THREE.CircleGeometry(0.92, 32).rotateX(-Math.PI / 2), hot, 0, 0.12));
   for (let bar = -3; bar <= 3; bar++) {
     const x = bar * 0.24;
-    g.add(shape(new THREE.BoxGeometry(0.09, 0.07, 2 * Math.sqrt(0.9 ** 2 - x ** 2)), copper, x, 0.19));
+    g.add(shape(new THREE.BoxGeometry(0.09, 0.07, 2 * Math.sqrt(0.9 ** 2 - x ** 2)), copper, x, 0.1));
   }
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2 + 0.2;
-    g.add(shape(new THREE.SphereGeometry(0.055, 8, 6), rivet, Math.cos(angle) * 1.07, 0.16, Math.sin(angle) * 1.07));
+    g.add(shape(new THREE.SphereGeometry(0.055, 8, 6), rivet, Math.cos(angle) * 1.07, 0.11, Math.sin(angle) * 1.07));
   }
   return g;
 }
