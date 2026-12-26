@@ -25,9 +25,9 @@ export const PAYLOAD = {
   /** It speeds up and slows down by this much in a second, so a start or a stop takes about 0.3 s. */
   TUB_SPEED_CHANGE: 2.5,
   /** "At the tub": from the middle of the tub to the middle of the fighter. */
-  TUB_REACH: 2,
-  /** One tile wide. */
-  TUB_RADIUS: 0.6,
+  TUB_REACH: 2.4,
+  /** 2 m wide. */
+  TUB_RADIUS: 1,
   /** Whoever is in its way slides aside this fast. */
   TUB_SLIDE: 1,
 
@@ -38,8 +38,8 @@ export const PAYLOAD = {
   PROTECTED_MS: 1000,
   /** Pushers come back this far behind the tub, but never behind their start line. */
   PUSHERS_RETURN: 6,
-  /** Defenders always come back here, in meters along the path: 3 m behind the finish. */
-  DEFENDERS_RETURN: 23,
+  /** Defenders always come back here, in meters along the path: 1 m away from the ring around a tub at the finish. */
+  DEFENDERS_RETURN: 23.4,
   /** They come back in the middle of the path. If someone is closer to it than this, one of the sides may be better. */
   RETURN_ROOM: 3,
 
@@ -68,15 +68,15 @@ export const PAYLOAD = {
     PULL: { easy: 0.55, medium: 0.9, hard: 0.9 },
     SIDE: 0.3,
     /** This far from the middle of the tub is still good enough. The second number is for a bot that makes no difference there. */
-    WITHIN: 1.3,
-    WITHIN_FREE: 2,
+    WITHIN: 1.7,
+    WITHIN_FREE: 2.4,
     /** Further away than this, it walks along the path in steps of this length. */
-    STEP: 2.6,
+    STEP: 3,
     /** For shoving a rival who is at the tub, and so many times more if it makes no difference at the tub. */
     SHOVE: { easy: 0.75, medium: 1.5, hard: 3.3 },
     SHOVE_FREE: 1.5,
     /** When the player is at the tub, its teammates want to be on the other side, this far from the middle of the tub. */
-    ROOM: 1,
+    ROOM: 1.4,
     /** A rival up to this much further away than TUB_REACH is a target too: they are about to be at the tub. */
     REACH: 0.2,
     /** "Next to a hole", in meters to its rim. */

@@ -113,7 +113,7 @@ describe("the floor", () => {
   });
 
   it("has the path under the whole tub, from the start to the finish", () => {
-    const TUB_RADIUS = 0.6;
+    const TUB_RADIUS = 1;
     for (const s of everyTenCm) {
       const p = pathPoint(s);
       for (let i = 0; i < 36; i++) {

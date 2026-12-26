@@ -137,7 +137,7 @@ describe("payload matches against bots", () => {
       const lines = [...matches.highlights()];
       expect(lines.map(([id]) => id)).toEqual(matches.frame().setups.map(({ id }) => id));
       for (const [id, line] of lines) {
-        if (line.startsWith("Splashed")) expect(line).toBe(`Splashed ${splashes[id]} rivals`);
+        if (line.startsWith("Splashed")) expect(line).toBe(`Splashed ${splashes[id]} ${splashes[id] === 1 ? "rival" : "rivals"}`);
         seen.push(line.split(" ")[0]!);
       }
       matches.rematch();
