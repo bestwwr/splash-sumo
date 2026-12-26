@@ -153,7 +153,7 @@ export class PayloadBot {
     if (round.timeMs >= this.nextWanderMs) this.pickWay(round.timeMs, BOT.STROLL_MIN_MS, BOT.STROLL_MAX_MS);
     const mates = round.players.filter((p) => p.team === me.team);
     const place = startRow(me.team === round.pushing)[mates.indexOf(me)]!;
-    const goal = nextToTub({ x: place.x + this.wander.x * BOT.STROLL, z: place.z + this.wander.z * BOT.STROLL }, pathPoint(round.tubAt));
+    const goal = { x: place.x + this.wander.x * BOT.STROLL, z: place.z + this.wander.z * BOT.STROLL };
     if (distance(me, goal) < BOT.STROLL / 2) return IDLE;
     const way = direction(me, goal);
     return { dirX: way.x * BOT.STROLL_SPEED, dirZ: way.z * BOT.STROLL_SPEED, skill: false };
