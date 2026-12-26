@@ -81,7 +81,7 @@ function advance(
     // A button that already counts as held does nothing, also when the protection ends.
     if (isProtected(p, now)) p.skillHeld = true;
   }
-  updateSkills(state, inputs, events, (attacker, victim) => canHit(attacker, victim, now));
+  updateSkills(state, inputs, events, (attacker, victim) => canHit(attacker, victim, now), PAYLOAD.SLAM_KNOCK_SPEED);
   for (const p of state.players) {
     if (p.alive) applyMovement(p, inputs[p.id], CONFIG.TICK_MS);
   }
