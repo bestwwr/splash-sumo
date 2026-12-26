@@ -38,6 +38,8 @@ export function createFighters(scene: THREE.Scene, floor: Floor, still: boolean)
     if (figures) {
       scene.remove(figures.group);
       figures.dispose();
+      // Each figure has bones of its own, which would stay in the graphics memory.
+      figures.group.traverse((part) => part instanceof THREE.SkinnedMesh && part.skeleton.dispose());
     }
     // Nobody is "the player" for today's mode, so nobody gets its blinking ring.
     figures = createPlayers(round.players.map((p) => ({ ...p, slot: COLOR_OF_TEAM[p.team] })), "");

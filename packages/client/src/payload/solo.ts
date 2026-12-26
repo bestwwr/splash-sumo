@@ -42,7 +42,14 @@ export interface SoloMatches {
   rematch(): void;
 }
 
-export function createSoloMatches(player: { nickname: string; character: PayloadFighter }, pickSeed: () => number): SoloMatches {
+/** Who plays, and with which fighter. */
+export interface Me {
+  nickname: string;
+  character: PayloadFighter;
+}
+
+/** Each match asks again who plays, as the fighter can change in between. */
+export function createSoloMatches(player: () => Me, pickSeed: () => number): SoloMatches {
   let step: number = PAYLOAD.FIRST_STEP;
   let bots: PayloadBot[] = [];
   let highlights = createHighlights([]);
@@ -58,7 +65,7 @@ export function createSoloMatches(player: { nickname: string; character: Payload
 
   function newMatch(pushing: Team): PayloadMatch {
     const seed = pickSeed();
-    const setups = pickPayloadTeams(seed, { id: YOU, ...player });
+    const setups = pickPayloadTeams(seed, { id: YOU, ...player() });
     bots = createPayloadBots(seed, setups, step);
     highlights = createHighlights(setups);
     return createPayloadMatch(seed, setups, pushing);

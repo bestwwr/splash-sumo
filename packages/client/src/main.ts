@@ -392,10 +392,32 @@ const splash = createSplashScreen(ui, {
     // The payload mode is not in the game yet. Only a dev or test build opens it, at ?payload; the live build leaves it out.
     if ((import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") && new URLSearchParams(location.search).has("payload")) {
       idleActive = false;
+      const wasDismissed = rotateDismissed;
       rotateDismissed = true; // it also works upright
       checkOrientation();
-      const player = { nickname: profile.nickname, character: profile.equippedFighter };
-      void import("./payload/open").then(({ openPayload }) => openPayload({ renderer: gs.renderer, controls, ui, sound, player }));
+      const showMenus = () => {
+        idleActive = true;
+        rotateDismissed = wasDismissed;
+        checkOrientation();
+      };
+      void import("./payload/open").then(({ createPayload }) => {
+        const open = createPayload({
+          renderer: gs.renderer,
+          controls,
+          ui,
+          sound,
+          player: () => ({ nickname: profile.nickname, character: profile.equippedFighter }),
+          onHome() {
+            showMenus();
+            backToHome();
+          },
+          onChangeFighter() {
+            showMenus();
+            setup.show();
+          },
+        });
+        open();
+      });
       return;
     }
     if (openProfileOnBoot) {

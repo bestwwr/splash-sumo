@@ -13,16 +13,16 @@ function matchWith(...results: RoundResult[]): PayloadMatch {
 }
 
 describe("the card after a payload match", () => {
-  const rematch = vi.fn();
+  const ways = { rematch: vi.fn(), changeFighter: vi.fn(), home: vi.fn() };
   let highlights: Map<string, string>;
   let show: ReturnType<typeof createResult>;
   let card: HTMLElement;
 
   beforeEach(() => {
-    rematch.mockClear();
+    for (const way of Object.values(ways)) way.mockClear();
     highlights = new Map(TEAMS.map(({ id }) => [id, `what ${id} did best`]));
     document.body.replaceChildren();
-    show = createResult(document.body, { highlights: () => highlights, rematch });
+    show = createResult(document.body, { highlights: () => highlights, ...ways });
     card = document.querySelector<HTMLElement>(".pl-result")!;
   });
 
@@ -74,14 +74,16 @@ describe("the card after a payload match", () => {
     expect(lines()).toEqual([["YOUsomething else", ...both[0]!.slice(1)], both[1]]);
   });
 
-  it("has a button for the rematch, ready for the keyboard as well", () => {
+  it("has the ways to go on, and the rematch comes first, for the keyboard as well", () => {
     show(matchWith(RIVALS_HOME, WE_CAME_FAR), true);
-    const button = card.querySelector("button")!;
-    expect(document.activeElement).toBe(button);
-    expect(button.textContent).toBe("Rematch");
-    expect(rematch).not.toHaveBeenCalled();
-    button.click();
-    expect(rematch).toHaveBeenCalledOnce();
+    const buttons = [...card.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["Rematch", "Change fighter", "Home"]);
+    expect(document.activeElement).toBe(buttons[0]);
+    [ways.rematch, ways.changeFighter, ways.home].forEach((goOn, i) => {
+      expect(goOn).not.toHaveBeenCalled();
+      buttons[i]!.click();
+      expect(goOn).toHaveBeenCalledOnce();
+    });
   });
 
   it("does not take the focus again in every frame", () => {

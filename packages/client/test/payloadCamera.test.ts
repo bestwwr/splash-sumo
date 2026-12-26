@@ -134,7 +134,7 @@ describe("the payload camera during a match", () => {
 
   /** What a match of bots looks like, frame by frame. One of them plays for the player. */
   function playMatch(): PayloadMatch[] {
-    const matches = createSoloMatches({ nickname: "Player", character: "monkey" }, () => 3);
+    const matches = createSoloMatches(() => ({ nickname: "Player", character: "monkey" }), () => 3);
     const hands = new PayloadBot(YOU, "easy", 3);
     const seen = [matches.frame()];
     for (let seq = 1; seen.at(-1)!.phase !== "over"; seq++) {

@@ -6,11 +6,11 @@ import { createPayloadMatch, PAYLOAD, pickPayloadTeams, type PayloadMatch, type 
 import type { Shot, View } from "../src/payload/camera";
 import { createEndings } from "../src/payload/endings";
 import { createFighters } from "../src/payload/fighters";
-import { openPayload, skillState } from "../src/payload/open";
-import { YOU } from "../src/payload/solo";
+import { createPayload, skillState } from "../src/payload/open";
+import { YOU, type Me } from "../src/payload/solo";
 import { createStage } from "../src/payload/stage";
 
-const PLAYER = { nickname: "Player", character: "monkey" } as const;
+const PLAYER: Me = { nickname: "Player", character: "monkey" };
 
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
 const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
@@ -30,11 +30,15 @@ describe("the payload page", () => {
     endings.update.mockReset();
   });
 
-  /** Opens the page with the thumb to the right. What it returns plays on, in frames of 20 ms or longer ones. */
+  /** Opens the page with the thumb to the right. `play` plays on, in frames of 20 ms or longer ones. */
   function openPage() {
     vi.spyOn(Math, "random").mockReturnValue(0.5); // always the same match
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => frames.push(next));
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const frames = new Map<number, FrameRequestCallback>();
+    let asked = 0;
+    vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => (frames.set(++asked, next), asked));
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
     const renderer = { render: vi.fn(), compile: vi.fn() };
     const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }) };
     const heard: string[] = [];
@@ -51,15 +55,22 @@ describe("the payload page", () => {
       stopAll: hear("cut"),
     };
     document.body.replaceChildren(document.createElement("button"));
-    openPayload({ renderer, controls, ui: document.body, sound, player: PLAYER } as never);
-    let now = performance.now();
+    const me = { ...PLAYER };
+    const menus = { onHome: vi.fn(), onChangeFighter: vi.fn() };
+    const open = createPayload({ renderer, controls, ui: document.body, sound, player: () => me, ...menus } as never);
+    open();
     const play = (ms: number, frameMs = 20) => {
-      for (const end = now + ms; now < end; ) frames.shift()!((now += frameMs));
+      for (const end = now + ms; now < end; ) {
+        const [[id, next]] = frames as unknown as [[number, FrameRequestCallback]];
+        frames.delete(id);
+        next((now += frameMs));
+      }
       const [match] = fighters.update.mock.lastCall as [PayloadMatch];
       const [, shot] = stage.look.mock.lastCall as [View, Shot];
       return { match, count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)!, shot };
     };
-    return { renderer, controls, play, heard };
+    const pause = (ms: number) => void (now += ms);
+    return { renderer, controls, play, pause, heard, open, me, menus, frames };
   }
 
   it("counts down, and then the thumb moves the player", () => {
@@ -150,6 +161,55 @@ describe("the payload page", () => {
     expect(heard).toEqual(["cut", "tick"]);
     document.querySelector<HTMLElement>(".pl-sound .sound-btn")!.click();
     expect(heard.at(-1)).toBe("speaker");
+  }, 30_000);
+
+  it.each([
+    ["Home", "onHome"],
+    ["Change fighter", "onChangeFighter"],
+  ] as const)("goes back to the menus with \"%s\", and opens again as if it was a rematch", (text, way) => {
+    const margins = vi.spyOn(window, "getComputedStyle");
+    /** So often, open pages look at their margins when the window changes. The other tests leave theirs open. */
+    const awake = () => {
+      margins.mockClear();
+      window.dispatchEvent(new Event("resize"));
+      return margins.mock.calls.length;
+    };
+    const others = awake();
+    const { renderer, play, pause, heard, open, me, menus, frames } = openPage();
+    const layers = () => [...document.body.children].filter((layer) => !layer.classList.contains("hidden")).map((layer) => layer.tagName);
+    const created = [createStage, createFighters, createEndings].map((create) => vi.mocked(create).mock.calls.length);
+    endings.update.mockReturnValue(9);
+    const { match } = play(100, 100);
+    while (!["ride", "over"].includes(play(100, 100).match.phase));
+    expect(awake()).toBeGreaterThan(others);
+    expect(layers()).toHaveLength(6);
+
+    menus[way].mockImplementation(() => {
+      // Everything is quiet by the time the menu shows.
+      expect(heard.at(-1)).toBe("cut");
+      expect(layers()).toEqual(["BUTTON"]);
+    });
+    [...document.querySelectorAll<HTMLElement>(".pl-result .btn")].find((b) => b.textContent === text)!.click();
+    expect(menus[way]).toHaveBeenCalledOnce();
+    expect(menus.onHome.mock.calls.length + menus.onChangeFighter.mock.calls.length).toBe(1);
+    expect(frames.size).toBe(0);
+    expect(awake()).toBe(others);
+
+    me.character = "turtle";
+    pause(60_000);
+    open();
+    expect(frames.size).toBe(1);
+    expect(awake()).toBeGreaterThan(others);
+    const again = play(980);
+    expect(again.match).toMatchObject({ phase: "round", results: [], round: { pushing: 1 - match.round.pushing } });
+    expect(again.me.character).toBe("turtle");
+    expect(again.count).toBe("3");
+    expect(play(40).count).toBe("2");
+    expect(layers()).toHaveLength(6);
+    expect(document.querySelector<HTMLElement>(".pl-result")!.hidden).toBe(true);
+    // What takes long is done only once.
+    expect(renderer.compile).toHaveBeenCalledOnce();
+    expect([createStage, createFighters, createEndings].map((create) => vi.mocked(create).mock.calls.length)).toEqual(created);
   }, 30_000);
 
   it("has a camera that goes along, or stands still for whoever wants less motion", () => {

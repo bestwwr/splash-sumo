@@ -82,9 +82,15 @@ describe("the fighters of the payload mode", () => {
     fighters.update(match, 0, 0.1);
     fighters.update({ ...match, round: { ...match.round, pushing: 1 } }, 1, 0.1);
     expect(figures()).toHaveLength(1);
+    // The model comes later, with bones.
+    const model = new THREE.SkinnedMesh();
+    model.bind(new THREE.Skeleton([new THREE.Bone()]));
+    model.skeleton.computeBoneTexture();
+    figures()[0]!.group.children[3]!.add(new THREE.Group().add(model));
     fighters.update(newMatch(2), 2, 0.1);
     const [old, now] = figures();
     expect(old!.dispose).toHaveBeenCalledTimes(1);
+    expect(model.skeleton.boneTexture).toBeNull();
     expect(scene.children).toEqual([now!.group]);
   });
 
