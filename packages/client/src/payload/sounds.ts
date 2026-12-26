@@ -1,36 +1,48 @@
 /**
- * What one hears in a match: today's sounds, and the bell of its sudden death for the extra time. The music stops with
- * each round, so that one hears how it ends, and comes back with the next GO! Nothing here is needed to play.
+ * What one hears in a match: today's sounds, the bell of its sudden death for the extra time, and the tub. The music
+ * stops with each round, so that one hears how it ends, and comes back with the next GO! Nothing here is needed to play.
  */
 import { createMatch, Phase, type MatchState } from "@splash-sumo/shared";
-import { pathPoint, winnerOf, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { pathPoint, winnerOf, type PayloadMatch, type PayloadRound } from "@splash-sumo/shared/src/payload";
 import { createMatchCues, type MatchCues } from "../audio/matchCues";
 import type { Sound } from "../audio/sound";
 import { TIER } from "../audio/voices";
+import type { Clips } from "./clips";
 import { isExtraTime } from "./signs";
 import { YOU, type Moment } from "./solo";
+
+/** One hears that the tub starts or stops when it has done so for a moment, and not more often than this (ms). */
+const TUB_STAYS = 200;
+const TUB_GAP = 2000;
+/** Before a round. `told` is what one has heard last. */
+const TUB_STANDS = { rolls: false, since: 0, told: false, toldAt: -Infinity };
 
 /** Once per picture: the match as it is now, what has happened since the last picture, and the number before a round. */
 export type PlaySounds = (match: PayloadMatch, moments: Moment[], count: number | "GO!" | null) => void;
 
-export function createSounds(sound: Sound): PlaySounds {
+export function createSounds(sound: Sound, clips: Clips): PlaySounds {
   /** Today's sounds expect one of today's matches. */
   const today = createMatch(0, []);
   /** They play one match and are silent after it, so each round gets new ones. */
   let cues!: MatchCues;
+  let tub = TUB_STANDS;
   let phase: PayloadMatch["phase"] | undefined;
   let counted: number | "GO!" | null = null;
   let isExtra = false;
   let isWon = false;
 
   return (match, moments, count) => {
-    if (match.phase === "round" && phase !== "round") cues = createMatchCues(sound, YOU);
+    if (match.phase === "round" && phase !== "round") {
+      cues = createMatchCues(sound, YOU);
+      tub = TUB_STANDS;
+    }
     phase = match.phase;
 
     if (count !== counted) cues.countdown(count);
     counted = count;
     for (const moment of moments) cues.events(moment.events.filter((e) => e.type !== "returned"), asToday(moment.match));
     cues.frame(asToday(match));
+    if (phase === "round") hearTub(match.round);
 
     const wasExtra = isExtra;
     isExtra = phase === "round" && isExtraTime(match);
@@ -44,6 +56,15 @@ export function createSounds(sound: Sound): PlaySounds {
     else if (winner === 1) sound.play("lose");
     else sound.play("button", { db: 4 });
   };
+
+  /** In a crowd, the tub starts and stops all the time. What one hears is never late: it is how the tub is now. */
+  function hearTub({ tubSpeed, timeMs }: PayloadRound) {
+    const rolls = tubSpeed > 0;
+    if (rolls !== tub.rolls) tub = { ...tub, rolls, since: timeMs };
+    if (rolls === tub.told || timeMs < Math.max(tub.since + TUB_STAYS, tub.toldAt + TUB_GAP)) return;
+    tub = { ...tub, told: rolls, toldAt: timeMs };
+    sound.play(rolls ? clips.tubStarts : clips.tubStops, { tier: TIER.NEARBY });
+  }
 
   function asToday({ phase, round }: PayloadMatch): MatchState {
     // Whoever is out hears what the camera shows: the tub, and not the middle of today's map.

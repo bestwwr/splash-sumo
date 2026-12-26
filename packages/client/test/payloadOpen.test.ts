@@ -16,6 +16,8 @@ const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(),
 const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
 const goal = { group: new THREE.Group(), show: vi.fn() };
 const endings = { group: new THREE.Group(), update: vi.fn((): number => 0) };
+const clips = { tubStarts: "tub starts", tubStops: "tub stops", splash: "splash", plug: "plug" };
+vi.mock("../src/payload/clips", () => ({ createClips: () => clips }));
 vi.mock("../src/payload/stage", () => ({ createStage: vi.fn(() => stage) }));
 vi.mock("../src/payload/fighters", () => ({ createFighters: vi.fn(() => fighters) }));
 vi.mock("../src/payload/goal", () => ({ createGoal: () => goal }));
@@ -134,7 +136,12 @@ describe("the payload page", () => {
     const round = ["tick", "tick", "tick", "go", "music", "music off"];
     const outcomes = ["win", "lose", "button"];
     expect(heard.filter((what) => round.includes(what) || outcomes.includes(what))).toEqual([...round, ...round, expect.toBeOneOf(outcomes)]);
-    expect(heard).toContain("hit");
+    for (const what of ["hit", "tub starts", "tub stops"]) expect(heard).toContain(what);
+    const [, , hear] = vi.mocked(createEndings).mock.lastCall!;
+    for (const ending of ["splash", "plug"] as const) {
+      hear(ending);
+      expect(heard.at(-1)).toBe(ending);
+    }
     expect(vibrate).toHaveBeenCalledWith([60, 40, 90]);
 
     heard.length = 0;
@@ -151,7 +158,7 @@ describe("the payload page", () => {
       const { play } = openPage();
       expect(createStage).toHaveBeenLastCalledWith(expect.anything(), lessMotion);
       expect(createFighters).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), lessMotion);
-      expect(createEndings).toHaveBeenLastCalledWith(expect.anything(), lessMotion);
+      expect(createEndings).toHaveBeenLastCalledWith(expect.anything(), lessMotion, expect.any(Function));
       const from = play(CONFIG.SOLO_COUNTDOWN_MS).shot;
       const to = play(10_000).shot;
       return { from, moved: Math.hypot(to.right - from.right, to.up - from.up, to.away - from.away) };

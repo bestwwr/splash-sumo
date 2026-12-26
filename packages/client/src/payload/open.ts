@@ -8,6 +8,7 @@ import { prefersReducedMotion } from "../ui/resultsMotion";
 import { createSoundControls } from "../ui/soundControl";
 import { createBuzz } from "./buzz";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
+import { createClips } from "./clips";
 import { createEndings } from "./endings";
 import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
@@ -48,7 +49,8 @@ export function openPayload({ renderer, controls, ui, sound, player }: PayloadPa
   const stage = createStage(tiles, lessMotion);
   const tub = createTub();
   const goal = createGoal();
-  const endings = createEndings(tub, lessMotion);
+  const clips = createClips();
+  const endings = createEndings(tub, lessMotion, (ending) => sound.play(clips[ending]));
   stage.scene.add(tub.group, goal.group, endings.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
   const showSigns = createSigns(ui);
@@ -61,7 +63,7 @@ export function openPayload({ renderer, controls, ui, sound, player }: PayloadPa
       matches.rematch();
     },
   });
-  const playSounds = createSounds(sound);
+  const playSounds = createSounds(sound, clips);
   const buzz = createBuzz();
   const speaker = createSoundControls(sound);
   speaker.classList.add("pl-sound");
