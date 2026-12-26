@@ -85,19 +85,21 @@ describe("the set-up", () => {
   });
 
   it("whoever runs into the gate at a slant stops there, and does not slide off the floor, but one can walk along it", () => {
-    /** Where the player is along the gate after each tick, when they run so far to the side for each meter towards it. */
+    /** The player runs so far to the side for each meter towards the gate. Where they are along it after each tick, and how fast at the end. */
     const runAside = (aside: number) => {
       const you = { seq: 0, dirX: GATE.dirX - GATE.dirZ * aside, dirZ: GATE.dirZ + GATE.dirX * aside, skill: false };
-      const { rounds } = play(startAt(PAYLOAD.DEFENDERS_RETURN), 1, () => ({ you }));
-      expect(toGate(rounds.at(-1)!, rounds.at(-1)!.players[0]!)).toBeCloseTo(CONFIG.PLAYER_RADIUS, 9);
-      return rounds.map(({ players: [p] }) => (p!.z - GATE.z) * GATE.dirX - (p!.x - GATE.x) * GATE.dirZ);
+      const { rounds, end } = play(startAt(PAYLOAD.DEFENDERS_RETURN), 1, () => ({ you }));
+      const { vx, vz } = end.players[0]!;
+      expect(toGate(end, end.players[0]!)).toBeCloseTo(CONFIG.PLAYER_RADIUS, 9);
+      return { places: rounds.map(({ players: [p] }) => (p!.z - GATE.z) * GATE.dirX - (p!.x - GATE.x) * GATE.dirZ), speed: Math.hypot(vx, vz) };
     };
     for (const aside of [-0.9, 0, 0.9]) {
-      const places = runAside(aside);
+      const { places, speed } = runAside(aside);
       expect(places.at(-1)).toBeCloseTo(places[SECOND / 2]!, 9);
+      expect(speed).toBeCloseTo(0, 9);
     }
     for (const aside of [-2, 2]) {
-      const places = runAside(aside);
+      const { places } = runAside(aside);
       expect((places.at(-1)! - places[SECOND / 2]!) * Math.sign(aside)).toBeGreaterThan(0.5);
     }
   });
