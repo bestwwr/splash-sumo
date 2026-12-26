@@ -1,11 +1,13 @@
 /**
  * Ground Slam on the floor. Before the landing: a line around the area that will be hit, and one that closes in on
- * the Tank as the time runs out. After it: one thick wave with stones, which stops at that same line.
+ * the Tank as the time runs out. After it: one thick wave with stones, which stops at that same line, and a star of
+ * cracked, glowing stone under his fists. Chunks and dust are in slamDebris.ts.
  * Nothing here reaches further than CONFIG.SLAM_RADIUS, the real reach.
  */
 import * as THREE from "three";
 import { CONFIG } from "@splash-sumo/shared";
 import { clamp01, smooth } from "./groundSlam";
+import { DEBRIS_END, createDebris, evenRandom } from "./slamDebris";
 
 const REACH = CONFIG.SLAM_RADIUS;
 const LANDING = CONFIG.SLAM_WINDUP_MS;
@@ -13,24 +15,30 @@ const LANDING = CONFIG.SLAM_WINDUP_MS;
 const Y = 0.13;
 const SEGMENTS = 72;
 
-const COLORS = { line: "#fff0d2", shade: "#1c100c", wave: "#ffe9c2", stone: "#5b4a45", stoneTop: "#8d7468", stoneGlow: "#6d5850" };
+const COLORS = { line: "#fff0d2", shade: "#1c100c", wave: "#ffe9c2", glow: "#ff8a5c", stone: "#5b4a45", stoneTop: "#8d7468", stoneGlow: "#6d5850" };
 /** On a light floor the lines are dark. */
 const DARK_LINE = "#4a342b";
 
 /** The wave starts at the fists and is at full reach after this long (ms). */
 const WAVE_MS = 120;
 const WAVE_FROM = 0.6;
-/** Everything has faded by then (ms after the landing). */
+/** The lines, the wave and the star have faded by then (ms after the landing). */
 const WAVE_END = 420;
+/** How long the star takes to open (ms), and how far its glow reaches (m). It only cools down, it never pulses. */
+const STAR_MS = 60;
+const STAR = 1.2;
 const STONES = 17;
 const STONE_HEIGHT = 0.36;
 /** With nobody hit the wave goes as far, with lower stones. */
 const LOW = 0.6;
+const SMALL_STAR = 0.8;
 
 /** How far out the wave is, `ms` after the landing (m). */
 export function waveReach(ms: number): number {
-  return THREE.MathUtils.lerp(WAVE_FROM, REACH, 1 - (1 - clamp01((ms + 17) / (WAVE_MS + 17))) ** 2.2);
+  return THREE.MathUtils.lerp(WAVE_FROM, REACH, opened(ms, WAVE_MS));
 }
+/** 0 to 1, fast at first. The first frame is already on its way. */
+const opened = (ms: number, duration: number) => 1 - (1 - clamp01((ms + 17) / (duration + 17))) ** 2.2;
 
 /** A flat ring around the origin from [distance, opacity] stops, inside to outside. */
 function band(...stops: Array<readonly [radius: number, opacity: number]>): THREE.BufferGeometry {
@@ -56,19 +64,36 @@ function band(...stops: Array<readonly [radius: number, opacity: number]>): THRE
   return geometry;
 }
 
-/** A slab with a light top. */
-function stoneGeometry(): THREE.BufferGeometry {
-  const slab = new THREE.CylinderGeometry(0.34, 0.5, 1, 5).toNonIndexed();
-  const normal = slab.getAttribute("normal");
-  const [side, top] = [new THREE.Color(COLORS.stone), new THREE.Color(COLORS.stoneTop)];
-  slab.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: normal.count }, (_, i) => (normal.getY(i) > 0.9 ? top : side).toArray()).flat(), 3));
-  return slab;
+/** A flat star of 8 uneven points around the origin. The longest reach 1. */
+function star(): THREE.BufferGeometry {
+  const random = evenRandom(5);
+  const POINTS = 8;
+  const at = [0, 0, 0], index: number[] = [];
+  for (let i = 0; i < POINTS; i++) {
+    const angle = (i / POINTS) * Math.PI * 2 + (random() - 0.5) * 0.34;
+    const tip = i % 2 ? 0.6 + random() * 0.15 : 0.85 + (i / POINTS) * 0.2;
+    for (const [a, r] of [[angle - 0.4, 0.3], [angle, tip]] as const) at.push(Math.sin(a) * r, 0, Math.cos(a) * r);
+    const own = 1 + i * 2;
+    index.push(0, own, own + 1, 0, own + 1, i === POINTS - 1 ? 1 : own + 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(new Array((at.length / 3) * 4).fill(1), 4));
+  geometry.setIndex(index);
+  return geometry;
 }
 
-/** The stones stand unevenly, and always in the same way. */
+/** Stone with a light top. */
+function stoneGeometry(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const stone = shape.index ? shape.toNonIndexed() : shape;
+  const normal = stone.getAttribute("normal");
+  const [side, top] = [new THREE.Color(COLORS.stone), new THREE.Color(COLORS.stoneTop)];
+  stone.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: normal.count }, (_, i) => (normal.getY(i) > 0.8 ? top : side).toArray()).flat(), 3));
+  return stone;
+}
+
 function stoneSpots() {
-  let seed = 9;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const random = evenRandom(9);
   return Array.from({ length: STONES }, (_, i) => ({
     angle: (i / STONES) * Math.PI * 2 + (random() - 0.5) * 0.12,
     height: 0.62 + random() * 0.5,
@@ -103,9 +128,13 @@ export function createSlamFloor(lightFloor: boolean): { lines(): SlamLines; wave
     closing: band([0.92, 1], [1, 1]),
     wave: band([0.55, 0], [0.86, 0.75], [0.9, 1], [1, 1]),
     rim: band([0.98, 1], [1, 1]),
-    stone: stoneGeometry(),
+    star: star(),
+    stone: stoneGeometry(new THREE.CylinderGeometry(0.34, 0.5, 1, 5)),
+    chunk: stoneGeometry(new THREE.DodecahedronGeometry(1, 0)),
   };
+  const stoneLook = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, emissive: COLORS.stoneGlow, emissiveIntensity: 0.4 });
   const spots = stoneSpots();
+  const debrisOf = createDebris(shapes.chunk, stoneLook, lightFloor);
 
   function flat(shape: THREE.BufferGeometry, color: string, above: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
     const material = new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
@@ -148,16 +177,17 @@ export function createSlamFloor(lightFloor: boolean): { lines(): SlamLines; wave
       const edge = flat(shapes.edge, line, 0.004);
       const wave = flat(shapes.wave, COLORS.wave, 0.01);
       const rim = flat(shapes.rim, DARK_LINE, 0.012);
-      const stones = new THREE.InstancedMesh(
-        shapes.stone,
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, emissive: COLORS.stoneGlow, emissiveIntensity: 0.4 }),
-        STONES,
-      );
+      const stones = new THREE.InstancedMesh(shapes.stone, stoneLook, STONES);
       stones.frustumCulled = false; // its bounds would have to follow the wave
-      const group = hidden(shade, edge, wave, rim, stones);
+      const crack = flat(shapes.star, COLORS.shade, 0.001);
+      const glow = flat(shapes.star, COLORS.glow, 0.002);
+      const heat = flat(shapes.star, COLORS.wave, 0.003);
+      const debris = debrisOf();
+      for (const part of debris.parts) part.position.y = Y;
+      const group = hidden(shade, edge, wave, rim, stones, crack, glow, heat, ...debris.parts);
       const around = new THREE.Object3D(), slab = new THREE.Object3D();
       around.add(slab);
-      let at = 0, height = 1, still = false;
+      let at = 0, someone = true, still = false;
 
       function draw() {
         const ms = Math.max(0, at);
@@ -169,6 +199,17 @@ export function createSlamFloor(lightFloor: boolean): { lines(): SlamLines; wave
         fade(rim, lightFloor ? strength : 0);
         wave.scale.set(reach, 1, reach);
         rim.scale.copy(wave.scale);
+        fade(crack, still ? 0 : 0.75 * (1 - smooth(ms, 160, WAVE_END)));
+        fade(glow, still ? 0 : 1 - smooth(ms, 90, 330));
+        fade(heat, still ? 0 : 1 - smooth(ms, 30, 160));
+        const open = STAR * (someone ? 1 : SMALL_STAR) * THREE.MathUtils.lerp(0.55, 1, opened(ms, STAR_MS));
+        crack.scale.setScalar(open + 0.1);
+        glow.scale.setScalar(open);
+        heat.scale.setScalar(open * 0.65);
+
+        const height = someone ? 1 : LOW;
+        if (still) debris.hide();
+        else debris.draw(ms, height, someone);
         stones.visible = !still && ms < 330;
         if (!stones.visible) return;
         const up = STONE_HEIGHT * height * Math.min(1, 0.55 + ms / 80) * (1 - smooth(ms, 130, 330));
@@ -191,7 +232,7 @@ export function createSlamFloor(lightFloor: boolean): { lines(): SlamLines; wave
         group,
         start(x, z, { ms, hit, calm }) {
           at = ms;
-          height = hit ? 1 : LOW;
+          someone = hit;
           still = calm;
           group.position.set(x, 0, z);
           group.visible = true;
@@ -199,7 +240,7 @@ export function createSlamFloor(lightFloor: boolean): { lines(): SlamLines; wave
         },
         step(dtMs) {
           at += dtMs;
-          group.visible = at < WAVE_END;
+          group.visible = at < (still ? WAVE_END : DEBRIS_END);
           if (group.visible) draw();
           return group.visible;
         },
