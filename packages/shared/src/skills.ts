@@ -37,24 +37,25 @@ interface SkillState<P extends Player> {
 /** May this fighter hit that one? */
 export type CanHit<P extends Player> = (attacker: P, victim: P) => boolean;
 
-function slamImpact<P extends Player>(state: SkillState<P>, p: P, events: SimEvent[], canHit: CanHit<P>): void {
+function slamImpact<P extends Player>(state: SkillState<P>, p: P, events: SimEvent[], canHit: CanHit<P>, knockSpeed: number): void {
   const hitIds: string[] = [];
   for (const v of state.players) {
     if (v === p || !v.alive || v.fallingMs >= 0 || !canHit(p, v)) continue;
     if (Math.hypot(v.x - p.x, v.z - p.z) > CONFIG.SLAM_RADIUS) continue;
-    const speed = (CONFIG.SLAM_KNOCK_SPEED * powerMult(p.character)) / enduranceMult(v.character);
+    const speed = (knockSpeed * powerMult(p.character)) / enduranceMult(v.character);
     applyRadialImpulse(v, p.x, p.z, speed, CONFIG.HIT_STUN_MS, p.id, state.timeMs);
     hitIds.push(v.id);
   }
   events.push({ type: "slamImpact", playerId: p.id, x: p.x, z: p.z, hitIds });
 }
 
-/** Without `canHit`, everyone can hit everyone. A mode with teams leaves teammates out. */
+/** Without `canHit`, everyone can hit everyone. A mode with teams leaves teammates out, and can have its own Ground Slam push. */
 export function updateSkills<P extends Player>(
   state: SkillState<P>,
   inputs: Inputs,
   events: SimEvent[],
   canHit: CanHit<P> = () => true,
+  slamKnockSpeed: number = CONFIG.SLAM_KNOCK_SPEED,
 ): void {
   const dtMs = CONFIG.TICK_MS;
   for (const p of state.players) {
@@ -76,7 +77,7 @@ export function updateSkills<P extends Player>(
         if (p.skillPhaseMs <= EPS) {
           p.skillPhase = SkillPhase.NONE;
           p.skillPhaseMs = 0;
-          slamImpact(state, p, events, canHit);
+          slamImpact(state, p, events, canHit, slamKnockSpeed);
         }
       } else if (skill === "dash") {
         // applyMovement consumes skillPhaseMs while moving; finish once it runs out.

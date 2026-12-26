@@ -73,8 +73,8 @@ const BASE = {
   SLAM_WINDUP_MS: 400,
   SLAM_RADIUS: 2.0,
   SLAM_COOLDOWN_MS: 8000,
-  /** Base outward speed of slam knockback, before power/endurance multipliers. */
-  SLAM_KNOCK_SPEED: 4.5,
+  /** Base outward speed of slam knockback, before power/endurance multipliers. Was 4.5: see DECISIONS.md D-SQP-6. */
+  SLAM_KNOCK_SPEED: 9,
   /** SPEC A.5 originally 4 m, with a ×1.5 hit; lowered to rein in Ember Dash — see DECISIONS.md D-SQP-4. */
   DASH_DISTANCE: 3.5,
   DASH_DURATION_MS: 250,
