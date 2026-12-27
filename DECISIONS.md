@@ -326,4 +326,5 @@ A second mode, three against three, built in small steps next to today's game.
 - **Gate:** until then, the pushers wait behind a line across the path, and nobody gets through it from either side. It is a rule and no wall of tiles, because both teams cross that place later.
 - **At the gate, one stands still:** the path starts at a slant. When fighters could slide along the gate, whoever ran straight to the right slid off the floor within two seconds.
 - **No hits before 0:** everyone can walk about and try their skill, but nobody can shove a rival. Bots stay near their start place, so that the player finds them where the round starts.
+- **What one sees:** a rope with floats between two posts (`client/src/payload/gate.ts`), and a sign that counts down. There is no big number in the middle of the screen, because the tub is there. The clock of the round is dim until GO!.
 - **Cost if wrong:** small. The time, the start of both teams and the place of the gate are four numbers in `payload/config.ts`.

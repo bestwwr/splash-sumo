@@ -50,13 +50,15 @@ function read(ui: HTMLElement) {
   return {
     role: `${find(".pl-signs").dataset.role} ${text(".pl-role")}`,
     time: `${text(".pl-time b")} ${text(".pl-time small")}`,
-    standsOut: find(".pl-time").classList.contains("last"),
+    clock: find(".pl-time").classList,
     course: find(".pl-course").style.getPropertyValue("--at"),
     /** The mark to beat: a notch at this part of the way, or a time. */
     notch: find(".pl-notch").hidden ? null : find(".pl-course").style.getPropertyValue("--mark"),
     beat: text(".pl-beat"),
     setBy: find(".pl-course").classList.contains("ours") ? "us" : "them",
     count: [...ui.querySelectorAll(".pl-slot")].map((slot) => (slot.classList.contains("on") ? "x" : ".")).join(""),
+    /** In the set-up, and for a moment after it. */
+    wait: find(".pl-wait").hidden ? null : [...find(".pl-wait").querySelectorAll("span, b")].map((part) => part.textContent).join(" ").trim(),
     hint: text(".pl-hint"),
   };
 }
@@ -68,8 +70,8 @@ describe("the signs of the payload mode", () => {
   });
 
   it.each([
-    ["at the start of the set-up", -30, {}, "0:30 ROUND 1"],
-    ["just before the round starts", -0.1, {}, "0:01 ROUND 1"],
+    ["in the set-up, when it does not run yet", -30, {}, "1:00 ROUND 1"],
+    ["just before the round starts", -0.1, {}, "1:00 ROUND 1"],
     ["at the start", 0, {}, "1:00 ROUND 1"],
     ["after 18.6 seconds", 18.6, {}, "0:42 ROUND 1"],
     ["just before the end", 59.9, {}, "0:01 ROUND 1"],
@@ -77,6 +79,7 @@ describe("the signs of the payload mode", () => {
     ["in extra time", 63.2, { pushers: 1 }, "0:07 EXTRA TIME"],
     ["in the second round", 0, { first: {} }, "1:00 ROUND 2"],
     ["against a distance, in extra time", 60, { pushers: 1, first: { seconds: 63 } }, "0:10 EXTRA TIME"],
+    ["against 45 seconds, in the set-up", -12, { first: { home: true, seconds: 45 } }, "0:45 ROUND 2"],
     ["against 45 seconds", 0, { first: { home: true, seconds: 45 } }, "0:45 ROUND 2"],
     ["against 45 seconds, later", 44.5, { first: { home: true, seconds: 45 } }, "0:01 ROUND 2"],
     ["against 64.2 seconds", 0, { first: { home: true, seconds: 64.2 } }, "1:00 ROUND 2"],
@@ -97,12 +100,41 @@ describe("the signs of the payload mode", () => {
     expect(show(THEM, { home: true, seconds: 64.2 })).toEqual({ notch: null, beat: "TO BEAT 64.2 s", setBy: "us" });
   });
 
-  it("make the last ten seconds of the round stand out", () => {
-    expect([-5, 49.9, 50, 59].map((seconds) => signsAt(seconds).standsOut)).toEqual([false, false, true, true]);
+  it("make the last ten seconds of the round stand out, and the clock that does not run yet step back", () => {
+    const clockAt = (seconds: number, first?: Partial<RoundResult>) => {
+      const { clock } = signsAt(seconds, { first });
+      return clock.contains("waits") ? "waits" : clock.contains("last") ? "last" : "";
+    };
+    expect([-5, -0.1, 0, 49.9, 50, 59].map((seconds) => clockAt(seconds))).toEqual(["waits", "waits", "", "", "last", "last"]);
+    expect(clockAt(-5, { home: true, seconds: 8 })).toBe("waits");
+  });
+
+  it("say what the player waits for and how long, and then GO!", () => {
+    const at = (pushing: Team) => [-30, -29, -12.3, -0.1, 0, 1.19, 1.2].map((seconds) => signsAt(seconds, { pushing }).wait);
+    const [go, start] = ["GO! Push the tub", "Gate opens in"];
+    expect(at(US)).toEqual([`${start} 30s`, `${start} 29s`, `${start} 13s`, `${start} 1s`, go, go, null]);
+    const [guard, rivals] = ["GO! Guard the tub", "Rivals start in"];
+    expect(at(THEM)).toEqual([`${rivals} 30s`, `${rivals} 29s`, `${rivals} 13s`, `${rivals} 1s`, guard, guard, null]);
+    expect(signsAt(-12.3, { first: {} }).wait).toBe("Gate opens in 13s"); // before the second round too
+  });
+
+  it("make the last three seconds of the wait stand out, and show with a line how much of it is left", () => {
+    const ui = document.createElement("div");
+    const show = createSigns(ui);
+    const wait = ui.querySelector<HTMLElement>(".pl-wait")!;
+    const at = (seconds: number) => {
+      show(matchAt(seconds, {}));
+      return [wait.className, wait.style.getPropertyValue("--left")];
+    };
+    expect(at(-30)).toEqual(["pl-wait", "1.000"]);
+    expect(at(-15)).toEqual(["pl-wait", "0.500"]);
+    expect(at(-3)).toEqual(["pl-wait soon", "0.100"]);
+    expect(at(0)[0]).toBe("pl-wait go");
+    expect(at(-30)[0]).toBe("pl-wait");
   });
 
   it("count down in the last three seconds of the set-up, and then say GO! for a moment", () => {
-    const counts = [-30, -3.1, -3, -2.1, -2, -1, -0.1, 0, 0.5, 0.6].map((seconds) => countdownOf(matchAt(seconds, {})));
+    const counts = [-30, -3.1, -3, -2.1, -2, -1, -0.1, 0, 1.1, 1.2].map((seconds) => countdownOf(matchAt(seconds, {})));
     expect(counts).toEqual([null, null, 3, 3, 2, 1, 1, "GO!", "GO!", null]);
     expect(countdownOf(matchAt(0.5, { phase: "break" }))).toBe(null);
   });
@@ -155,8 +187,11 @@ describe("the signs of the payload mode", () => {
   });
 
   it.each([
-    ["at the start", 2.9, {}, "Stand by the tub to push it", "Stand by the tub to stop it"],
-    ["after three seconds", 3, {}, null, null],
+    ["not in the set-up", -30, {}, null, null],
+    ["not while the other sign says GO!", 1.1, {}, null, null],
+    ["at the start", 1.2, {}, "Stand by the tub to push it", "Stand by the tub to stop it"],
+    ["for three seconds", 4.1, {}, "Stand by the tub to push it", "Stand by the tub to stop it"],
+    ["not longer than that", 4.2, {}, null, null],
     ["just before the last ten seconds", 49.9, {}, null, null],
     ["ten seconds before the end", 50, {}, "Be at the tub at 0:00 for extra time!", "Get them off the tub before 0:00!"],
     ["in extra time", 60, { pushers: 1 }, "Extra time! Stay by the tub!", "Extra time! Get them off the tub!"],
@@ -164,7 +199,7 @@ describe("the signs of the payload mode", () => {
     ["when it took the first team extra time", 55, { first: { home: true, seconds: 64.2 } }, "Be at the tub at 0:00 for extra time!", "Get them off the tub before 0:00!"],
     ["at the start of the second round", 2.9, { first: {} }, "Push past the towels to win!", "Stop the tub before the towels!"],
     ["at the start, against a time", 2.9, { first: { home: true, seconds: 45 } }, "Be faster than 45.0 seconds to win!", "Hold the tub for 45.0 seconds to win!"],
-    ["after three seconds of the second round", 3, { first: {} }, null, null],
+    ["not for longer in the second round", 4.2, { first: {} }, null, null],
   ] as const)("help %s", (_, seconds, moment, push, guard) => {
     expect(signsAt(seconds, { ...moment, pushing: US }).hint).toBe(push);
     expect(signsAt(seconds, { ...moment, pushing: THEM }).hint).toBe(guard);

@@ -6,6 +6,7 @@ import { createPayloadMatch, PAYLOAD, pickPayloadTeams, type PayloadMatch, type 
 import type { Shot, View } from "../src/payload/camera";
 import { createEndings } from "../src/payload/endings";
 import { createFighters } from "../src/payload/fighters";
+import { createGate } from "../src/payload/gate";
 import { createPayload, skillState } from "../src/payload/open";
 import { YOU, type Me } from "../src/payload/solo";
 import { createStage } from "../src/payload/stage";
@@ -14,12 +15,14 @@ const PLAYER: Me = { nickname: "Player", character: "monkey" };
 
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
 const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
+const gate = { group: new THREE.Group(), show: vi.fn() };
 const goal = { group: new THREE.Group(), show: vi.fn() };
 const endings = { group: new THREE.Group(), update: vi.fn((): number => 0) };
 const clips = { tubStarts: "tub starts", tubStops: "tub stops", splash: "splash", plug: "plug" };
 vi.mock("../src/payload/clips", () => ({ createClips: () => clips }));
 vi.mock("../src/payload/stage", () => ({ createStage: vi.fn(() => stage) }));
 vi.mock("../src/payload/fighters", () => ({ createFighters: vi.fn(() => fighters) }));
+vi.mock("../src/payload/gate", async (real) => ({ ...(await real<object>()), createGate: vi.fn(() => gate) }));
 vi.mock("../src/payload/goal", () => ({ createGoal: () => goal }));
 vi.mock("../src/payload/endings", async (real) => ({ ...(await real<object>()), createEndings: vi.fn(() => endings) }));
 
@@ -67,7 +70,8 @@ describe("the payload page", () => {
       }
       const [match] = fighters.update.mock.lastCall as [PayloadMatch];
       const [, shot] = stage.look.mock.lastCall as [View, Shot];
-      return { match, count: document.querySelector(".center-text")!.textContent, me: match.round.players.find((p) => p.id === YOU)!, shot };
+      const wait = document.querySelector<HTMLElement>(".pl-wait")!;
+      return { match, wait: wait.hidden ? "" : wait.textContent!.trim(), me: match.round.players.find((p) => p.id === YOU)!, shot };
     };
     const pause = (ms: number) => void (now += ms);
     return { renderer, controls, play, pause, heard, open, me, menus, frames };
@@ -77,20 +81,22 @@ describe("the payload page", () => {
     const { renderer, controls, play } = openPage();
     const start = play(100);
     expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
-    expect(start.count).toBe("");
-    expect(play(PAYLOAD.SETUP_MS - CONFIG.SOLO_COUNTDOWN_MS).count).toBe("3");
-    expect(play(CONFIG.SOLO_COUNTDOWN_MS).count).toBe("GO!");
-    const later = play(CONFIG.GO_DISPLAY_MS);
-    expect(later.count).toBe("");
+    expect(start.wait).toBe("Gate opens in30s");
+    expect(play(PAYLOAD.SETUP_MS - 1000).wait).toBe("Gate opens in1s");
+    expect(play(1000).wait).toBe("GO! Push the tub");
+    const later = play(600);
     // The window is wider than high here, so the path leads to the right.
     expect(later.me.x).toBeGreaterThan(start.me.x + 1);
     expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
-    expect(stage.scene.children).toContain(goal.group);
-    expect(goal.show.mock.lastCall![0]).toBe(fighters.update.mock.lastCall![0]);
+    for (const { group, show } of [gate, goal]) {
+      expect(stage.scene.children).toContain(group);
+      expect(show.mock.lastCall![0]).toBe(fighters.update.mock.lastCall![0]);
+    }
     expect(stage.scene.children).toContain(endings.group);
     expect(endings.update).toHaveBeenLastCalledWith(fighters.update.mock.lastCall![0], expect.closeTo(0.02));
     expect(document.querySelector(".pl-tag:not([hidden])")!.textContent).toContain("YOU");
     expect(controls.setSkillState).toHaveBeenLastCalledWith({ label: "Dash", cooldownFrac: 0, ready: true });
+    expect(play(600).wait).toBe("");
   });
 
   it("prepares everything for drawing before the first picture, also what shows up later", () => {
@@ -101,8 +107,8 @@ describe("the payload page", () => {
 
   it("has its signs behind the buttons, and the labels of the fighters behind the signs", () => {
     openPage().play(100);
-    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "center-text", "pl-result", "sound-controls pl-sound"]);
-    expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 0:30ROUND 1");
+    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "pl-result", "sound-controls pl-sound"]);
+    expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 1:00ROUND 1");
   });
 
   it.each([
@@ -181,7 +187,7 @@ describe("the payload page", () => {
     const { match } = play(100, 100);
     while (!["ride", "over"].includes(play(100, 100).match.phase));
     expect(awake()).toBeGreaterThan(others);
-    expect(layers()).toHaveLength(6);
+    expect(layers()).toHaveLength(5);
 
     menus[way].mockImplementation(() => {
       // Everything is quiet by the time the menu shows.
@@ -205,7 +211,7 @@ describe("the payload page", () => {
     // The time in the menus does not count.
     expect(again.match.round.timeMs).toBeLessThan(-29_000);
     expect(play(60).match.round.timeMs).toBeGreaterThan(-29_000);
-    expect(layers()).toHaveLength(6);
+    expect(layers()).toHaveLength(5);
     expect(document.querySelector<HTMLElement>(".pl-result")!.hidden).toBe(true);
     // What takes long is done only once.
     expect(renderer.compile).toHaveBeenCalledOnce();
@@ -218,6 +224,7 @@ describe("the payload page", () => {
       const { play } = openPage();
       expect(createStage).toHaveBeenLastCalledWith(expect.anything(), lessMotion);
       expect(createFighters).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), lessMotion);
+      expect(createGate).toHaveBeenLastCalledWith(lessMotion);
       expect(createEndings).toHaveBeenLastCalledWith(expect.anything(), lessMotion, expect.any(Function));
       const from = play(100).shot;
       while (play(100, 100).match.round.tubAt < 3);

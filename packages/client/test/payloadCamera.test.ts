@@ -11,6 +11,7 @@ import {
 } from "@splash-sumo/shared/src/payload";
 import { createView, mapPoints, type Shot, type View } from "../src/payload/camera";
 import { createFollow } from "../src/payload/follow";
+import { GATE_POSTS } from "../src/payload/gate";
 import { createSoloMatches, YOU } from "../src/payload/solo";
 
 const SCREENS = [
@@ -218,6 +219,42 @@ describe("the payload camera during a match", () => {
     expect(away(matchAt(18, -4))).toBeGreaterThan(close);
     // On the ride home, it goes along with the tub alone.
     expect(away(matchAt(10, -2, { phase: "ride", results: [stopped(1, 9), stopped(0, 10)] }))).toBe(away(matchAt(10, 10)));
+  });
+
+  it.each(SCREENS)("shows the whole gate to whoever waits behind it, and only to them, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const [width, height] = screen;
+    /** The tub has not moved yet. `playerAt` is where the player is on the path. */
+    const inSetup = (playerAt: number, pushing: 0 | 1, timeMs = -9000) => {
+      const match = matchAt(0, playerAt);
+      return createFollow(view, MARGINS, EDGES)({ ...match, round: { ...match.round, timeMs, pushing } }, FRAME);
+    };
+    for (const playerAt of [-4, -3.05]) {
+      const camera = cameraAt(view, inSetup(playerAt, 0));
+      for (const post of GATE_POSTS) {
+        const { x, y } = onScreen(post, camera, width, height);
+        expect(Math.min(x - MARGINS.left, width - MARGINS.right - x)).toBeGreaterThan(-0.01);
+        expect(Math.min(y - MARGINS.top, height - MARGINS.bottom - y)).toBeGreaterThan(-0.01);
+      }
+    }
+    // After GO!, and for the guards, the tub is in the middle again. A wide screen has room for both.
+    if (height > width) expect(inSetup(-4, 0, 0)).not.toEqual(inSetup(-4, 0));
+    expect(inSetup(1.8, 1)).toEqual(inSetup(1.8, 1, 0));
+  });
+
+  it.each(SCREENS)("has other margins in the set-up, as there are more signs then, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const [width, height] = screen;
+    const more = { ...MARGINS, top: MARGINS.top + 60 };
+    const headAt = (timeMs: number) => {
+      const match = matchAt(0, 20); // a guard who has walked to the finish
+      const camera = cameraAt(view, createFollow(view, MARGINS, EDGES, more)({ ...match, round: { ...match.round, timeMs, pushing: 1 } }, FRAME));
+      const { x, z } = pathPoint(20);
+      return onScreen(new THREE.Vector3(x, 1.6, z), camera, width, height).y;
+    };
+    expect(headAt(-9000)).toBeGreaterThan(more.top - 0.01);
+    expect(headAt(0)).toBeGreaterThan(MARGINS.top - 0.01);
+    if (height > width) expect(headAt(0)).toBeLessThan(more.top);
   });
 
   it.each(SCREENS)("slides to the drain when the tub did not get home, on a screen of %i x %i", (...screen) => {
