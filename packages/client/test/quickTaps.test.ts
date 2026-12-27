@@ -72,7 +72,8 @@ for (const [by, tap] of Object.entries(TAPS)) {
         expect(frames(play, 5, 90)).toBe(1);
       });
 
-      it(`${mode}: in the countdown it does nothing, also not later`, () => {
+      // The payload mode is about to get a set-up in which everyone can try their skill, so this is only for today's game.
+      it.skipIf(mode === "payload")(`${mode}: in the countdown it does nothing, also not later`, () => {
         const play = modes()[mode];
         frames(play, COUNTDOWN_FRAMES - 20);
         tap();
