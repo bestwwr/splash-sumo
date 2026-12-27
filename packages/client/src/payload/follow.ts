@@ -4,7 +4,7 @@
  * behind the gate sees all of it. After a round in which the tub did not get home, it shows the drain too.
  */
 import * as THREE from "three";
-import { isSetup, PAYLOAD, pathPoint, returnPlace, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { isProtected, isSetup, PAYLOAD, pathPoint, returnPlace, type PayloadMatch } from "@splash-sumo/shared/src/payload";
 import type { Margins, Shot, View } from "./camera";
 import { endingOf } from "./endings";
 import { GATE_POSTS } from "./gate";
@@ -50,7 +50,8 @@ export function createFollow(view: View, margins: Margins, edges: Margins, inSet
     const needed = around(tub, TUB_SIZE);
     if (phase === "round") {
       wanted.push(...you);
-      if (me.alive && me.fallingMs < 0) needed.push(...around(me, YOUR_SIZE));
+      // Who has just come back is safe for a second. If it is not at the place it went to, it slides there instead of jumping.
+      if (me.alive && me.fallingMs < 0 && !isProtected(me, round.timeMs)) needed.push(...around(me, YOUR_SIZE));
       if (isSetup(round) && me.team === round.pushing) wanted.push(...GATE_POSTS);
     }
     if (held) wanted.push(...around(pathPoint(PAYLOAD.PATH_LENGTH), DRAIN_ROOM));

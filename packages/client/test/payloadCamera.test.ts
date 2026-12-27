@@ -6,6 +6,7 @@ import {
   PAYLOAD,
   PayloadBot,
   returnPlace,
+  rowAcross,
   type PayloadMatch,
   type RoundResult,
 } from "@splash-sumo/shared/src/payload";
@@ -202,6 +203,38 @@ describe("the payload camera during a match", () => {
     me.alive = false;
     for (let ms = 0; ms < PAYLOAD.OUT_MS; ms += FRAME * 1000) shot = shoot(match, FRAME);
     expect(inside(returnPlace(match.round, me), cameraAt(view, shot), screen, MARGINS)).toBeGreaterThan(0);
+  });
+
+  it.each(SCREENS)("slides to the player who comes back at the other side than it went to, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const [, RIGHT, LEFT] = [0, 1, 2];
+    for (const [tubAt, from, to] of [[3, RIGHT, LEFT], [7, LEFT, RIGHT], [12, LEFT, RIGHT]] as const) {
+      const shoot = createFollow(view, MARGINS, EDGES);
+      const match = matchAt(tubAt, tubAt);
+      const { round } = match;
+      const me = round.players.find((p) => p.id === YOU)!;
+      const places = rowAcross(tubAt - PAYLOAD.PUSHERS_RETURN, "ahead");
+      // Two rivals leave only one side free, and go away when it is too late for the camera.
+      const rivals = round.players.filter((p) => p.team !== me.team);
+      places.filter((_, i) => i !== from).forEach(({ x, z }, i) => Object.assign(rivals[i]!, { x, z }));
+      me.alive = false;
+      expect(returnPlace(round, me)).toMatchObject({ x: places[from]!.x, z: places[from]!.z });
+      for (let ms = 0; ms < PAYLOAD.OUT_MS; ms += FRAME * 1000) shoot(match, FRAME);
+
+      let last = cameraAt(view, shoot(match, 0)).position;
+      let fastest = 0;
+      const { x, z } = places[to]!;
+      Object.assign(me, { alive: true, x, z, protectedUntilMs: round.timeMs + PAYLOAD.PROTECTED_MS });
+      for (let ms = 0; ms < 2 * PAYLOAD.PROTECTED_MS; ms += FRAME * 1000) {
+        round.timeMs += FRAME * 1000;
+        const camera = cameraAt(view, shoot(match, FRAME));
+        fastest = Math.max(fastest, camera.position.distanceTo(last) / FRAME);
+        last = camera.position;
+        // By the time the player is no longer safe, they are well inside the picture.
+        if (round.timeMs >= me.protectedUntilMs) expect(inside(me, camera, screen, MARGINS)).toBeGreaterThan(0);
+      }
+      expect(fastest).toBeLessThan(7); // meters a second
+    }
   });
 
   it.each(SCREENS)("shows both at once, however strong a shove was, on a screen of %i x %i", (...screen) => {
