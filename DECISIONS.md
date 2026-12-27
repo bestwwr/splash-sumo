@@ -49,7 +49,7 @@ Decisions made while building, per SPEC §0. Spec-level decision records (D1–D
 - Every `BOT_THINK_MS` (100 ms) a bot scores 16 directions + "stand still" and picks the best after adding uniform noise `[0, BOT_NOISE)`. The decision is queued and takes effect `BOT_REACTION_MS` later (600 / 300 / 120 ms); each tick the bot outputs the active decision. Skill presses (and spirit rock throws) are one-tick rising edges.
 - Score = floor safety on the predicted path (7 samples over 0.8 s using the real steering model incl. current knockback; once a sample loses support the rest of the path counts as fallen) + distance from the edge (capped) − distance from the safe-floor centroid + pressure (aim for the spot behind an opponent who is near an edge, so the shove pushes them into it; Medium and Hard pull harder toward one with slippery feet) + chase − threats (slam wind-up ring — a path through the rooted elephant counts as blocked — dash line, eruption circles in phase 1, incoming rocks).
 - "Edge" is derived from the tiles, not the arena radius: distance to the nearest missing neighbor cell, SINKING/GONE tile, or warned tile that sinks within the bot's `warnSenseMs`. A larger `warnSenseMs` makes a bot both avoid warnings earlier and treat opponents near warning tiles as "near the edge" (Hard's baiting onto warning tiles).
-- Skills: Easy uses sloppy triggers at 8% per think; Medium uses "opponent in range" (current positions) at 50%; Hard times them and leads targets (slam only when a target is near an edge or two are in range and its own tile stays solid through the wind-up; dash only to push a near-edge target toward its hole, or to jump a sinking tile; shell against chargers, wind-ups, dashes, eruption circles and rocks, and only on floor that lasts the shell).
+- Skills: Easy uses sloppy triggers at 8% per think (it slams only when nobody in range stands near an edge); Medium uses "opponent in range" (current positions) at 50%; Hard times them and leads targets (dash only to push a near-edge target toward its hole, or to jump a sinking tile; shell against chargers, wind-ups, dashes, eruption circles and rocks, and only on floor that lasts the shell). Medium and Hard slam only when a target is near an edge or two are in range, and their own tile stays solid through the wind-up (D-SQP-6).
 - Dead bots play their ember spirit: aim at the living player in range who is nearest the edge, throw when the rock is ready.
 - **Dodge range (real 400 ms slam wind-up):** a settled Hard bot (own skill on cooldown) escapes on every seed (60/60) from **≥ 1.7 m** for Elephant and Turtle and **≥ 1.8 m** for all three fighters (Monkey: 60/60 at 1.6 m, 58/60 at 1.7 m). Below that it is physics: after the 120 ms reaction plus up to 67 ms of think wait, a 4.5 m/s fighter covers only ≈ 0.42 m before impact. Escape rates by start distance (60 seeds): Elephant/Turtle 1.4 m 0, 1.5 m 16, 1.6 m 45, 1.7 m 60; Monkey 1.4 m 45, 1.5 m 45, 1.6 m 60. `test/bots.test.ts` checks 1.8 m for all fighters with the real wind-up; a second test holds a dummy wind-up at 1 s from 1 m to check the dodge logic itself. Turtles normally shell instead.
 - Hard judges threat timings net of its own reaction delay (`threatLead` 1: it has `impact − reaction` to get clear). Easy and Medium don't (0).
@@ -138,6 +138,44 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
 
 - **Still open:** how it feels to be sprayed and shoved, and how real players compare with the stand-ins.
 - **Check:** `pnpm --filter @splash-sumo/shared sim` fails if she passes the best of the others among bots (`pardonMe.sim.test.ts`), or if a strong Miss Hush passes a strong Ember Dash on Medium or Hard (`pardonMeStrong.sim.test.ts`).
+
+### D-SQP-6 · Ground Slam: twice the push (2026-12-26)
+- **Request (PO, 2026-12-26):** Magma Tank's skill looks as if it had no power. It had little, too: a slam carried a standing rival less far than an ordinary shove, and bots won no more often with it than without.
+- **Goal (PM):** it is worth about 5 points of his win share or more on Medium and Hard, and a hit near the edge usually sends a rival out. He does not become the top fighter where he is not, and he does not rise on Easy.
+- **Chosen:** `SLAM_KNOCK_SPEED` 4.5 → **9**. The 0.4 s warning, the 2.0 m reach and the 8 s wait stay, so it can be dodged as before.
+- **How far a hit carries a standing rival** (in brackets: one who runs against it). It is the same at 0.6 m and at 1.8 m from the middle:
+
+  | Hit | Magma Tank | Ember Dash | Iron Gramp | Miss Hush |
+  |---|---|---|---|---|
+  | Slam before | 1.5 (1.0) m | 1.5 (1.0) m | 1.1 (0.7) m | 1.5 (1.0) m |
+  | **Slam now** | **3.7 (2.7) m** | **3.4 (2.5) m** | **2.6 (1.9) m** | **3.5 (2.5) m** |
+  | Magma Tank's shove at full speed | 1.9 (1.3) m | 1.7 (1.1) m | 1.4 (1.0) m | 1.7 (1.1) m |
+  | Ember Dash's dash | 5.2 (3.9) m | 5.0 (3.6) m | 4.4 (3.2) m | 5.1 (3.7) m |
+
+- **Near the edge:** with 1 to 2 m of floor behind them, 75 to 92% of the rivals he hits fall within 2 s. It was 26 to 38%.
+- **Bots:** Medium now waits for a rival near an edge or for two in range, as Hard does. With the old rule it slammed at anyone in range, and the stronger push changed little. Easy spares a rival near an edge, or he would have risen there.
+- **Evidence, bots:** four bots of one level, the three fighters of today (they take turns to be in a match twice), 2,400 matches per cell with seeds that were not used for choosing. Shares are Magma Tank / Ember Dash / Iron Gramp. A difference is about 1.4 points off by chance.
+
+  | Bots | He never slams | He slams | Worth |
+  |---|---|---|---|
+  | Easy | 47.1 / 11.5 / 41.4% | 45.6 / 12.2 / 42.3% | -1.5 |
+  | Medium | 35.3 / 14.8 / 49.9% | 39.5 / 16.4 / 44.1% | **+4.2** |
+  | Hard | 23.7 / 42.5 / 33.8% | 32.5 / 37.6 / 30.0% | **+8.8** |
+
+  Before, in 800 matches per cell: -0.5, -2.2 and +3.8. A push of 9.5 made him the top fighter on Hard. All runs together (4,000 matches) give Medium +4.0: a little under the goal, and it stays there.
+- **Tried for more on Medium:** bots who slam only at a rival with the hole behind them. No better (38.9% in 1,600 matches). A shorter wait was not tried: on Medium a very good Magma Tank is ahead of a very good Ember Dash already.
+- **Evidence, a very good player:** a stand-in who slams only at a close rival with a hole behind them and never misses, against three bots, next to an equally eager Ember Dash. No person hits every time, so this is the upper limit. Share of the decided matches, 600 to 800 per cell:
+
+  | Bots | Strong Magma Tank | Strong Ember Dash |
+  |---|---|---|
+  | Easy | 79.8% | 69.6% |
+  | Medium | 55.4% | 50.9% |
+  | Hard | 33.8% | 48.9% |
+
+- **Payload mode:** it has its own push of **6** (`payload/config.ts`). With 9 the tub got home in 54.7% of the rounds, above the limit of 54% (D-PL-7). With 6 it is 47.5%.
+- **Still open:** how it feels to hit and to be hit. With Miss Hush in the matches, Magma Tank and Iron Gramp are level on Medium (37.1 and 36.6%), so look again before she can be chosen.
+- **Fallback if it is too strong:** `SLAM_KNOCK_SPEED` 7.5, and nothing else.
+- **Check:** `pnpm --filter @splash-sumo/shared sim` fails if the skill wins him nothing on Medium or little on Hard, if he becomes the top fighter there, or if a strong Magma Tank passes a strong Ember Dash on Hard (`groundSlam.sim.test.ts`).
 
 ## Online multiplayer
 
@@ -277,8 +315,9 @@ A second mode, three against three, built in small steps next to today's game.
 - **Same on every device:** the line is made without `Math.sin`, which rounds differently on each kind of processor (see D-PL-1).
 - **Cost if wrong:** a longer path means a new drawing. The map tests say what no longer fits.
 
-### D-PL-3: teams need one change in shared code
+### D-PL-3: teams need two small changes in shared code
 - **The change:** `updateSkills` can be told who may hit whom. Today's game does not tell it anything, so there everyone can still hit everyone.
+- **Ground Slam:** `updateSkills` can also be told how hard it pushes. This mode has its own, weaker push (D-SQP-6).
 - **Shoves needed no change:** the payload mode goes through the pairs of fighters itself. Rivals get today's shove. Teammates only make room for each other, half the way each.
 - **Fighters in this mode:** they are listed in `payload/config.ts`. A new fighter in today's game does not appear in this mode by itself.
 - **Clock:** this mode counts whole milliseconds. Today's clock counts thirds of a millisecond, and with those a wait of 3 seconds ends one tick late now and then.
@@ -310,7 +349,7 @@ A second mode, three against three, built in small steps next to today's game.
 - **A bot that makes no difference at the tub** stays close to it and shoves 1.5 times harder. When it kept away until it was needed, its team lost 58 of 100 matches.
 - **Room for the player:** teammates take the other side of the tub, so they touch the player for about 31% of the player's time there instead of 43%. At equal levels, that costs their team about 5 of 100 matches. The ladder makes up for it.
 - **Ladder:** after every match, one bot changes by one level. The levels are far apart (three medium bots beat three easy ones every time), so more than that at once would be a jump.
-- **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). The tub got home in 45% of the first rounds, it stood still for 18 seconds or longer in 4% of them, and the team that began won 49%.
+- **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). The tub got home in 47.5% of the first rounds, it stood still for 18 seconds or longer in 2% of them, and the team that began won 50% (with this mode's own Ground Slam push, D-SQP-6).
 - **Only first rounds count for that:** a second round stops as soon as it is decided, often long before its tub could get home.
 - **Cost if wrong:** small. All numbers are in `payload/config.ts`. But bots are no people: what is fair and fun for real players is only known after they have tried it.
 

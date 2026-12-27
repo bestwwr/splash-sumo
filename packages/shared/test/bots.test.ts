@@ -245,6 +245,33 @@ describe("BotController", () => {
     }
   });
 
+  it("Ground Slam: Easy spares a rival near the edge, Medium and Hard wait for one or for two in range", () => {
+    /** Does Magma Tank slam within 4 s? He and his rivals are held in place. */
+    const slams = (d: BotDifficulty, seed: number, tankX: number, rivals: [x: number, z: number][]) => {
+      const at: [x: number, z: number][] = [[tankX, 0], ...rivals];
+      let s = createMatch(seed, at.map((_, i) => ({ id: `p${i}`, nickname: `${i}`, character: "elephant", isBot: i === 0 })));
+      const hold = () => at.forEach(([x, z], i) => place(s, `p${i}`, x, z));
+      hold();
+      const bot = new BotController("p0", d, seed);
+      for (let i = 1; i <= 4 * CONFIG.TICK_HZ; i++) {
+        const input = bot.input(s, i);
+        if (input.skill) return true;
+        s = step(s, { p0: input }).state;
+        hold();
+      }
+      return false;
+    };
+    const SEEDS = [1, 2, 3, 4, 5, 6];
+    const often = (d: BotDifficulty, tankX: number, rivals: [x: number, z: number][]) => SEEDS.filter((seed) => slams(d, seed, tankX, rivals)).length;
+    const MIDDLE: [number, number] = [0.6, 0];
+    for (const d of DIFFS) {
+      const isEasy = d === "easy";
+      expect(often(d, 4.4, [[5.5, 0]]), `${d}, at the edge`).toBe(isEasy ? 0 : SEEDS.length);
+      expect(often(d, -0.7, [MIDDLE]) > 0, `${d}, in the middle`).toBe(isEasy);
+      expect(often(d, -0.7, [MIDDLE, [-0.7, 1.4]]) > 0, `${d}, two in the middle`).toBe(true);
+    }
+  });
+
   it("reaction delay: a hard bot reacts to a new threat ≥ 120 ms and < 300 ms after it appears", () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       let s = duel("monkey");

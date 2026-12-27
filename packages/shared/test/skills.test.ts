@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { resolveCollision } from "../src/physics";
+import type { FighterId } from "../src/characters";
 import { createMatch, step } from "../src/simulation";
 import { EliminationCause, SkillPhase, TileState, type Inputs, type MatchState, type PlayerInput, type SimEvent } from "../src/types";
 import { makePlayer } from "./helpers";
@@ -42,6 +43,40 @@ describe("elephant slam", () => {
     expect(s.players[1]!.vx).toBeGreaterThan(2);
     expect(s.players[2]!.vx).toBe(0);
     expect(s.players[0]!.skillPhase).toBe(SkillPhase.NONE);
+  });
+
+  it("throws a rival much further than running into them does, but not as far as a dash hit", () => {
+    const TANK_X = -3;
+    /** How far a hit carries a rival who stands `at` meters from Magma Tank. */
+    const thrown = (character: FighterId, at: number) => {
+      const scene = arena(makePlayer("e", TANK_X, 0), makePlayer("rival", TANK_X + at, 0, { slot: 1, character }));
+      return run(scene, 2 * CONFIG.TICK_HZ, { e: press() }).s.players[1]!.x - TANK_X - at;
+    };
+    /** The same when `a` runs or dashes into them at this speed. */
+    const bumped = (character: FighterId, by: Partial<ReturnType<typeof makePlayer>>) => {
+      const scene = arena(makePlayer("a", TANK_X, 0, by), makePlayer("rival", TANK_X + 0.85, 0, { slot: 1, character }));
+      return run(scene, 2 * CONFIG.TICK_HZ, {}).s.players[1]!.x - TANK_X - 0.85;
+    };
+    const dash = { character: "monkey", skillPhase: SkillPhase.ACTIVE, skillPhaseMs: 200, dashDirX: 1 } as const;
+    for (const character of ["elephant", "monkey", "turtle", "skunk"] satisfies FighterId[]) {
+      const slammed = thrown(character, 0.95);
+      expect(thrown(character, 1.8), character).toBeCloseTo(slammed, 9); // the whole reach is just as strong
+      expect(slammed, character).toBeGreaterThan(1.5 * bumped(character, { vx: 4.5 }));
+      expect(slammed, character).toBeLessThan(bumped(character, dash));
+    }
+  });
+
+  it("sends a rival out who has 1 meter of floor behind them, even when they run back", () => {
+    const rim = 6.6; // where the floor ends in this direction
+    for (const character of ["elephant", "monkey", "turtle", "skunk"] satisfies FighterId[]) {
+      const scene = arena(makePlayer("e", rim - 2.5, 0), makePlayer("rival", rim - 1, 0, { slot: 1, character }));
+      const { events } = run(scene, 2 * CONFIG.TICK_HZ, (i) => ({
+        e: press(),
+        rival: press({ skill: false, dirX: i > WINDUP_TICKS + 4 ? -1 : 0 }),
+      }));
+      expect(events.find((e) => e.type === "slamImpact"), character).toMatchObject({ hitIds: ["rival"] });
+      expect(events.find((e) => e.type === "fall"), character).toMatchObject({ playerId: "rival" });
+    }
   });
 
   it("does not hit someone who is already falling", () => {

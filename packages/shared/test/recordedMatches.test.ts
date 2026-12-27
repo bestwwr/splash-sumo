@@ -55,9 +55,12 @@ interface Recording {
   bots?: BotDifficulty;
 }
 
-/** Of the first twelve seeds of each kind, these together noticed the most small changes to the rules. */
+/**
+ * Of the first twelve seeds of each kind, these together noticed the most small changes to the rules.
+ * (solo-easy is another seed since the stronger Ground Slam, so that together they still show everything.)
+ */
 const MATCHES: Record<string, Recording> = {
-  "solo-easy": { seed: 1, people: 1, bots: "easy" },
+  "solo-easy": { seed: 2, people: 1, bots: "easy" },
   "solo-medium": { seed: 9, people: 1, bots: "medium" },
   "solo-hard": { seed: 9, people: 1, bots: "hard" },
   "two-people": { seed: 5, people: 2, bots: "medium" },

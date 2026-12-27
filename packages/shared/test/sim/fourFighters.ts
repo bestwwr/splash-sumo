@@ -1,8 +1,9 @@
-/** Seeded 4-player matches with one of each fighter, for the sims that compare how often each of them wins. */
+/** Seeded 4-player matches with every fighter in them, for the sims that compare how often each of them wins. */
 import { BotController } from "../../src/bots/bot";
 import { arenaView, floorSafety, predict } from "../../src/bots/scoring";
-import type { FighterId } from "../../src/characters";
+import { enduranceMult, powerMult, type FighterId } from "../../src/characters";
 import { CONFIG } from "../../src/config";
+import { applyRadialImpulse } from "../../src/physics";
 import { createMatch, step } from "../../src/simulation";
 import { isShelled } from "../../src/skills";
 import { SkillPhase, type BotDifficulty, type Inputs, type MatchState, type Player, type PlayerInput } from "../../src/types";
@@ -15,12 +16,16 @@ const DASH_SPEED = CONFIG.DASH_DISTANCE / (CONFIG.DASH_DURATION_MS / 1000);
 /** Center to center when two fighters touch, plus a little. */
 const TOUCH = 0.9;
 
-type StrongFighter = "skunk" | "monkey";
+/** Ground Slam, in very good hands: only at a rival this close, with a hole within this many meters behind them. */
+const SLAM_CLOSE = 1.3;
+const SLAM_FLOOR_BEHIND = 3.5;
+
+type StrongFighter = "skunk" | "monkey" | "elephant";
 const standing = (p: Player) => p.alive && p.fallingMs < 0;
 
 /**
  * A stand-in for a very good player. It moves like a bot, but uses its skill the moment a rival is within reach
- * and then runs straight at that rival. Pardon Me also never misses (see `playFourFighters`).
+ * and then runs straight at that rival. Pardon Me and Ground Slam also never miss (see `playFourFighters`).
  */
 class StrongPlayer {
   target: string | null = null;
@@ -72,6 +77,25 @@ class StrongPlayer {
       return slipping ? charge(slipping, Math.min(0.4, slipping.dist / RUN) * 0.7) : out;
     }
 
+    if (this.fighter === "elephant") {
+      const rival = nearest(() => true);
+      if (ready && rival && floorSafety(view, me.x, me.z, CONFIG.SLAM_WINDUP_MS + 500) > 0.5) {
+        const holeBehind = (o: Player) => {
+          const { dirX, dirZ } = toward(o, 0);
+          for (let m = 0; m < SLAM_FLOOR_BEHIND; m += 0.1) if (floorSafety(view, o.x + dirX * m, o.z + dirZ * m, 0) < 0) return true;
+          return false;
+        };
+        const victim = nearest((o) => Math.hypot(o.x - me.x, o.z - me.z) <= SLAM_CLOSE && holeBehind(o));
+        if (victim) {
+          this.target = victim.o.id;
+          this.chargeUntilMs = s.timeMs + CONFIG.SLAM_WINDUP_MS + 1000;
+          return { ...out, skill: true };
+        }
+      }
+      const isAfter = rival && ((ready && rival.dist < 4) || s.timeMs <= this.chargeUntilMs);
+      return isAfter ? charge(rival, Math.min(0.4, rival.dist / RUN) * 0.7) : out;
+    }
+
     const rival = nearest(() => true);
     if (!rival) return out;
     const lead = rival.dist / DASH_SPEED;
@@ -85,37 +109,57 @@ class StrongPlayer {
   }
 }
 
+interface Players {
+  /** Plays like a very good player. */
+  strong?: StrongFighter;
+  /** Never uses its skill. */
+  resting?: FighterId;
+  /** Who takes part. With three, they take turns to be in a match twice, but never the strong one. */
+  cast?: readonly FighterId[];
+}
+
 /**
  * Every fighter gets every spawn slot equally often, and everyone plays as a bot of `level`, except the `strong`
  * one. Returns each fighter's share of the matches that had a winner, and how often Pardon Me was used and hit.
  */
-export function playFourFighters(level: BotDifficulty, matches: number, seedBase: number, strong?: StrongFighter) {
+export function playFourFighters(level: BotDifficulty, matches: number, seedBase: number, { strong, resting, cast = FIGHTERS }: Players = {}) {
+  const twice = cast.length < 4 ? cast.filter((f) => f !== strong) : [];
   const wins: Record<FighterId, number> = { skunk: 0, elephant: 0, monkey: 0, turtle: 0 };
   let sprays = 0;
   let hits = 0;
   for (let k = 1; k <= matches; k++) {
     const seed = seedBase + k;
-    const seats = FIGHTERS.map((_, i) => FIGHTERS[(i + k) % 4]!);
+    const four = twice.length > 0 ? [...cast, twice[Math.floor(k / 8) % twice.length]!] : cast;
+    const seats = four.map((_, i) => four[(i + k) % 4]!);
     if (k % 8 >= 4) seats.reverse(); // the neighbors change sides too
     let s = createMatch(seed, seats.map((character, i) => ({ id: `p${i}`, nickname: `Bot ${i}`, character, isBot: true })));
     const players = seats.map((fighter, i) => {
       const botSeed = seed * 1013 + i * 17 + 1;
       return fighter === strong ? new StrongPlayer(`p${i}`, strong, level, botSeed) : new BotController(`p${i}`, level, botSeed);
     });
-    const hush = players.find((p) => p instanceof StrongPlayer && strong === "skunk") as StrongPlayer | undefined;
+    const star = players.find((p) => p instanceof StrongPlayer) as StrongPlayer | undefined;
     for (let seq = 1; !s.result && s.timeMs < MAX_MS; seq++) {
       const inputs: Inputs = {};
       for (const p of players) inputs[p.playerId] = p.input(s, seq);
+      for (const p of s.players) if (p.alive && p.character === resting) inputs[p.id] = { ...inputs[p.id]!, skill: false };
       const { state, events } = step(s, inputs);
       s = state;
       for (const e of events) {
-        if (e.type !== "sprayImpact") continue;
-        sprays++;
-        hits += e.hitIds.length;
-        const missed = hush && e.hitIds.length === 0 ? s.players.find((p) => p.id === hush.target) : undefined;
-        if (missed && standing(missed)) {
+        if (e.type !== "sprayImpact" && e.type !== "slamImpact") continue;
+        const isSpray = e.type === "sprayImpact";
+        if (isSpray) {
+          sprays++;
+          hits += e.hitIds.length;
+        }
+        if (e.playerId !== star?.playerId || e.hitIds.length > 0) continue;
+        const missed = s.players.find((p) => p.id === star.target);
+        if (!missed || !standing(missed)) continue;
+        if (isSpray) {
           missed.slipMs = CONFIG.SLIP_MS;
           hits++;
+        } else if (!isShelled(missed)) {
+          const speed = (CONFIG.SLAM_KNOCK_SPEED * powerMult("elephant")) / enduranceMult(missed.character);
+          applyRadialImpulse(missed, e.x, e.z, speed, CONFIG.HIT_STUN_MS, e.playerId, s.timeMs);
         }
       }
     }
@@ -125,7 +169,7 @@ export function playFourFighters(level: BotDifficulty, matches: number, seedBase
   const decided = FIGHTERS.reduce((n, f) => n + wins[f], 0);
   const share = (f: FighterId) => wins[f] / decided;
   const text =
-    `${FIGHTERS.map((f) => `${f} ${(share(f) * 100).toFixed(1)}%`).join(", ")}; draws ${matches - decided}; ` +
-    `${(sprays / matches).toFixed(1)} sprays per match, ${((hits / sprays) * 100).toFixed(0)} rivals hit per 100`;
+    `${cast.map((f) => `${f} ${(share(f) * 100).toFixed(1)}%`).join(", ")}; draws ${matches - decided}; ` +
+    (sprays > 0 ? `${(sprays / matches).toFixed(1)} sprays per match, ${((hits / sprays) * 100).toFixed(0)} rivals hit per 100` : "no sprays");
   return { share, hits, text };
 }

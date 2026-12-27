@@ -153,12 +153,11 @@ export class BotController {
           inRange++;
           if (edgeInfo(view, op.x, op.z).dist < this.weights.edgeCap) nearEdge++;
         }
+        // The slam hits hard. Easy spares a rival who stands near an edge, the others wait for one (or for two in range).
         const ok =
           smart === 0
-            ? inRange > 0
-            : smart === 1
-              ? inRange > 0
-              : (nearEdge > 0 || inRange >= 2) && floorSafety(view, me.x, me.z, t * 1000) > K.SAFE_FLOOR;
+            ? inRange > 0 && nearEdge === 0
+            : (nearEdge > 0 || inRange >= 2) && floorSafety(view, me.x, me.z, t * 1000) > K.SAFE_FLOOR;
         if (ok) want = { dirX: moveX, dirZ: moveZ };
         break;
       }
