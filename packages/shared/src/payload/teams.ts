@@ -55,9 +55,9 @@ export function isProtected(p: PayloadPlayer, nowMs: number): boolean {
   return nowMs < p.protectedUntilMs;
 }
 
-/** Only rivals can shove and hit each other, and nobody who has just come back. */
+/** Only rivals can shove and hit each other, but not in the set-up, and nobody who has just come back. */
 export function canHit(a: PayloadPlayer, b: PayloadPlayer, nowMs: number): boolean {
-  return a.team !== b.team && !isProtected(a, nowMs) && !isProtected(b, nowMs);
+  return a.team !== b.team && nowMs >= 0 && !isProtected(a, nowMs) && !isProtected(b, nowMs);
 }
 
 /** All fighters who touch: rivals shove each other as in today's game, the others only make room. */

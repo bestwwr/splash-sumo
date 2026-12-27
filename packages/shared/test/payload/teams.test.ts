@@ -15,12 +15,12 @@ function fighter(id: string, team: Team, x: number, z: number, opts: Parameters<
 
 describe("the teams", () => {
   const picks = SEEDS.flatMap((seed) =>
-    PAYLOAD.FIGHTERS.map((character) => ({ character, setups: pickPayloadTeams(seed, { id: "you", nickname: "Best", character }) })),
+    PAYLOAD.FIGHTERS.map((character) => ({ character, setups: pickPayloadTeams(seed, { id: "you", nickname: "Player", character }) })),
   );
 
   it("the player keeps their fighter and gets two bots, against three bots", () => {
     for (const { character, setups } of picks) {
-      expect(setups[0]).toEqual({ id: "you", nickname: "Best", character, isBot: false, team: 0 });
+      expect(setups[0]).toEqual({ id: "you", nickname: "Player", character, isBot: false, team: 0 });
       expect(setups.slice(1).every((s) => s.isBot)).toBe(true);
       expect(setups.map((s) => s.team)).toEqual([0, 1, 0, 1, 0, 1]);
     }
@@ -38,7 +38,7 @@ describe("the teams", () => {
   });
 
   it("the bots change places from match to match, and are the same for the same seed", () => {
-    const you = { id: "you", nickname: "Best", character: "monkey" } as const;
+    const you = { id: "you", nickname: "Player", character: "monkey" } as const;
     const order = (team: Team) => new Set(SEEDS.map((seed) => pickPayloadTeams(seed, you).filter((s) => s.team === team).map((s) => s.character).join()));
     expect(order(0).size).toBe(2);
     expect(order(1).size).toBe(6);

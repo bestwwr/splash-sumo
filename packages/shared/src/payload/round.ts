@@ -12,12 +12,14 @@ import { updateSkills } from "../skills";
 import type { Inputs, SimEvent } from "../types";
 import { PAYLOAD } from "./config";
 import { updatePayloadFloor, type PayloadFloor } from "./floor";
-import { createPayloadTiles, pathPoint, rowAcross } from "./map";
+import { createPayloadTiles, pathPoint } from "./map";
 import { updateFalls, type PayloadEvent } from "./returns";
+import { closeGate, startRow } from "./setup";
 import { canHit, isProtected, resolveContacts, type PayloadPlayer, type PayloadSetup, type Team } from "./teams";
 import { rollTub, updateTub } from "./tub";
 
 export interface PayloadRound extends PayloadFloor {
+  /** Both are below 0 in the set-up. */
   tick: number;
   timeMs: number;
   players: PayloadPlayer[];
@@ -29,19 +31,19 @@ export interface PayloadRound extends PayloadFloor {
   tubSpeed: number;
 }
 
-/** Everyone at their start line, the tub at the start, and the floor whole. Three fighters in each team. */
+/** The set-up begins: everyone at their start line, the tub at the start, and the floor whole. Three fighters in each team. */
 export function createPayloadRound(seed: number, setups: PayloadSetup[], pushing: Team): PayloadRound {
-  const pushers = rowAcross(PAYLOAD.PUSHERS_START, "ahead");
-  const defenders = rowAcross(PAYLOAD.DEFENDERS_START, "back");
+  const [pushers, defenders] = [startRow(true), startRow(false)];
+  const timeMs = -PAYLOAD.SETUP_MS;
   // Fighters begin as in today's game. Only their places are different.
   const players = createMatch(seed, setups).players.map((p, i) => {
     const { team } = setups[i]!;
-    return { ...p, ...(team === pushing ? pushers : defenders).shift()!, team, protectedUntilMs: 0 };
+    return { ...p, ...(team === pushing ? pushers : defenders).shift()!, team, protectedUntilMs: timeMs };
   });
   return {
     rng: seed >>> 0,
-    tick: 0,
-    timeMs: 0,
+    tick: (timeMs * CONFIG.TICK_HZ) / 1000,
+    timeMs,
     players,
     tiles: createPayloadTiles(),
     nextCrackAtMs: PAYLOAD.CRACK_FIRST_MS,
@@ -86,6 +88,7 @@ function advance(
     if (p.alive) applyMovement(p, inputs[p.id], CONFIG.TICK_MS);
   }
   events.push(...resolveContacts(state.players, now));
+  closeGate(state, start.players);
   updatePayloadFloor(state, pathPoint(state.tubAt), state.players, now);
   const falls = updateFalls(state);
   moveTub(state, start.players);

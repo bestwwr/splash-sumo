@@ -34,8 +34,6 @@ export interface SoloMatches {
   advance(frameMs: number, input: InputState): Moment[];
   /** The match as it looks now, somewhere between the last two ticks. */
   frame(): PayloadMatch;
-  /** Before each round. */
-  countdown(): number | "GO!" | null;
   /** One good line about each fighter in this match, by id. */
   highlights(): Map<string, string>;
   /** The next match, as soon as this one is won: the bots get better or worse, and the other team pushes first. */
@@ -57,8 +55,6 @@ export function createSoloMatches(player: () => Me, pickSeed: () => number): Sol
 
   let match = newMatch(0); // in the first match, the player's team pushes first
   let before = match;
-  /** Below 0 in the countdown (ms). */
-  let sinceGo = -CONFIG.SOLO_COUNTDOWN_MS;
   let sinceEnd = 0;
   /** Time that is not played yet, because it is shorter than a tick (ms). */
   let rest = 0;
@@ -73,7 +69,6 @@ export function createSoloMatches(player: () => Me, pickSeed: () => number): Sol
 
   function begin(next: PayloadMatch): void {
     before = match = next;
-    sinceGo = -CONFIG.SOLO_COUNTDOWN_MS;
     sinceEnd = 0;
     rest = 0;
   }
@@ -91,8 +86,6 @@ export function createSoloMatches(player: () => Me, pickSeed: () => number): Sol
 
   return {
     advance(frameMs, input) {
-      sinceGo += frameMs;
-      if (sinceGo < 0) return [];
       if (match.phase === "break") {
         sinceEnd += frameMs;
         if (sinceEnd >= PAUSE_MS) {
@@ -110,10 +103,6 @@ export function createSoloMatches(player: () => Me, pickSeed: () => number): Sol
       return moments;
     },
     frame: () => between(before, match, rest / CONFIG.TICK_MS),
-    countdown() {
-      if (sinceGo < 0) return Math.ceil(-sinceGo / 1000);
-      return sinceGo < CONFIG.GO_DISPLAY_MS ? "GO!" : null;
-    },
     highlights: () => highlights.lines(),
     rematch() {
       const winner = winnerOf(match);

@@ -6,11 +6,15 @@ export const PAYLOAD = {
   // --- Teams ---
   /** Who can play here. A new fighter is not in this mode until it is added to this list. */
   FIGHTERS: ["elephant", "monkey", "turtle"],
-  /** Where the teams start, in meters along the path: the pushers behind the tub, the defenders in front of it. */
-  PUSHERS_START: -3,
-  DEFENDERS_START: 4,
+  /** Where the teams start, in meters along the path: the pushers behind the tub, the defenders right in front of it. */
+  PUSHERS_START: -4,
+  DEFENDERS_START: 1.8,
 
   // --- Rounds ---
+  /** The defenders start this much earlier. */
+  SETUP_MS: 30_000,
+  /** Until then, the pushers wait behind a gate across the path, here in meters along it. */
+  GATE: -2.6,
   ROUND_MS: 60_000,
   /** With a pusher at the tub when the time runs out, the round goes on for this long at most. */
   EXTRA_MS: 10_000,
@@ -25,9 +29,9 @@ export const PAYLOAD = {
   /** It speeds up and slows down by this much in a second, so a start or a stop takes about 0.3 s. */
   TUB_SPEED_CHANGE: 2.5,
   /** "At the tub": from the middle of the tub to the middle of the fighter. */
-  TUB_REACH: 2,
-  /** One tile wide. */
-  TUB_RADIUS: 0.6,
+  TUB_REACH: 2.4,
+  /** 2 m wide. */
+  TUB_RADIUS: 1,
   /** Whoever is in its way slides aside this fast. */
   TUB_SLIDE: 1,
 
@@ -38,8 +42,8 @@ export const PAYLOAD = {
   PROTECTED_MS: 1000,
   /** Pushers come back this far behind the tub, but never behind their start line. */
   PUSHERS_RETURN: 6,
-  /** Defenders always come back here, in meters along the path: 3 m behind the finish. */
-  DEFENDERS_RETURN: 23,
+  /** Defenders always come back here, in meters along the path: 1 m away from the ring around a tub at the finish. */
+  DEFENDERS_RETURN: 23.4,
   /** They come back in the middle of the path. If someone is closer to it than this, one of the sides may be better. */
   RETURN_ROOM: 3,
 
@@ -51,7 +55,7 @@ export const PAYLOAD = {
   /** How far each bend swings to the side. */
   PATH_BEND: 2,
   /** Three fighters fit side by side on the path: one in the middle, and one this far to each side. */
-  SIDE_STEP: 1.05,
+  SIDE_STEP: 1.5,
 
   // --- Tiles beside the path. Warning and sinking take as long as in today's game. ---
   CRACK_FIRST_MS: 4000,
@@ -68,15 +72,15 @@ export const PAYLOAD = {
     PULL: { easy: 0.55, medium: 0.9, hard: 0.9 },
     SIDE: 0.3,
     /** This far from the middle of the tub is still good enough. The second number is for a bot that makes no difference there. */
-    WITHIN: 1.3,
-    WITHIN_FREE: 2,
+    WITHIN: 1.7,
+    WITHIN_FREE: 2.4,
     /** Further away than this, it walks along the path in steps of this length. */
-    STEP: 2.6,
+    STEP: 3,
     /** For shoving a rival who is at the tub, and so many times more if it makes no difference at the tub. */
-    SHOVE: { easy: 0.5, medium: 1, hard: 2.2 },
+    SHOVE: { easy: 0.75, medium: 1.5, hard: 3.3 },
     SHOVE_FREE: 1.5,
     /** When the player is at the tub, its teammates want to be on the other side, this far from the middle of the tub. */
-    ROOM: 1,
+    ROOM: 1.4,
     /** A rival up to this much further away than TUB_REACH is a target too: they are about to be at the tub. */
     REACH: 0.2,
     /** "Next to a hole", in meters to its rim. */
@@ -85,6 +89,11 @@ export const PAYLOAD = {
     LOOK_S: 0.6,
     /** In the last seconds and the extra time, everyone goes to the tub. */
     ALL_IN_MS: 10_000,
+    /** In the set-up, it takes a few slow steps now and then, to places this far from where it started. 1 is as fast as it can. */
+    STROLL: 0.6,
+    STROLL_SPEED: 0.4,
+    STROLL_MIN_MS: 2000,
+    STROLL_MAX_MS: 5000,
   },
   /**
    * How strong the bots are, from the easiest match to the hardest: the two teammates of the player and the three

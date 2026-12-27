@@ -20,7 +20,7 @@ function winsOf(player: BotDifficulty, step: number): number {
   let wins = 0;
   for (let k = 1; k <= MATCHES; k++) {
     const seed = SEED_BASE + k;
-    const setups = pickPayloadTeams(seed, { id: "you", nickname: "Best", character: PAYLOAD.FIGHTERS[seed % 3]! });
+    const setups = pickPayloadTeams(seed, { id: "you", nickname: "Player", character: PAYLOAD.FIGHTERS[seed % 3]! });
     const bots = [new PayloadBot("you", player, seed * 1013 + 1), ...createPayloadBots(seed, setups, step)];
     const winner = winnerOf(playBots(seed, setups, (seed % 2) as Team, bots));
     wins += winner === 0 ? 1 : winner === "draw" ? 0.5 : 0;

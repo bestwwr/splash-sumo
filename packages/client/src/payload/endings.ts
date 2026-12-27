@@ -6,12 +6,12 @@
 import * as THREE from "three";
 import { createRng } from "@splash-sumo/shared";
 import { PAYLOAD, winnerOf, type PayloadMatch } from "@splash-sumo/shared/src/payload";
-import { LINE_Y, placeOnPath } from "./landmarks";
+import { DRAIN, LINE_Y, placeOnPath } from "./landmarks";
 import { merge, shape } from "./shapes";
 import { createDuck, type Tub } from "./tub";
 
-/** From the middle of the drain to its copper ring (m). */
-const DRAIN = 0.92;
+/** Everything here is drawn for a drain this small (m), and then all of it grows to the size of the real one. */
+const DRAWN = 0.92;
 /** The plug starts to fall when the camera can see the drain (follow.ts), and then it lands (s). */
 const PLUG_FALLS = 1.3;
 const PLUG_LANDS = 1.65;
@@ -49,6 +49,7 @@ export function createEndings(tub: Tub, still: boolean, play: (ending: Ending) =
   duck.scale.setScalar(1.45);
   duck.rotation.y = TO_PLAYER;
   const group = new THREE.Group().add(jet.mesh, drops.mesh, steam.mesh, pool.group, puff.mesh, plug, duck);
+  group.scale.setScalar(DRAIN / DRAWN);
   placeOnPath(group, PAYLOAD.PATH_LENGTH, 0, LINE_Y);
 
   let shown: Ending | null = null;
@@ -71,7 +72,7 @@ export function createEndings(tub: Tub, still: boolean, play: (ending: Ending) =
       const splash = ending === "splash";
       tub.circle.visible = match.phase === "round";
       tub.group.visible = !splash || t < TUB_GONE;
-      tub.body.position.y = splash ? -1.1 * rise(t, 0.05, TUB_GONE) ** 2 : 0;
+      tub.body.position.y = splash ? -1.55 * rise(t, 0.05, TUB_GONE) ** 2 : 0;
       jet.show(splash ? t : null);
       drops.show(splash ? t : null);
       steam.show(splash ? t : null);
@@ -153,7 +154,7 @@ function createDrops(): Effect {
       x: Math.cos(angle),
       z: Math.sin(angle),
       from: 0.3 + random() * 0.3,
-      to: 0.55 + random() * (DRAIN - 0.65),
+      to: 0.55 + random() * (DRAWN - 0.65),
       size: 0.04 + random() ** 2 * 0.12,
     };
   });
@@ -218,12 +219,12 @@ function balls(count: number, detail: number, colors: string[], glow: string) {
 /** What closes the drain after a splash: water, and from the rim it cools to black glass. */
 function createPool() {
   const random = createRng(8);
-  const geometry = new THREE.RingGeometry(0.001, DRAIN, 13, 3).rotateX(-Math.PI / 2);
+  const geometry = new THREE.RingGeometry(0.001, DRAWN, 13, 3).rotateX(-Math.PI / 2);
   const at = geometry.getAttribute("position");
   for (let i = 0; i < at.count; i++) {
     const [x, z] = [at.getX(i), at.getZ(i)];
     const away = Math.hypot(x, z);
-    if (away > 0.05 && away < DRAIN - 0.05) at.setXYZ(i, x + (random() - 0.5) * 0.16, 0, z + (random() - 0.5) * 0.16);
+    if (away > 0.05 && away < DRAWN - 0.05) at.setXYZ(i, x + (random() - 0.5) * 0.16, 0, z + (random() - 0.5) * 0.16);
   }
   // There is nothing around it that glass could mirror. So its facets are painted in different shades.
   const facets = geometry.toNonIndexed();
@@ -235,7 +236,7 @@ function createPool() {
   facets.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   const black = shape(facets, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: "#0b0912" }), 0, 0.035);
   const blue = new THREE.MeshStandardMaterial({ color: "#38dcd6", emissive: "#0f9a9c", emissiveIntensity: 0.7, roughness: 0.12 });
-  const water = shape(new THREE.CircleGeometry(DRAIN, 40).rotateX(-Math.PI / 2), blue, 0, 0.045);
+  const water = shape(new THREE.CircleGeometry(DRAWN, 40).rotateX(-Math.PI / 2), blue, 0, 0.045);
   return {
     group: new THREE.Group().add(black, water),
     cool: (part: number) => water.scale.setScalar(1 - 0.26 * part),
@@ -246,8 +247,8 @@ function createPlug(): THREE.Group {
   const rubber = new THREE.MeshStandardMaterial({ color: "#2f2733", roughness: 0.6 });
   const metal = new THREE.MeshStandardMaterial({ color: "#ffd9a0", roughness: 0.4 });
   const g = new THREE.Group();
-  g.add(shape(new THREE.CylinderGeometry(DRAIN, 0.7, 0.3, 36), rubber, 0, -0.05));
-  g.add(shape(new THREE.TorusGeometry(DRAIN - 0.06, 0.05, 8, 40).rotateX(Math.PI / 2), rubber, 0, 0.1));
+  g.add(shape(new THREE.CylinderGeometry(DRAWN, 0.7, 0.3, 36), rubber, 0, -0.05));
+  g.add(shape(new THREE.TorusGeometry(DRAWN - 0.06, 0.05, 8, 40).rotateX(Math.PI / 2), rubber, 0, 0.1));
   g.add(shape(new THREE.TorusGeometry(0.27, 0.07, 10, 28).rotateY(TO_PLAYER - Math.PI / 2), metal, 0, 0.38));
   return merge(g);
 }
