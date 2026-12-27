@@ -101,12 +101,10 @@ describe("the signs of the payload mode", () => {
   });
 
   it("make the last ten seconds of the round stand out, and the clock that does not run yet step back", () => {
-    const clockAt = (seconds: number, first?: Partial<RoundResult>) => {
-      const { clock } = signsAt(seconds, { first });
-      return clock.contains("waits") ? "waits" : clock.contains("last") ? "last" : "";
-    };
-    expect([-5, -0.1, 0, 49.9, 50, 59].map((seconds) => clockAt(seconds))).toEqual(["waits", "waits", "", "", "last", "last"]);
-    expect(clockAt(-5, { home: true, seconds: 8 })).toBe("waits");
+    const looks = (seconds: number, first?: Partial<RoundResult>) => signsAt(seconds, { first }).clock.value;
+    const [normal, waits, last] = ["pl-time", "pl-time waits", "pl-time last"];
+    expect([-5, -0.1, 0, 49.9, 50, 59].map((seconds) => looks(seconds))).toEqual([waits, waits, normal, normal, last, last]);
+    expect(looks(-5, { home: true, seconds: 8 })).toBe(waits);
   });
 
   it("say what the player waits for and how long, and then GO!", () => {
