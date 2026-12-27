@@ -172,7 +172,7 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
   | Medium | 55.4% | 50.9% |
   | Hard | 33.8% | 48.9% |
 
-- **Payload mode:** it has its own push of **6** (`payload/config.ts`). With 9 the tub got home in 54.7% of the rounds, above the limit of 54% (D-PL-7). With 6 it is 47.5%.
+- **Payload mode:** the same push. On its first, narrow lane, the tub got home in 54.7% of the rounds with it, above the limit of 54%. With the wide lane, the big tub and the set-up it is 40% (D-PL-7).
 - **Still open:** how it feels to hit and to be hit. With Miss Hush in the matches, Magma Tank and Iron Gramp are level on Medium (37.1 and 36.6%), so look again before she can be chosen.
 - **Fallback if it is too strong:** `SLAM_KNOCK_SPEED` 7.5, and nothing else.
 - **Check:** `pnpm --filter @splash-sumo/shared sim` fails if the skill wins him nothing on Medium or little on Hard, if he becomes the top fighter there, or if a strong Magma Tank passes a strong Ember Dash on Hard (`groundSlam.sim.test.ts`).
@@ -317,7 +317,6 @@ A second mode, three against three, built in small steps next to today's game.
 
 ### D-PL-3: teams need two small changes in shared code
 - **The change:** `updateSkills` can be told who may hit whom. Today's game does not tell it anything, so there everyone can still hit everyone.
-- **Ground Slam:** `updateSkills` can also be told how hard it pushes. This mode has its own, weaker push (D-SQP-6).
 - **Shoves needed no change:** the payload mode goes through the pairs of fighters itself. Rivals get today's shove. Teammates only make room for each other, half the way each.
 - **Fighters in this mode:** they are listed in `payload/config.ts`. A new fighter in today's game does not appear in this mode by itself.
 - **Clock:** this mode counts whole milliseconds. Today's clock counts thirds of a millisecond, and with those a wait of 3 seconds ends one tick late now and then.
@@ -349,7 +348,8 @@ A second mode, three against three, built in small steps next to today's game.
 - **A bot that makes no difference at the tub** stays close to it and shoves 1.5 times harder. When it kept away until it was needed, its team lost 58 of 100 matches.
 - **Room for the player:** teammates take the other side of the tub, so they touch the player for about 31% of the player's time there instead of 43%. At equal levels, that costs their team about 5 of 100 matches. The ladder makes up for it.
 - **Ladder:** after every match, one bot changes by one level. The levels are far apart (three medium bots beat three easy ones every time), so more than that at once would be a jump.
-- **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). The tub got home in 47.5% of the first rounds, it stood still for 18 seconds or longer in 2% of them, and the team that began won 50% (with this mode's own Ground Slam push, D-SQP-6).
+- **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). With the wide lane, the big tub, the set-up and the strong Ground Slam (D-SQP-6), the tub got home in 40% of the first rounds, it stood still for 18 seconds or longer in 4% of them, and the team that began won 48%.
+- **Three defenders at the tub when the gate opens:** no wall. In 600 matches where all three stood there, the tub got home in 41.5% of the first rounds. Half the time it moved after 1.2 s, and in 99 of 100 rounds within 10 s.
 - **Only first rounds count for that:** a second round stops as soon as it is decided, often long before its tub could get home.
 - **Cost if wrong:** small. All numbers are in `payload/config.ts`. But bots are no people: what is fair and fun for real players is only known after they have tried it.
 

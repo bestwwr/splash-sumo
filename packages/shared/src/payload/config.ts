@@ -1,6 +1,5 @@
 /**
- * Tuning numbers of the payload mode only. How fighters move, shove and use skills stays in ../config.ts, except for
- * the push of Ground Slam.
+ * Tuning numbers of the payload mode only. How fighters move, shove and use skills stays in ../config.ts.
  * Units: meters, milliseconds, meters per second.
  */
 export const PAYLOAD = {
@@ -35,10 +34,6 @@ export const PAYLOAD = {
   TUB_RADIUS: 1,
   /** Whoever is in its way slides aside this fast. */
   TUB_SLIDE: 1,
-
-  // --- Skills ---
-  /** Weaker than SLAM_KNOCK_SPEED in ../config.ts: with that one the tub gets home too often. See DECISIONS.md D-SQP-6. */
-  SLAM_KNOCK_SPEED: 6,
 
   // --- Falling and coming back ---
   /** Out for this long, after the fall itself. */
