@@ -16,6 +16,7 @@ const PLAYER: Me = { nickname: "Player", character: "monkey" };
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), floor: { update: vi.fn() }, look: vi.fn(), update: vi.fn() };
 const fighters = { update: vi.fn(), show: vi.fn(), feet: () => new THREE.Vector3() };
 const gate = { group: new THREE.Group(), show: vi.fn() };
+const way = { group: new THREE.Group(), show: vi.fn() };
 const goal = { group: new THREE.Group(), show: vi.fn() };
 const endings = { group: new THREE.Group(), update: vi.fn((): number => 0) };
 const clips = { tubStarts: "tub starts", tubStops: "tub stops", splash: "splash", plug: "plug" };
@@ -23,6 +24,7 @@ vi.mock("../src/payload/clips", () => ({ createClips: () => clips }));
 vi.mock("../src/payload/stage", () => ({ createStage: vi.fn(() => stage) }));
 vi.mock("../src/payload/fighters", () => ({ createFighters: vi.fn(() => fighters) }));
 vi.mock("../src/payload/gate", async (real) => ({ ...(await real<object>()), createGate: vi.fn(() => gate) }));
+vi.mock("../src/payload/way", () => ({ createWay: () => way }));
 vi.mock("../src/payload/goal", () => ({ createGoal: () => goal }));
 vi.mock("../src/payload/endings", async (real) => ({ ...(await real<object>()), createEndings: vi.fn(() => endings) }));
 
@@ -43,7 +45,7 @@ describe("the payload page", () => {
     vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => (frames.set(++asked, next), asked));
     vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
     const renderer = { render: vi.fn(), compile: vi.fn() };
-    const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }) };
+    const controls = { setEnabled: vi.fn(), setSkillState: vi.fn(), read: () => ({ dirX: 1, dirZ: 0, skill: false }), device: () => "keys" };
     const heard: string[] = [];
     const hear = (what: string) => () => void heard.push(what);
     const sound = {
@@ -88,7 +90,7 @@ describe("the payload page", () => {
     // The window is wider than high here, so the path leads to the right.
     expect(later.me.x).toBeGreaterThan(start.me.x + 1);
     expect(renderer.render).toHaveBeenLastCalledWith(stage.scene, stage.camera);
-    for (const { group, show } of [gate, goal]) {
+    for (const { group, show } of [gate, way, goal]) {
       expect(stage.scene.children).toContain(group);
       expect(show.mock.lastCall![0]).toBe(fighters.update.mock.lastCall![0]);
     }
@@ -105,10 +107,12 @@ describe("the payload page", () => {
     expect(renderer.render).not.toHaveBeenCalled();
   });
 
-  it("has its signs behind the buttons, and the labels of the fighters behind the signs", () => {
+  it("has its signs and examples behind the buttons, and the labels of the fighters behind the signs", () => {
     openPage().play(100);
-    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "BUTTON", "pl-result", "sound-controls pl-sound"]);
+    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-lesson", "pl-signs", "BUTTON", "pl-result", "sound-controls pl-sound"]);
     expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 1:00ROUND 1");
+    const examples = document.querySelector<HTMLElement>(".pl-lesson")!;
+    expect([examples.hidden, examples.lastElementChild!.textContent]).toEqual([false, "Walk with WASD or arrows"]);
   });
 
   it.each([
@@ -187,7 +191,7 @@ describe("the payload page", () => {
     const { match } = play(100, 100);
     while (!["ride", "over"].includes(play(100, 100).match.phase));
     expect(awake()).toBeGreaterThan(others);
-    expect(layers()).toHaveLength(5);
+    expect(layers()).toHaveLength(6);
 
     menus[way].mockImplementation(() => {
       // Everything is quiet by the time the menu shows.
@@ -211,7 +215,7 @@ describe("the payload page", () => {
     // The time in the menus does not count.
     expect(again.match.round.timeMs).toBeLessThan(-29_000);
     expect(play(60).match.round.timeMs).toBeGreaterThan(-29_000);
-    expect(layers()).toHaveLength(5);
+    expect(layers()).toHaveLength(6);
     expect(document.querySelector<HTMLElement>(".pl-result")!.hidden).toBe(true);
     // What takes long is done only once.
     expect(renderer.compile).toHaveBeenCalledOnce();

@@ -185,7 +185,11 @@ describe("the signs of the payload mode", () => {
   });
 
   it.each([
-    ["not in the set-up", -30, {}, null, null],
+    ["the guards in the set-up", -30, {}, null, "Move into the tub circle"],
+    ["them until GO!", -0.1, { first: {} }, null, "Move into the tub circle"],
+    ["the guards who are at the tub", -20, { defenders: 1 }, null, "Hold here. A tie stops the tub."],
+    ["nobody who is out", -20, { me: { alive: false } }, null, null],
+    ["nobody who falls", -20, { me: { fallingMs: 0 } }, null, null],
     ["not while the other sign says GO!", 1.1, {}, null, null],
     ["at the start", 1.2, {}, "Stand by the tub to push it", "Stand by the tub to stop it"],
     ["for three seconds", 4.1, {}, "Stand by the tub to push it", "Stand by the tub to stop it"],

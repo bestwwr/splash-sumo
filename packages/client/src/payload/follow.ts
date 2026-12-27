@@ -31,8 +31,8 @@ const LEASH_OUT = 1 / 4;
 const WAYS = ["right", "up", "away"] as const;
 
 /**
- * `margins` are where it wants to keep the tub and the player, `edges` are where it must. In the set-up there are more
- * signs, so it can have other margins then.
+ * `margins` are where it wants to keep the tub and the player, `edges` are where it must. `inSetup` keeps the player
+ * away from the signs that are only there in the set-up.
  */
 export function createFollow(view: View, margins: Margins, edges: Margins, inSetup = margins): (match: PayloadMatch, seconds: number) => Shot {
   let shot: Shot | undefined;
@@ -46,15 +46,17 @@ export function createFollow(view: View, margins: Margins, edges: Margins, inSet
     const tub = pathPoint(round.tubAt);
     const me = round.players.find((p) => p.id === YOU)!;
     const wanted = around(tub, TUB_ROOM);
+    const you = around(me.alive ? me : returnPlace(round, me), YOUR_ROOM);
     const needed = around(tub, TUB_SIZE);
     if (phase === "round") {
-      wanted.push(...around(me.alive ? me : returnPlace(round, me), YOUR_ROOM));
+      wanted.push(...you);
       if (me.alive && me.fallingMs < 0) needed.push(...around(me, YOUR_SIZE));
       if (isSetup(round) && me.team === round.pushing) wanted.push(...GATE_POSTS);
     }
     if (held) wanted.push(...around(pathPoint(PAYLOAD.PATH_LENGTH), DRAIN_ROOM));
     const { x, z } = pathPoint(Math.min(round.tubAt + AHEAD, LAST));
-    const goal = view.keep(view.closeUp(new THREE.Vector3(x, 0.5, z), margins), wanted, isSetup(round) ? inSetup : margins);
+    let goal = view.keep(view.closeUp(new THREE.Vector3(x, 0.5, z), margins), wanted, margins);
+    if (isSetup(round)) goal = view.keep(goal, you, inSetup);
 
     const isNewRound = round.timeMs < lastMs;
     lastMs = round.timeMs;

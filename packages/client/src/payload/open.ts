@@ -10,6 +10,7 @@ import { createBuzz } from "./buzz";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
 import { createClips } from "./clips";
 import { createEndings } from "./endings";
+import { createExamples } from "./examples";
 import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
 import { createGate } from "./gate";
@@ -21,14 +22,15 @@ import { createSounds } from "./sounds";
 import { createStage } from "./stage";
 import { createTags } from "./tags";
 import { createTub } from "./tub";
+import { createWay } from "./way";
 import "./signs.css";
 
 /** Room for the signs above the map and for the thumbs below it, in screen points. */
 const WHOLE_MAP = { upright: { left: 8, right: 8, top: 138, bottom: 170 }, sideways: { left: 24, right: 24, top: 60, bottom: 90 } };
 /** The same around the tub and the player when the camera is close. */
 const CLOSE = { upright: { left: 12, right: 12, top: 138, bottom: 170 }, sideways: { left: 70, right: 70, top: 62, bottom: 30 } };
-/** The same in the set-up, with the countdown and a line of help. */
-const IN_SETUP = { upright: { ...CLOSE.upright, top: 210 }, sideways: { ...CLOSE.sideways, bottom: 94 } };
+/** The same around the player in the set-up, for the countdown, a line of help and the examples (signs.css). */
+const IN_SETUP = { upright: { ...CLOSE.upright, top: 210, bottom: 205 }, sideways: { ...CLOSE.sideways, bottom: 110 } };
 const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
 /** The card with the result comes when one has seen the ending. Without motion, there is less to see (s). */
 const RESULT_AFTER = 2.4;
@@ -59,13 +61,15 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
   const stage = createStage(tiles, lessMotion);
   const tub = createTub();
   const gate = createGate(lessMotion);
+  const way = createWay();
   const goal = createGoal();
   const clips = createClips();
   const endings = createEndings(tub, lessMotion, (ending) => sound.play(clips[ending]));
-  stage.scene.add(tub.group, gate.group, goal.group, endings.group);
+  stage.scene.add(tub.group, gate.group, way.group, goal.group, endings.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
   const pageLayers = [...ui.children];
   const showSigns = createSigns(ui);
+  const showExamples = createExamples(ui, controls.device);
   const showTags = createTags(ui); // behind the signs
   const showResult = createResult(ui, {
     highlights: matches.highlights,
@@ -117,10 +121,12 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
     stage.floor.update(round.tiles, round.timeMs + sinceEnd);
     tub.place(round.tubAt);
     gate.show(match);
+    way.show(match);
     goal.show(match);
     const seen = endings.update(match, ms / 1000);
     fighters.update(match, now / 1000, ms / 1000);
     showSigns(match);
+    showExamples(match);
     playSounds(match, moments);
     const isWon = winnerOf(match) !== null;
     showResult(match, isWon && seen >= (lessMotion ? RESULT_AFTER_STILL : RESULT_AFTER));
