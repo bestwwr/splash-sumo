@@ -111,7 +111,7 @@ describe("the good line of each fighter", () => {
   it("lets both teams be good at the same", () => {
     fall("bot1", "you", 3);
     fall("you", "bot1", 3);
-    tubWith(["bot1", "bot3", "you"], 28 * SECOND); // a bit less than three rivals
-    expect(lines()).toMatchObject({ you: "Splashed 3 rivals", bot1: "Splashed 3 rivals", bot3: "Stopped it for 28 s" });
+    tubWith(["bot1", "bot3", "you"], 20 * SECOND); // a bit less than three rivals
+    expect(lines()).toMatchObject({ you: "Splashed 3 rivals", bot1: "Splashed 3 rivals", bot3: "Stopped it for 20 s" });
   });
 });

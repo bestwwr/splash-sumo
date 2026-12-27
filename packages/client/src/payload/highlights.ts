@@ -9,7 +9,7 @@ const JOBS = ["push", "stop", "splash"] as const;
 type Job = (typeof JOBS)[number];
 
 /** What a bot reaches in an average match. With it, one can compare meters with seconds and with rivals. */
-const USUAL: Record<Job, number> = { push: 13, stop: 34, splash: 3 };
+const USUAL: Record<Job, number> = { push: 14, stop: 28, splash: 4 };
 
 const LINE: Record<Job, (much: number) => string> = {
   push: (meters) => `Pushed it ${cut(meters, 10).toFixed(1)} m`,
