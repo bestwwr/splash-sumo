@@ -66,10 +66,11 @@ describe("the arrows to the tub", () => {
     expect(near).toBeGreaterThan(1); // not under the tub
     expect(far).toBeLessThan(meters);
     if (meters > 4) expect(meters - far).toBeLessThan(1.2);
-    // Two arrows, each with one corner in front, on the line.
-    const tips = bright.filter((p) => Math.abs(aside(p)) < 1e-6).map(away).sort((a, b) => a - b);
-    expect(tips[0]).toBeCloseTo(Math.min(...bright.map(away)));
-    expect(tips).toHaveLength(4); // the front and the back of each
+    // Two arrows, one behind the other. Each has a corner in front and one behind it on the line.
+    const middle = bright.filter((p) => Math.abs(aside(p)) < 1e-6).map(away).sort((a, b) => a - b);
+    expect(middle).toHaveLength(4);
+    expect(middle[0]).toBeCloseTo(Math.min(...bright.map(away)));
+    for (const i of [1, 2, 3]) expect(middle[i]! - middle[i - 1]!).toBeGreaterThan(0.1); // an arrow, some floor, an arrow
     const [left, right] = range(bright.map(aside));
     expect(left).toBeCloseTo(-right);
     expect(right).toBeGreaterThan(0.25);

@@ -68,8 +68,8 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
   stage.scene.add(tub.group, gate.group, way.group, goal.group, endings.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
   const pageLayers = [...ui.children];
-  const showSigns = createSigns(ui);
   const showExamples = createExamples(ui, controls.device);
+  const showSigns = createSigns(ui);
   const showTags = createTags(ui); // behind the signs
   const showResult = createResult(ui, {
     highlights: matches.highlights,

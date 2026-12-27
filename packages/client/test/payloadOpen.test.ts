@@ -109,7 +109,7 @@ describe("the payload page", () => {
 
   it("has its signs and examples behind the buttons, and the labels of the fighters behind the signs", () => {
     openPage().play(100);
-    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-lesson", "pl-signs", "BUTTON", "pl-result", "sound-controls pl-sound"]);
+    expect([...document.body.children].map((layer) => layer.className || layer.tagName)).toEqual(["pl-tags", "pl-signs", "pl-lesson", "BUTTON", "pl-result", "sound-controls pl-sound"]);
     expect(document.querySelector(".pl-bar")!.textContent!.replace(/\s+/g, " ").trim()).toBe("PUSH 1:00ROUND 1");
     const examples = document.querySelector<HTMLElement>(".pl-lesson")!;
     expect([examples.hidden, examples.lastElementChild!.textContent]).toEqual([false, "Walk with WASD or arrows"]);
