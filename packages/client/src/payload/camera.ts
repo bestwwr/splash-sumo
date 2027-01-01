@@ -11,7 +11,7 @@ const ANGLE = THREE.MathUtils.degToRad(38);
 /** How much the lens takes in from top to bottom, in degrees. */
 export const LENS = 38;
 /** A close-up shows this much from edge to edge of the screen's shorter side, in meters. */
-const CLOSE_UP = 7.2;
+const CLOSE_UP = 9.4;
 /** A fighter with some air above the head, in meters. */
 const FIGHTER_HEIGHT = 1.4;
 
