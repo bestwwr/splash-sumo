@@ -126,6 +126,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
           gs.shake("suddenDeath");
           break;
         case "matchEnd":
+          if (e.result.winnerId) players.won(e.result.winnerId);
           scheduleResults(e.result, state, CONFIG.RESULTS_DELAY_MS);
           break;
         case "skillUsed":

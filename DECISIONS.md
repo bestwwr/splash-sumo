@@ -368,3 +368,9 @@ A second mode, three against three, built in small steps next to today's game.
 - **Belt:** in a match, the mesh with the material `Belt` gets the colour of the player. In the menus it stays blue.
 - **For a look at all colours:** `?bots=skunk` makes every bot her, only in dev and test builds.
 - **Cost if wrong:** small. When she becomes a part of the game, her item moves into `CATALOG`, and the server and the database learn her name.
+
+### D-HU-2: her moves come from the design file
+- **Joint turns, no clips:** bow, warning, spray, bumped, slipping, fall and win lie on top of Idle and Walking. The angles are in `trial/moves.json`, just as Yammie made them, and `render/fighterMoves.ts` picks one at a time: fall, win, bumped, warning or spray, slipping.
+- **Slipping on the other three:** while they walk, their arms are held as in Idle, or the swing hides the pose.
+- **In the live build** nobody has moves of this kind, so the three fighters look as always.
+- **Cost if wrong:** small. Everything is only drawn, the match does not know it.

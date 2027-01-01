@@ -1,0 +1,493 @@
+{
+ "about": "Joint turns in degrees [x,y,z], model axes, same format as selectionMoves.ts. Apply in the listed joint order (spine first), smoothstep between keys. main = reduced-motion still.",
+ "missHush": {
+  "bow": {
+   "name": "Home and selection bow",
+   "duration": 1.1,
+   "main": 0.48,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.18,
+     "pose": {
+      "Head": [-4, 0, 0],
+      "RightShoulder": [9, -3, 8],
+      "RightArm": [5, -12, -2],
+      "RightForeArm": [28, 9, 0],
+      "RightHand": [16, 16, -17],
+      "LeftShoulder": [9, 3, -8],
+      "LeftArm": [2, 9, 4],
+      "LeftForeArm": [29, -4, -1],
+      "LeftHand": [17, -17, 21]
+     }
+    },
+    {
+     "at": 0.48,
+     "pose": {
+      "Spine1": [12, 0, 0],
+      "Spine2": [9, 0, 0],
+      "Neck": [6, 0, 0],
+      "Head": [10, 0, 4],
+      "RightShoulder": [2, -4, -1],
+      "RightArm": [-2, -8, -8],
+      "RightForeArm": [11, 6, 2],
+      "RightHand": [15, 4, -19],
+      "LeftShoulder": [2, 4, 1],
+      "LeftArm": [-2, 5, 7],
+      "LeftForeArm": [11, -2, -2],
+      "LeftHand": [15, -5, 23],
+      "TailBase": [-10, 0, 0],
+      "TailBend": [-6, 0, 0]
+     }
+    },
+    {
+     "at": 0.74,
+     "pose": {
+      "Spine1": [3, 0, 0],
+      "Spine2": [2, 0, 0],
+      "Head": [-6, 0, -5],
+      "RightShoulder": [9, -4, 8],
+      "RightArm": [5, -12, -3],
+      "RightForeArm": [28, 9, 1],
+      "RightHand": [16, 17, -16],
+      "LeftShoulder": [9, 4, -8],
+      "LeftArm": [2, 9, 5],
+      "LeftForeArm": [29, -4, -1],
+      "LeftHand": [17, -19, 19],
+      "TailTip": [0, 0, 8]
+     }
+    },
+    {
+     "at": 1.1,
+     "pose": {}
+    }
+   ]
+  },
+  "warning": {
+   "name": "Warning",
+   "duration": 0.4,
+   "main": 0.3,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.12,
+     "pose": {
+      "Spine1": [4, 0, 0],
+      "Head": [4, -10, 0],
+      "RightShoulder": [3, -32, 1],
+      "RightArm": [-4, 14, 6],
+      "RightForeArm": [-9, -56, -18],
+      "RightHand": [-10, 13, -6],
+      "LeftShoulder": [3, 32, -1],
+      "LeftArm": [-6, -16, -4],
+      "LeftForeArm": [-4, 59, 20],
+      "LeftHand": [-15, -14, 2],
+      "TailBase": [4, 0, 0],
+      "TailBend": [0, 0, 6],
+      "TailTip": [0, 0, 12]
+     }
+    },
+    {
+     "at": 0.3,
+     "pose": {
+      "Spine1": [9, 0, 0],
+      "Spine2": [5, 0, 0],
+      "Head": [-6, -24, 0],
+      "RightShoulder": [1, -32, -5],
+      "RightArm": [-4, 12, 8],
+      "RightForeArm": [-15, -52, -30],
+      "RightHand": [-10, 14, -4],
+      "LeftShoulder": [1, 32, 5],
+      "LeftArm": [-6, -15, -7],
+      "LeftForeArm": [-10, 54, 34],
+      "LeftHand": [-15, -14, -1],
+      "TailBase": [-6, 0, -6],
+      "TailBend": [-6, 0, 14],
+      "TailTip": [0, 0, 30]
+     }
+    },
+    {
+     "at": 0.4,
+     "pose": {
+      "Spine1": [9, 0, 0],
+      "Spine2": [5, 0, 0],
+      "Head": [-6, -24, 0],
+      "RightShoulder": [1, -32, -5],
+      "RightArm": [-4, 12, 8],
+      "RightForeArm": [-15, -52, -30],
+      "RightHand": [-10, 14, -4],
+      "LeftShoulder": [1, 32, 5],
+      "LeftArm": [-6, -15, -7],
+      "LeftForeArm": [-10, 54, 34],
+      "LeftHand": [-15, -14, -1],
+      "TailBase": [-6, 0, -6],
+      "TailBend": [-6, 0, 14],
+      "TailTip": [0, 0, 30]
+     }
+    }
+   ]
+  },
+  "spray": {
+   "name": "Spray",
+   "duration": 0.4,
+   "main": 0.08,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {
+      "Spine1": [9, 0, 0],
+      "Spine2": [5, 0, 0],
+      "Head": [-6, -24, 0],
+      "RightShoulder": [1, -32, -5],
+      "RightArm": [-4, 12, 8],
+      "RightForeArm": [-15, -52, -30],
+      "RightHand": [-10, 14, -4],
+      "LeftShoulder": [1, 32, 5],
+      "LeftArm": [-6, -15, -7],
+      "LeftForeArm": [-10, 54, 34],
+      "LeftHand": [-15, -14, -1],
+      "TailBase": [-6, 0, -6],
+      "TailBend": [-6, 0, 14],
+      "TailTip": [0, 0, 30]
+     },
+     "from": "warning"
+    },
+    {
+     "at": 0.08,
+     "pose": {
+      "Spine1": [12, 0, 0],
+      "Spine2": [8, 0, 0],
+      "Head": [2, 0, 0],
+      "TailBase": [14, 0, -8],
+      "TailBend": [8, 0, 8],
+      "TailTip": [6, 0, 34]
+     }
+    },
+    {
+     "at": 0.2,
+     "pose": {
+      "Spine1": [8, 0, 0],
+      "Spine2": [4, 0, 0],
+      "Head": [4, 0, 0],
+      "TailBase": [8, 0, -4],
+      "TailBend": [4, 0, 4],
+      "TailTip": [4, 0, 18]
+     }
+    },
+    {
+     "at": 0.4,
+     "pose": {}
+    }
+   ]
+  },
+  "bumped": {
+   "name": "Bumped",
+   "duration": 0.3,
+   "main": 0.06,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.06,
+     "pose": {
+      "Spine1": [-8, 0, 0],
+      "Spine2": [-6, 0, 0],
+      "Head": [12, 0, 0],
+      "RightShoulder": [6, -38, 14],
+      "RightArm": [-6, 2, -18],
+      "RightForeArm": [56, -69, 69],
+      "RightHand": [-22, -22, -12],
+      "LeftShoulder": [6, 38, -14],
+      "LeftArm": [-5, -7, 18],
+      "LeftForeArm": [70, 70, -76],
+      "LeftHand": [-17, 23, 8],
+      "TailBase": [5, 0, 0],
+      "TailBend": [2, 0, -3]
+     }
+    },
+    {
+     "at": 0.15,
+     "pose": {
+      "Spine1": [-4, 0, 0],
+      "Spine2": [-3, 0, 0],
+      "Head": [5, 0, 0],
+      "RightShoulder": [4, -39, 9],
+      "RightArm": [-5, 4, -18],
+      "RightForeArm": [53, -76, 60],
+      "RightHand": [-22, -20, -15],
+      "LeftShoulder": [4, 39, -9],
+      "LeftArm": [-5, -9, 17],
+      "LeftForeArm": [70, 77, -68],
+      "LeftHand": [-18, 21, 10],
+      "TailBase": [-6, 0, 0]
+     }
+    },
+    {
+     "at": 0.3,
+     "pose": {}
+    }
+   ]
+  },
+  "slip": {
+   "name": "Slipping",
+   "duration": 1,
+   "main": 0.12,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.12,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightShoulder": [5, -38, 13],
+      "RightArm": [-6, 2, -18],
+      "RightForeArm": [56, -71, 67],
+      "RightHand": [-22, -21, -13],
+      "LeftShoulder": [5, 38, -13],
+      "LeftArm": [-5, -7, 18],
+      "LeftForeArm": [71, 72, -74],
+      "LeftHand": [-17, 22, 8],
+      "TailBase": [-8, 0, 0],
+      "TailTip": [0, 0, 14]
+     }
+    },
+    {
+     "at": 0.85,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightShoulder": [5, -38, 13],
+      "RightArm": [-6, 2, -18],
+      "RightForeArm": [56, -71, 67],
+      "RightHand": [-22, -21, -13],
+      "LeftShoulder": [5, 38, -13],
+      "LeftArm": [-5, -7, 18],
+      "LeftForeArm": [71, 72, -74],
+      "LeftHand": [-17, 22, 8],
+      "TailBase": [-8, 0, 0],
+      "TailTip": [0, 0, 14]
+     }
+    },
+    {
+     "at": 1,
+     "pose": {}
+    }
+   ]
+  },
+  "fall": {
+   "name": "Fall",
+   "duration": 0.5,
+   "main": 0.18,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.18,
+     "pose": {
+      "Spine1": [-8, 0, 0],
+      "Head": [-12, 0, 0],
+      "RightShoulder": [-6, -40, -3],
+      "RightArm": [-13, -2, -52],
+      "RightForeArm": [-79, -64, -21],
+      "RightHand": [-3, -7, 14],
+      "LeftShoulder": [-6, 40, 3],
+      "LeftArm": [-8, -2, 46],
+      "LeftForeArm": [-87, 65, 39],
+      "LeftHand": [-6, 14, -14],
+      "TailBase": [-4, 0, -4],
+      "TailBend": [-4, 0, 10],
+      "TailTip": [0, 0, 26]
+     }
+    },
+    {
+     "at": 0.5,
+     "pose": {
+      "Spine1": [-10, 0, 0],
+      "Head": [-16, 0, 0],
+      "RightShoulder": [-5, -40, -2],
+      "RightArm": [-14, -4, -52],
+      "RightForeArm": [-77, -64, -17],
+      "RightHand": [-3, -7, 14],
+      "LeftShoulder": [-5, 40, 2],
+      "LeftArm": [-9, -1, 47],
+      "LeftForeArm": [-85, 66, 36],
+      "LeftHand": [-6, 14, -15],
+      "TailBase": [2, 0, -6],
+      "TailBend": [0, 0, 16],
+      "TailTip": [0, 0, 38]
+     }
+    }
+   ]
+  },
+  "win": {
+   "name": "Win",
+   "duration": 1.4,
+   "main": 0.36,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.36,
+     "pose": {
+      "Spine1": [-6, 0, 0],
+      "Head": [-8, 0, -6],
+      "RightShoulder": [-6, -40, -5],
+      "RightArm": [-12, -1, -52],
+      "RightForeArm": [-81, -63, -24],
+      "RightHand": [-3, -8, 14],
+      "LeftShoulder": [-6, 40, 5],
+      "LeftArm": [-8, -4, 46],
+      "LeftForeArm": [-88, 63, 42],
+      "LeftHand": [-6, 15, -14],
+      "TailTip": [0, 0, 14]
+     }
+    },
+    {
+     "at": 0.9,
+     "pose": {
+      "Spine1": [4, 0, 0],
+      "Head": [8, 0, 9],
+      "TailBend": [0, 0, -4]
+     }
+    },
+    {
+     "at": 1.4,
+     "pose": {}
+    }
+   ]
+  }
+ },
+ "slippingOnStarters": {
+  "elephant": {
+   "duration": 1,
+   "main": 0.12,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.12,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightArm": [0, 0, -42],
+      "RightForeArm": [0, 0, -18],
+      "LeftArm": [0, 0, 42],
+      "LeftForeArm": [0, 0, 18]
+     }
+    },
+    {
+     "at": 0.85,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightArm": [0, 0, -42],
+      "RightForeArm": [0, 0, -18],
+      "LeftArm": [0, 0, 42],
+      "LeftForeArm": [0, 0, 18]
+     }
+    },
+    {
+     "at": 1,
+     "pose": {}
+    }
+   ]
+  },
+  "monkey": {
+   "duration": 1,
+   "main": 0.12,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.12,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightArm": [0, 0, -46],
+      "RightForeArm": [0, 0, -18],
+      "LeftArm": [0, 0, 46],
+      "LeftForeArm": [0, 0, 18]
+     }
+    },
+    {
+     "at": 0.85,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightArm": [0, 0, -46],
+      "RightForeArm": [0, 0, -18],
+      "LeftArm": [0, 0, 46],
+      "LeftForeArm": [0, 0, 18]
+     }
+    },
+    {
+     "at": 1,
+     "pose": {}
+    }
+   ]
+  },
+  "turtle": {
+   "duration": 1,
+   "main": 0.12,
+   "keys": [
+    {
+     "at": 0,
+     "pose": {}
+    },
+    {
+     "at": 0.12,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightArm": [0, 0, -38],
+      "RightForeArm": [0, 0, -16],
+      "LeftArm": [0, 0, 38],
+      "LeftForeArm": [0, 0, 16]
+     }
+    },
+    {
+     "at": 0.85,
+     "pose": {
+      "Spine1": [-7, 0, 0],
+      "Spine2": [-5, 0, 0],
+      "Head": [9, 0, 0],
+      "RightArm": [0, 0, -38],
+      "RightForeArm": [0, 0, -16],
+      "LeftArm": [0, 0, 38],
+      "LeftForeArm": [0, 0, 16]
+     }
+    },
+    {
+     "at": 1,
+     "pose": {}
+    }
+   ]
+  }
+ }
+}

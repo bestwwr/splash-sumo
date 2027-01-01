@@ -82,10 +82,10 @@ describe("a fighter on trial", () => {
     expect(bots).toEqual(fighters(fresh()).slice(1));
   });
 
-  it("stands in Idle while her own move is not made", () => {
-    const gesture = createSelectionGesture(() => false);
+  it("bows when she is picked", () => {
+    const gesture = createSelectionGesture(() => true);
     gesture.start("skunk");
-    expect(gesture.frame(1 / 60).turns).toEqual([]);
+    expect(gesture.frame(1 / 60).turns.map((t) => t.joint)).toEqual(expect.arrayContaining(["Spine1", "Head", "TailBase"]));
   });
 
   it("has a model with the clips and the belt the game looks for", () => {
