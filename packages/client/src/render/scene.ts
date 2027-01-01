@@ -17,8 +17,9 @@ export interface GameScene {
   shake(moment: ShakeMoment): void;
   render(dt: number): void;
   resize(): void;
-  /** Mounts a fighter at the arena center with a close camera framed left (~35% of width); null restores the match camera. */
-  setShowcase(model: FighterModel | null): void;
+  /** Mounts a fighter at the arena center with a close camera framed left (~35% of width); null restores the match camera.
+   *  `onTile` stands it on top of the center tile; without, its soles are a little inside (see home.ts). */
+  setShowcase(model: FighterModel | null, onTile?: boolean): void;
 }
 
 /** Half-width (m) of the play area the camera must always fit. */
@@ -70,6 +71,7 @@ export function createScene(canvas: HTMLCanvasElement, tileCount: number): GameS
 
   const cameraShake = createCameraShake();
   let showcase: FighterModel | null = null;
+  let showcaseOnTile = false;
   const base = new THREE.Vector3();
   const footPos = new THREE.Vector3();
 
@@ -119,15 +121,18 @@ export function createScene(canvas: HTMLCanvasElement, tileCount: number): GameS
     updateLava: lava.update,
     shake: cameraShake.start,
     render(dt) {
+      // Tile 0 is the center. Every frame: after a match the tiles only come back up with the next arena.update.
+      if (showcase && showcaseOnTile) showcase.root.position.y = arena.surfaceHeight(0);
       camera.position.copy(base);
       camera.translateY(-cameraShake.step(dt));
       fx.update(dt);
       renderer.render(scene, camera);
     },
     resize,
-    setShowcase(model) {
+    setShowcase(model, onTile = false) {
       if (showcase) scene.remove(showcase.root);
       showcase = model;
+      showcaseOnTile = onTile;
       if (model) {
         model.root.position.set(0, 0, 0);
         model.root.rotation.y = SHOWCASE_YAW;
