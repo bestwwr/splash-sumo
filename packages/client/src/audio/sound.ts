@@ -62,7 +62,7 @@ const DUCK_BACK_SEC = 0.3;
 /** How long a browser gets to start playback after a tap before we say it is blocked. */
 export const BLOCKED_AFTER_MS = 500;
 
-/** Only the payload mode makes sounds of its own, so other builds have no use for them. */
+/** Only the payload mode and a fighter on trial bring sounds of their own, so other builds have no use for them. */
 const OWN_SOUNDS = import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging";
 
 const amp = (db: number) => 10 ** (db / 20);

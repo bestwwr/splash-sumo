@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CONFIG, Phase, SkillPhase, TileState, createMatch, hexToWorld, type MatchResult, type PlayerSetup, type SimEvent } from "@splash-sumo/shared";
-import { createMatchCues } from "../src/audio/matchCues";
+import { createMatchCues, offerPuff } from "../src/audio/matchCues";
 import type { Cue, PlayOptions, Sound } from "../src/audio/sound";
 import { TIER } from "../src/audio/voices";
 
@@ -87,6 +87,19 @@ describe("match cues", () => {
     expect(r.opts[0]).toMatchObject({ tier: TIER.WARNING, duck: true });
     r.ev({ type: "slamImpact", playerId: "r1", x: 1, z: 0, hitIds: ["me", "r2"] });
     expect(r.take()).toEqual(["slamWindup", "music", "stop slamWindup", "slam"]);
+  });
+
+  it("Pardon Me makes one puff on its release, whoever it hits, and none without the fighter on trial", () => {
+    const r = rig();
+    const spray = (playerId: string, x: number, hitIds: string[]): SimEvent => ({ type: "sprayImpact", playerId, x, z: 0, facing: 0, hitIds });
+    r.ev({ type: "skillUsed", playerId: "me", skill: "spray" }, spray("me", 0, []));
+    expect(r.take()).toEqual([]);
+    offerPuff("puff" as never);
+    r.ev({ type: "skillUsed", playerId: "me", skill: "spray" });
+    expect(r.take()).toEqual([]);
+    r.ev(spray("me", 0, []), spray("r1", 1, ["me", "r2"]), spray("r2", -5, []));
+    expect(r.take()).toEqual(["puff", "puff", "puff"]);
+    expect(r.opts.map((o) => o?.tier)).toEqual([TIER.MINE, TIER.NEARBY, TIER.DISTANT]);
   });
 
   it("a cancelled Slam stops its wind-up, but one that has not shown up yet keeps going", () => {

@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { CONFIG, isDashing, isShelled, spiritPosition, type MatchState, type Player, type SimEvent } from "@splash-sumo/shared";
+import { CONFIG, Phase, isDashing, isShelled, spiritPosition, type MatchState, type Player, type SimEvent } from "@splash-sumo/shared";
 import { prefersReducedMotion } from "../ui/resultsMotion";
 import { SLOT_COLORS } from "./fighters";
 import { SlamClock, thrownBy, windupBetween, type SlamImpact } from "./groundSlam";
 import { createSlamFloor, type SlamLines, type SlamWave } from "./slamFloor";
+import { createSprayFx, type SprayImpact, type SprayMarks } from "./sprayFx";
 
 /**
  * Skill, rock, eruption and spirit visuals. Pooled meshes, shared geometries,
@@ -104,11 +105,17 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
   /** Landings that the picture has not reached yet. */
   const landings: Array<{ slam: SlamImpact; state: MatchState }> = [];
 
+  // --- Pardon Me ---
+  const spray = createSprayFx(group);
+  /** Sprays that the picture has not reached yet. */
+  const releases: Array<{ impact: SprayImpact; timeMs: number }> = [];
+
   // --- per-player skill visuals (index matches state.players) ---
   interface PerPlayer {
     slam: SlamLines;
     slamClock: SlamClock;
     slamCalm: boolean;
+    spray: SprayMarks;
     streak: THREE.Mesh;
     glow: THREE.Mesh;
     orb: THREE.Mesh;
@@ -123,6 +130,7 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
         slam: slamFloor.lines(),
         slamClock: new SlamClock(),
         slamCalm: false,
+        spray: spray.marks(),
         streak: add(new THREE.Mesh(streakGeo, basic("#fff3c4", 0.7, true))),
         glow: add(new THREE.Mesh(sphereGeo, basic("#7fe0ff", 0.35, true))),
         orb: add(new THREE.Mesh(sphereGeo, orbMat)),
@@ -173,6 +181,9 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
       case "slamImpact":
         landings.push({ slam: e, state });
         break;
+      case "sprayImpact":
+        releases.push({ impact: e, timeMs: state.timeMs });
+        break;
       case "rockImpact":
         burst("ring", "#ff8a3a", e.x, e.z, CONFIG.ROCK_HIT_RADIUS * 1.6, 0.35);
         burst("dome", "#ffb347", e.x, e.z, CONFIG.ROCK_HIT_RADIUS * 0.7, 0.3, 0.7);
@@ -196,6 +207,7 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
       const f = per[i]!;
       f.slam.hide();
       f.slamClock.stop();
+      f.spray.hide();
       f.streak.visible = f.glow.visible = f.orb.visible = f.orbCore.visible = false;
     }
     for (let i = 0; i < state.players.length; i++) {
@@ -214,6 +226,11 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
         const { lerp } = THREE.MathUtils;
         f.slam.show(lerp(from.x, p.x, alpha), lerp(from.z, p.z, alpha), f.slamClock.step(windup, dt * 1000), f.slamCalm);
       }
+
+      // Pardon Me: her fan, and the stars of whoever slips. After the match, the state stands still.
+      if (standing && state.phase !== Phase.RESULTS) {
+        f.spray.show(from, p, alpha, THREE.MathUtils.lerp(from.x, p.x, alpha), THREE.MathUtils.lerp(from.z, p.z, alpha));
+      } else f.spray.hide();
 
       // Dash streak behind the monkey.
       const dashing = standing && isDashing(p);
@@ -319,6 +336,13 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
       waves.push(wave);
     }
 
+    // Sprays, in the frame in which their fan is gone.
+    spray.step(dt * 1000);
+    for (const release of releases.splice(0)) {
+      if (release.timeMs - renderTimeMs > 0.01) releases.push(release);
+      else spray.burst(release.impact);
+    }
+
     // Bursts.
     for (let i = bursts.length - 1; i >= 0; i--) {
       const b = bursts[i]!;
@@ -342,6 +366,7 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
     for (const f of per) {
       f.slam.hide();
       f.slamClock.stop();
+      f.spray.hide();
       f.streak.visible = f.glow.visible = f.orb.visible = f.orbCore.visible = false;
     }
     for (const r of rocks) r.rock.visible = r.shadow.visible = r.mark.visible = false;
@@ -352,6 +377,8 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
     }
     bursts.length = 0;
     landings.length = 0;
+    releases.length = 0;
+    spray.reset();
     for (const wave of waves) {
       wave.hide();
       wavesFree.push(wave);

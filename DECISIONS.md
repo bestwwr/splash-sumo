@@ -374,3 +374,10 @@ A second mode, three against three, built in small steps next to today's game.
 - **Slipping on the other three:** while they walk, their arms are held as in Idle, or the swing hides the pose.
 - **In the live build** nobody has moves of this kind, so the three fighters look as always.
 - **Cost if wrong:** small. Everything is only drawn, the match does not know it.
+
+### D-HU-3: Pardon Me on screen
+- **The fan is the area that is hit**, to the centimetre (`test/sprayFx.test.ts` checks the picture against the rule). It keeps the heading of the tap and goes with her when she is pushed. The spray takes its place at the release for 0.16 s. A fall cancels it.
+- **Stars** over whoever slips: 36 x 15 px on every screen, three, two, one, always in front. Nothing blinks or moves, so it is the same with reduced motion.
+- **One puff** on the release. It is a file of its own on trial; with a release it belongs into `effects.m4a`.
+- **Before she may go online:** your own fighter is drawn a little ahead of the server there, so her own fan may slide away just before the release. She is in no online room today.
+- **Cost if wrong:** small, it is only drawn.
