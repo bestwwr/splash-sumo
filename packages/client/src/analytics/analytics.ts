@@ -20,10 +20,11 @@ export interface MatchInfo {
   mode: GameMode;
   /** Match seed: only recognises the same match after a reconnect. Kept on the device, never sent. */
   seed: number;
-  /** Matches with the same series can be rematches of each other: solo play, or one stay in one room. Never sent. */
+  /** Matches with the same series can be rematches of each other: solo, Big Splash, or one stay in one room. Never sent. */
   series: string;
   character: CharacterId;
-  difficulty: BotDifficulty;
+  /** Null where the player does not choose one. */
+  difficulty: BotDifficulty | null;
   humans: number;
   bots: number;
   viaInvite: boolean;
@@ -38,6 +39,12 @@ export interface MatchPerf {
   rocksHit: number;
 }
 
+/** How a match of two teams ended for the player's team. */
+export interface TeamResult {
+  outcome: "won" | "draw" | "lost";
+  durationMs: number;
+}
+
 export interface GameAnalytics {
   /** The game was opened. */
   opened(viaInvite: boolean): void;
@@ -47,6 +54,7 @@ export interface GameAnalytics {
   rematchClicked(mode: GameMode): void;
   matchStart(m: MatchInfo): void;
   matchEnd(m: MatchInfo, localId: string, result: MatchResult, winnerIsBot: boolean, perf: MatchPerf): void;
+  teamMatchEnd(m: MatchInfo, result: TeamResult, perf: MatchPerf): void;
   /** Log out or delete account: the next player on this device is somebody new. */
   reset(): void;
   /** Send what is waiting now (the page is being hidden, or is back online). */
@@ -56,7 +64,7 @@ export interface GameAnalytics {
 const noop = () => {};
 export const NO_ANALYTICS: GameAnalytics = {
   opened: noop, roomCreated: noop, roomJoined: noop, joinFailed: noop, rematchClicked: noop,
-  matchStart: noop, matchEnd: noop, reset: noop, flush: noop,
+  matchStart: noop, matchEnd: noop, teamMatchEnd: noop, reset: noop, flush: noop,
 };
 
 interface Session {
@@ -143,6 +151,24 @@ export function createGameAnalytics(deps: AnalyticsDeps): GameAnalytics {
     match_number: s.matches,
   });
 
+  type Ending = Pick<EventProps["match_end"], "placement" | "draw" | "eliminated_by" | "duration_ms" | "winner_is_bot">;
+  const countEnd = (m: MatchInfo, ending: Ending, perf: MatchPerf) => withSession((track, s) => {
+    if (m.seed === s.seed && s.ended) return; // results replayed after a reconnect
+    s.seed = m.seed;
+    s.ended = true;
+    s.endedAt = deps.now();
+    s.endedSeries = m.series;
+    track("match_end", {
+      ...matchProps(m, s),
+      ...ending,
+      fps_avg: perf.fpsAvg,
+      fps_p10: perf.fpsP10,
+      skills_used: perf.skillsUsed,
+      rocks_thrown: perf.rocksThrown,
+      rocks_hit: perf.rocksHit,
+    });
+  });
+
   return {
     opened: (viaInvite) => withSession((track) => {
       if (viaInvite) track("invite_opened", {});
@@ -160,28 +186,15 @@ export function createGameAnalytics(deps: AnalyticsDeps): GameAnalytics {
       track("match_start", { ...matchProps(m, s), is_rematch: isRematch, via_invite: m.viaInvite });
       s.endedSeries = null;
     }),
-    matchEnd: (m, localId, result, winnerIsBot, perf) => withSession((track, s) => {
-      if (m.seed === s.seed && s.ended) return; // results replayed after a reconnect
+    matchEnd(m, localId, result, winnerIsBot, perf) {
       const line = statLines(result).find((l) => l.playerId === localId);
       if (!line) return;
-      s.seed = m.seed;
-      s.ended = true;
-      s.endedAt = deps.now();
-      s.endedSeries = m.series;
-      track("match_end", {
-        ...matchProps(m, s),
-        placement: line.place,
-        draw: line.draw,
-        eliminated_by: line.cause,
-        duration_ms: line.durationMs,
-        winner_is_bot: winnerIsBot,
-        fps_avg: perf.fpsAvg,
-        fps_p10: perf.fpsP10,
-        skills_used: perf.skillsUsed,
-        rocks_thrown: perf.rocksThrown,
-        rocks_hit: perf.rocksHit,
-      });
-    }),
+      countEnd(m, { placement: line.place, draw: line.draw, eliminated_by: line.cause, duration_ms: line.durationMs, winner_is_bot: winnerIsBot }, perf);
+    },
+    teamMatchEnd(m, { outcome, durationMs }, perf) {
+      const lost = outcome === "lost";
+      countEnd(m, { placement: lost ? 2 : 1, draw: outcome === "draw", eliminated_by: null, duration_ms: Math.round(durationMs), winner_is_bot: lost }, perf);
+    },
     reset() {
       try {
         storage.removeItem(ANALYTICS_ID_KEY);

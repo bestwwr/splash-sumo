@@ -383,6 +383,7 @@ function loadPayload(): Promise<() => void> {
         controls,
         ui,
         sound,
+        analytics,
         player: () => ({ nickname: profile.nickname, character: profile.equippedFighter }),
         onHome() {
           idleActive = true;

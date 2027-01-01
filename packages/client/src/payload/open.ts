@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { CONFIG, cooldownOf, SKILL_OF, SkillPhase } from "@splash-sumo/shared";
 import { isProtected, winnerOf, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import type { GameAnalytics } from "../analytics/analytics";
 import type { Sound } from "../audio/sound";
 import type { Controls, SkillButtonState } from "../input/input";
 import { SKILL_INFO } from "../meta/catalog";
@@ -9,6 +10,7 @@ import { createSoundControls } from "../ui/soundControl";
 import { createBuzz } from "./buzz";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
 import { createClips } from "./clips";
+import { createCounts } from "./counts";
 import { createEndings } from "./endings";
 import { createExamples } from "./examples";
 import { createFighters } from "./fighters";
@@ -43,6 +45,7 @@ export interface PayloadPage {
   /** The element that holds what lies above the picture. */
   ui: HTMLElement;
   sound: Sound;
+  analytics: GameAnalytics;
   player(): Me;
   /** Where the card after a match leads to, apart from the rematch. The mode is closed by then. */
   onHome(): void;
@@ -54,9 +57,10 @@ export interface PayloadPage {
  * rematch after rematch, until the player goes back to the menus. The next time it goes on from there, so the bots
  * still know how well the player does.
  */
-export function createPayload({ renderer, controls, ui, sound, player, onHome, onChangeFighter }: PayloadPage): () => void {
+export function createPayload({ renderer, controls, ui, sound, analytics, player, onHome, onChangeFighter }: PayloadPage): () => void {
   const lessMotion = prefersReducedMotion();
   const matches = createSoloMatches(player, () => Math.floor(Math.random() * 2 ** 32));
+  const counts = createCounts(analytics);
   const { tiles } = matches.frame().round;
   const stage = createStage(tiles, lessMotion);
   const tub = createTub();
@@ -75,7 +79,9 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
     highlights: matches.highlights,
     rematch() {
       sound.stopAll();
+      counts.rematchClicked();
       matches.rematch();
+      counts.start(matches.frame());
     },
     changeFighter: () => leave(onChangeFighter),
     home: () => leave(onHome),
@@ -116,6 +122,7 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
 
     const match = matches.frame();
     const { round } = match;
+    counts.frame(match, ms, moments);
     // The clock stops with the round, but a tile that is sinking then still goes all the way down.
     sinceEnd = match.phase === "round" ? 0 : sinceEnd + ms;
     stage.floor.update(round.tiles, round.timeMs + sinceEnd);
@@ -148,6 +155,7 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
 
   return () => {
     matches.rematch(); // the first time, a match is waiting already
+    counts.start(matches.frame());
     for (const layer of layers) layer.classList.remove("hidden");
     window.addEventListener("resize", resize);
     resize();

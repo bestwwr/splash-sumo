@@ -358,6 +358,7 @@ A second mode, three against three, built in small steps next to today's game.
 - **Camera:** it looks from the front and a bit from above, slides with the tub, and keeps the tub and the player on the screen. It never shakes. For whoever wants less motion, it stands still and shows the whole map.
 - **In the picker:** every build has the map (`BIG_SPLASH` in `ui/screens/setup.ts`). It is not in `ARENAS`: what is in that list can be saved in the profile, also on the server, and starts today's match. So the choice lasts until the page is closed, and a match changes nothing in the profile.
 - **No level to choose:** the bots look for the right one on their own (D-PL-7).
+- **Play counts:** the same events as a normal solo match, with `mode` = `big_splash` (`docs/analytics.md`). Nothing goes to the account: no XP, stats or daily goals.
 - **Cost if wrong:** small. To close the mode again, take its map out of the picker; nothing is saved that would have to be cleaned up.
 
 ### D-PL-9: the defenders start first
