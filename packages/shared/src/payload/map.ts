@@ -11,16 +11,22 @@ import { PAYLOAD } from "./config";
  *   o  beside the path: can crack and sink
  */
 const FLOOR = [
-  "   # o o             o o # # # # o o o",
-  "  # # o o o       o o # # # # # # # o o o",
-  " # # # # o o   o o # # # # # # # # # # o o",
-  "o # # # # # o   # # # # # #   o # # # # # o",
-  " o o # # # # # # # # # # o o   o o # # # #",
-  "  o o o # # # # # # # o o       o o o # #",
-  "     o o o # # # # o o             o o #",
+  "      o o",
+  "   o o o o o               o             o",
+  "  o o # # # o o         o o o # # # # # o o o",
+  " o o # # # # o o o     o o # # # # # # # # o o o",
+  "o o # # # # # # o     o # # # # # # # # # # # o o o",
+  " o o # # # # # # #     # # # # # # # # # # # # # o o",
+  "  o o # # # # # # # # # # # # # # # # # # # # # # o o",
+  "   o o # # # # # # # # # # # # #     # # # # # # # o o",
+  "    o o o # # # # # # # # # # # o     o # # # # # # o o",
+  "       o o o # # # # # # # # o o     o o o # # # # o o",
+  "          o o o # # # # # o o o         o o # # # o o",
+  "             o             o               o o o o o",
+  "                                              o o",
 ];
 /** The mark in FLOOR under the tub's starting place: tile (0, 0), at x = 0 and z = 0. */
-const START = { row: 3, column: 6 };
+const START = { row: 6, column: 12 };
 
 /** Path tiles have ring 0, tiles beside the path have ring 1. */
 export function isPath(t: Tile): boolean {

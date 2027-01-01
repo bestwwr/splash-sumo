@@ -7,8 +7,8 @@ export interface SetupDeps {
   setProfile(p: Profile): void;
   onBack(): void;
   onFight(): void;
-  /** Loads the payload mode and returns what opens it. Its map is in the picker only with this. */
-  loadPayload?(): Promise<() => void>;
+  /** Loads the payload mode and returns what opens it. */
+  loadPayload(): Promise<() => void>;
 }
 
 export interface SetupScreen {
@@ -22,8 +22,7 @@ const DIFFS: ReadonlyArray<{ id: BotDifficulty; label: string }> = [
   { id: "hard", label: "Hard" },
 ];
 
-/** The payload mode is not in the game yet. Only a dev or test build can offer its map; the live build leaves it out. */
-const PAYLOAD = import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging";
+/** The map of the payload mode. It starts a match of another kind, so it is not in ARENAS and never in the profile. */
 const BIG_SPLASH = {
   id: "arena.payload",
   name: "Big Splash",
@@ -52,15 +51,15 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
   const maps = q<HTMLDivElement>(".setup-maps");
   const fighters = q<HTMLDivElement>(".setup-fighters");
   const seg = q<HTMLDivElement>(".setup-seg");
-  /** Whether that map is picked. The saved profile does not know it yet. */
+  /** Whether that map is picked. The saved profile does not know it. */
   let bigSplash = false;
 
   function render() {
     const p = deps.getProfile();
-    if (PAYLOAD) setLoading(false);
+    setLoading(false);
 
     maps.textContent = "";
-    for (const a of PAYLOAD && deps.loadPayload ? [...arenasForPicker(1), BIG_SPLASH, null] : arenasForPicker()) {
+    for (const a of [...arenasForPicker(1), BIG_SPLASH, null]) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "setup-card setup-map";
@@ -70,14 +69,14 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
         b.tabIndex = -1;
         b.innerHTML = `<span class="setup-name">Coming soon</span>`;
       } else {
-        const sel = a.id === (PAYLOAD && bigSplash ? BIG_SPLASH.id : p.arena);
+        const sel = a.id === (bigSplash ? BIG_SPLASH.id : p.arena);
         b.dataset.arena = a.id;
         b.classList.toggle("selected", sel);
         b.setAttribute("aria-pressed", String(sel));
         b.innerHTML = `<svg class="setup-face" width="1.4em" height="1em" viewBox="0 0 42 30" aria-hidden="true"><path fill="#ff853c" d="M1 29 15 9h12l14 20H1ZM16 1l4 5h-4l-4-5Zm11 0h5l-6 5h-4Z"/><path fill="#622514" d="m9 25 8-12 4 6 4-6 8 12Z"/></svg><span class="setup-name">${a.name}</span>${
           sel ? '<span class="setup-check" aria-hidden="true">✓</span>' : ""
         }`;
-        if (PAYLOAD && a === BIG_SPLASH) b.querySelector("svg")!.outerHTML = BIG_SPLASH.face;
+        if (a === BIG_SPLASH) b.querySelector("svg")!.outerHTML = BIG_SPLASH.face;
       }
       maps.appendChild(b);
     }
@@ -86,8 +85,8 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
     for (const c of fightersForGrid(p)) {
       if (!c?.fighterId) continue;
       // The payload mode has only the fighters that players can choose.
-      if (PAYLOAD && bigSplash && c.onTrial) continue;
-      const sel = c.fighterId === (PAYLOAD && bigSplash ? p.equippedFighter : fighterOf(p));
+      if (bigSplash && c.onTrial) continue;
+      const sel = c.fighterId === (bigSplash ? p.equippedFighter : fighterOf(p));
       const b = document.createElement("button");
       b.type = "button";
       b.className = "setup-card setup-fighter";
@@ -102,7 +101,7 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
     }
 
     seg.textContent = "";
-    if (PAYLOAD && bigSplash) {
+    if (bigSplash) {
       seg.innerHTML = '<span class="setup-diff" style="display: grid; place-items: center; cursor: default">3 vs 3 · They adjust to you</span>';
       return;
     }
@@ -125,9 +124,9 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
     fight.textContent = loading ? "Loading…" : "FIGHT!";
   }
 
-  async function openPayload(load: () => Promise<() => void>) {
+  async function openPayload() {
     setLoading(true);
-    const open = await load();
+    const open = await deps.loadPayload();
     // Whoever went back or picked something else in the meantime does not want it any more.
     if (el.classList.contains("hidden") || !q<HTMLButtonElement>(".setup-fight").disabled) return;
     setLoading(false);
@@ -138,10 +137,8 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
   maps.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.setup-map");
     if (!b || b.getAttribute("aria-disabled") === "true" || !b.dataset.arena) return;
-    if (PAYLOAD) {
-      bigSplash = b.dataset.arena === BIG_SPLASH.id;
-      if (bigSplash) return render();
-    }
+    bigSplash = b.dataset.arena === BIG_SPLASH.id;
+    if (bigSplash) return render();
     const p = deps.getProfile();
     if (p.arena !== b.dataset.arena) deps.setProfile({ ...p, arena: b.dataset.arena });
     render();
@@ -163,9 +160,7 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
     render();
   });
   q<HTMLButtonElement>(".setup-back").addEventListener("click", () => deps.onBack());
-  q<HTMLButtonElement>(".setup-fight").addEventListener("click", () =>
-    PAYLOAD && bigSplash ? void openPayload(deps.loadPayload!) : deps.onFight(),
-  );
+  q<HTMLButtonElement>(".setup-fight").addEventListener("click", () => (bigSplash ? void openPayload() : deps.onFight()));
 
   return {
     show() {

@@ -10,8 +10,10 @@ import { createBuzz } from "./buzz";
 import { createView, mapPoints, type Margins, type Shot, type View } from "./camera";
 import { createClips } from "./clips";
 import { createEndings } from "./endings";
+import { createExamples } from "./examples";
 import { createFighters } from "./fighters";
 import { createFollow } from "./follow";
+import { createGate } from "./gate";
 import { createGoal } from "./goal";
 import { createResult } from "./result";
 import { backIn, createSigns } from "./signs";
@@ -20,12 +22,15 @@ import { createSounds } from "./sounds";
 import { createStage } from "./stage";
 import { createTags } from "./tags";
 import { createTub } from "./tub";
+import { createWay } from "./way";
 import "./signs.css";
 
 /** Room for the signs above the map and for the thumbs below it, in screen points. */
 const WHOLE_MAP = { upright: { left: 8, right: 8, top: 138, bottom: 170 }, sideways: { left: 24, right: 24, top: 60, bottom: 90 } };
 /** The same around the tub and the player when the camera is close. */
 const CLOSE = { upright: { left: 12, right: 12, top: 138, bottom: 170 }, sideways: { left: 70, right: 70, top: 62, bottom: 30 } };
+/** The same around the player in the set-up, for the countdown, a line of help and the examples (signs.css). */
+const IN_SETUP = { upright: { ...CLOSE.upright, top: 210, bottom: 205 }, sideways: { ...CLOSE.sideways, bottom: 110 } };
 const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
 /** The card with the result comes when one has seen the ending. Without motion, there is less to see (s). */
 const RESULT_AFTER = 2.4;
@@ -55,15 +60,17 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
   const { tiles } = matches.frame().round;
   const stage = createStage(tiles, lessMotion);
   const tub = createTub();
+  const gate = createGate(lessMotion);
+  const way = createWay();
   const goal = createGoal();
   const clips = createClips();
   const endings = createEndings(tub, lessMotion, (ending) => sound.play(clips[ending]));
-  stage.scene.add(tub.group, goal.group, endings.group);
+  stage.scene.add(tub.group, gate.group, way.group, goal.group, endings.group);
   const fighters = createFighters(stage.scene, stage.floor, lessMotion);
   const pageLayers = [...ui.children];
+  const showExamples = createExamples(ui, controls.device);
   const showSigns = createSigns(ui);
-  const showTags = createTags(ui); // behind the signs
-  const showCountdown = createCountdown(ui);
+  const showTags = createTags(ui, lessMotion); // behind the signs
   const showResult = createResult(ui, {
     highlights: matches.highlights,
     rematch() {
@@ -90,7 +97,7 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
     if (lessMotion) {
       const wholeMap = view.fit(points, clearOfNotch(WHOLE_MAP[way]));
       shoot = () => wholeMap;
-    } else shoot = createFollow(view, clearOfNotch(CLOSE[way]), clearOfNotch(EDGES));
+    } else shoot = createFollow(view, clearOfNotch(CLOSE[way]), clearOfNotch(EDGES), clearOfNotch(IN_SETUP[way]));
   }
   renderer.compile(stage.scene, stage.camera); // also what shows up later, so that nothing stutters then
 
@@ -113,12 +120,14 @@ export function createPayload({ renderer, controls, ui, sound, player, onHome, o
     sinceEnd = match.phase === "round" ? 0 : sinceEnd + ms;
     stage.floor.update(round.tiles, round.timeMs + sinceEnd);
     tub.place(round.tubAt);
+    gate.show(match);
+    way.show(match);
     goal.show(match);
     const seen = endings.update(match, ms / 1000);
     fighters.update(match, now / 1000, ms / 1000);
     showSigns(match);
-    showCountdown(matches.countdown());
-    playSounds(match, moments, matches.countdown());
+    showExamples(match);
+    playSounds(match, moments);
     const isWon = winnerOf(match) !== null;
     showResult(match, isWon && seen >= (lessMotion ? RESULT_AFTER_STILL : RESULT_AFTER));
     controls.setEnabled(!isWon); // the thumb now has buttons to tap where the stick was
@@ -155,8 +164,8 @@ function clearOfNotch({ left, right, top, bottom }: Margins): Margins {
 }
 
 /**
- * The skill button is lit when the skill can be used and, as in today's game, also in the countdown. While the
- * player is out, it counts the seconds until they come back.
+ * The skill button is lit when the skill can be used. While the player is out, it counts the seconds until they come
+ * back.
  */
 export function skillState(match: PayloadMatch): SkillButtonState {
   const { phase, round } = match;
@@ -167,22 +176,5 @@ export function skillState(match: PayloadMatch): SkillButtonState {
     label: backIn(match) > 0 ? String(backIn(match)) : SKILL_INFO[skill].name,
     cooldownFrac: me.skillCooldownMs / cooldownOf(skill),
     ready: canAct && me.skillCooldownMs <= 0 && me.skillPhase === SkillPhase.NONE,
-  };
-}
-
-/** The big number in the middle of the screen before a round. */
-function createCountdown(ui: HTMLElement): (count: number | "GO!" | null) => void {
-  const text = document.createElement("div");
-  text.className = "center-text";
-  text.style.pointerEvents = "none";
-  ui.append(text);
-  let shown: number | "GO!" | null = null;
-  return (count) => {
-    if (count === shown) return;
-    shown = count;
-    text.textContent = count === null ? "" : String(count);
-    text.classList.remove("pop");
-    void text.offsetWidth; // lets the animation start again
-    if (count !== null) text.classList.add("pop");
   };
 }

@@ -12,7 +12,7 @@ import {
 import { isDashing } from "../../src/physics";
 import { createMatch, isSupported, step } from "../../src/simulation";
 import { SkillPhase, type PlayerInput } from "../../src/types";
-import { randomThumbs, TEAMS } from "./helpers";
+import { openRound, randomThumbs, TEAMS } from "./helpers";
 
 const SECOND = CONFIG.TICK_HZ;
 const LAVA = { x: 9, z: 12 };
@@ -93,7 +93,7 @@ describe("a fall", () => {
 });
 
 describe("coming back", () => {
-  it("pushers come back 6 m behind the tub or at their start line, defenders 3 m behind the finish", () => {
+  it("pushers come back 6 m behind the tub or at their start line, defenders 3.4 m behind the finish", () => {
     const all = Object.fromEntries(TEAMS.map((s) => [s.id, nearlyBack(0)]));
     for (const pushing of [0, 1] as const) {
       for (let tubAt = 0; tubAt <= 20; tubAt += 0.1) {
@@ -102,11 +102,11 @@ describe("coming back", () => {
         const path = new Set(state.tiles.filter(isPath).map((t) => hexKey(t.q, t.r)));
         for (const team of [0, 1]) {
           // Three who come back together stand side by side.
-          const row = state.players.filter((p) => p.team === team).map((p) => onPath(p, team === pushing ? Math.max(-3, tubAt - 6) : 23));
-          expect(row.sort((a, b) => a.aside - b.aside)).toEqual([-1.05, 0, 1.05].map((aside) => ({ ahead: 0, aside })));
+          const row = state.players.filter((p) => p.team === team).map((p) => onPath(p, team === pushing ? Math.max(-4, tubAt - 6) : 23.4));
+          expect(row.sort((a, b) => a.aside - b.aside)).toEqual([-1.5, 0, 1.5].map((aside) => ({ ahead: 0, aside })));
         }
         for (const p of state.players) {
-          const s = p.team === pushing ? Math.max(-3, tubAt - 6) : 23;
+          const s = p.team === pushing ? Math.max(-4, tubAt - 6) : 23.4;
           const { dirX, dirZ } = pathPoint(s);
           expect((Math.sin(p.facing) * dirX + Math.cos(p.facing) * dirZ) * (p.team === pushing ? 1 : -1)).toBeCloseTo(1, 6);
           const h = worldToHex(p.x, p.z);
@@ -119,13 +119,13 @@ describe("coming back", () => {
   it.each([
     ["nobody near: in the middle", {}, 0],
     ["a rival more than 3 m away: in the middle", { bot1: 3.1 }, 0],
-    ["a rival less than 3 m away: on the other side", { bot1: 2.9 }, -1.05],
-    ["a rival in the middle", { bot1: 0.1 }, -1.05],
-    ["a rival in the middle, on the other side", { bot1: -0.1 }, 1.05],
-    ["rivals in the middle and on one side", { bot1: 0, bot3: 1.05 }, -1.05],
-    ["rivals everywhere: where there is most room", { bot1: 0, bot3: 1.05, bot5: -1.3 }, -1.05],
-    ["a teammate in the middle", { bot2: 0 }, 1.05],
-    ["no free place: better on top of a teammate than of a rival", { bot1: 0, bot3: 1.05, bot2: -1.05 }, -1.05],
+    ["a rival less than 3 m away: on the other side", { bot1: 2.9 }, -1.5],
+    ["a rival in the middle", { bot1: 0.1 }, -1.5],
+    ["a rival in the middle, on the other side", { bot1: -0.1 }, 1.5],
+    ["rivals in the middle and on one side", { bot1: 0, bot3: 1.5 }, -1.5],
+    ["rivals everywhere: where there is most room", { bot1: 0, bot3: 1.5, bot5: -1.3 }, -1.5],
+    ["a teammate in the middle", { bot2: 0 }, 1.5],
+    ["no free place: better on top of a teammate than of a rival", { bot1: 0, bot3: 1.5, bot2: -1.5 }, -1.5],
   ])("%s", (_, others, aside) => {
     const line = pathPoint(2);
     const round = roundAt(0, { you: nearlyBack(0) }, { tubAt: 8 });
@@ -213,7 +213,7 @@ describe("the first second after coming back", () => {
 describe("a long, wild round", () => {
   it.each(Array.from({ length: 20 }, (_, i) => i + 1))("everybody who falls comes back on safe floor (seed %i)", (seed) => {
     const thumbs = randomThumbs(seed);
-    let round = createPayloadRound(seed, TEAMS, (seed % 2) as 0 | 1);
+    let round = openRound(seed, TEAMS, (seed % 2) as 0 | 1);
     const since = new Map<string, { type: string; tick: number }>();
     let returns = 0;
     for (let tick = 1; tick <= 90 * SECOND; tick++) {
