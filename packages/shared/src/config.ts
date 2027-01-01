@@ -221,8 +221,11 @@ const BASE = {
   NET_RTT_INIT_MS: 150,
   /** When the server corrects your predicted position, ease the difference out over about this long. */
   NET_PREDICT_SMOOTH_MS: 120,
-  /** Corrections bigger than this (a big shove, a respawn) jump instead of sliding. */
-  NET_PREDICT_SNAP_M: 2,
+  /**
+   * Corrections bigger than this (after a break in the connection) jump instead of sliding. A hard hit needs up to
+   * 4.5 m at 300 ms round trip, when you were running the other way.
+   */
+  NET_PREDICT_SNAP_M: 5,
   NET_COUNTDOWN_MS: 3000,
   /** A room with nobody connected closes after this long... */
   NET_EMPTY_ROOM_MS: 30_000,

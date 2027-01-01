@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CONFIG, Phase, createMatch, encodeSnap, maxSpeed,
+  CONFIG, Phase, applyMovement, createMatch, encodeSnap, maxSpeed,
   type ClientMsg, type MatchState, type Player, type PlayerSetup, type StartMsg,
 } from "@splash-sumo/shared";
 import { LocalPredictor, type SentInput } from "../src/net/prediction";
@@ -14,6 +14,8 @@ const setups: PlayerSetup[] = [
 function player(over: Partial<Player> = {}): Player {
   return { ...createMatch(5, setups).players[1]!, x: 0, z: 0, vx: 0, vz: 0, ...over };
 }
+
+const FRAME = 1000 / 60;
 
 /** Clock where snaps arrive `down` ms after the server made them (min offset = down). */
 const clock = (down: number) => ({ serverTime: (now: number) => now - down, minOffsetMs: () => down });
@@ -75,8 +77,32 @@ describe("LocalPredictor", () => {
     let x = first;
     for (let i = 1; i <= 60; i++) x = lp.render(1093 + i * 16, 16)!.x;
     expect(x).toBeCloseTo(0.5, 2); // and settles on the server's answer
-    lp.onSnap(player({ x: 5 }), 2000, 2060); // 4.5 m away: jump
-    expect(lp.render(2069, 16)!.x).toBeCloseTo(5, 3);
+    lp.onSnap(player({ x: 6 }), 2000, 2060); // 5.5 m away: jump
+    expect(lp.render(2069, 16)!.x).toBeCloseTo(6, 3);
+  });
+
+  it.each([100, 200, 300])("P5c: a hard hit while you run the other way slides you off, it doesn't make you jump: %i ms round trip", (rtt) => {
+    const PUSH = 12.5; // a full dash
+    const run = { seq: 1, dirX: -1, dirZ: 0, skill: false };
+    const lp = new LocalPredictor(() => [{ ...run, at: 0 }, { ...run, seq: 2, at: 1 }], clock(rtt / 2));
+    // The first answer tells the round trip.
+    lp.onSnap(player({ lastProcessedSeq: 1 }), rtt / 2, rtt);
+    const server = player({ lastProcessedSeq: 2 });
+    let last = lp.render(rtt, FRAME)!.x, fastest = 0, now = rtt, t = rtt / 2;
+    for (let snap = 1; snap <= 30; snap++) {
+      if (snap === 15) Object.assign(server, { vx: PUSH, hitStunMs: CONFIG.HIT_STUN_MS });
+      applyMovement(server, run, CONFIG.NET_SNAP_MS);
+      t += CONFIG.NET_SNAP_MS;
+      for (; now < t + rtt / 2; now += FRAME) {
+        const { x } = lp.render(now, FRAME)!;
+        fastest = Math.max(fastest, x - last);
+        last = x;
+      }
+      lp.onSnap({ ...server }, t, now);
+    }
+    expect(lp.rttMs()).toBe(rtt);
+    expect(fastest).toBeGreaterThan(0.2);
+    expect(fastest).toBeLessThan(0.7); // three or four times as fast as the push itself, for a moment
   });
 
   it("P5b: a change in the RTT estimate doesn't make the fighter jump", () => {
