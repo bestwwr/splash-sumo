@@ -9,11 +9,13 @@ import { clamp01, smooth } from "./groundSlam";
 const REACH = CONFIG.SLAM_RADIUS;
 const CHUNKS = 12;
 const PUFFS = 14;
-const DUST = "#d8c6b8";
-/** On a light floor the dust is darker. */
-const DARK_DUST = "#a89488";
+/** Thin and close to the color of the floor: paler or thicker dust looks like one more row of stones. */
+const DUST = { color: "#c48f61", opacity: 0.48 };
+const DUST_ON_LIGHT = { color: "#80543e", opacity: 0.38 };
+/** The largest puff (m). */
+const PUFF = 0.2;
 
-/** All chunks have dropped and the dust has settled by then (ms after the landing). */
+/** All chunks have dropped by then (ms after the landing). The dust is gone earlier. */
 export const DEBRIS_END = 480;
 
 /** Uneven, and always in the same way. */
@@ -45,10 +47,10 @@ export function createDebris(chunk: THREE.BufferGeometry, stone: THREE.Material,
     height: 0.55 + random() * 0.5,
     turn: random() * 9,
   }));
-  const puffSpots = around(PUFFS, () => random() * 0.3).map((angle) => ({ angle, size: 0.8 + random() * 0.4, turn: random() * 6 }));
+  const puffSpots = around(PUFFS, () => random() * 0.3).map((angle) => ({ angle, size: 0.67 + random() * 0.33, turn: random() * 6 }));
 
   return () => {
-    const color = lightFloor ? DARK_DUST : DUST;
+    const { color, opacity } = lightFloor ? DUST_ON_LIGHT : DUST;
     const chunks = new THREE.InstancedMesh(chunk, stone, CHUNKS);
     const dustLook = new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true, emissive: color, emissiveIntensity: 0.35, transparent: true, depthWrite: false });
     const dust = new THREE.InstancedMesh(puff, dustLook, PUFFS);
@@ -75,16 +77,16 @@ export function createDebris(chunk: THREE.BufferGeometry, stone: THREE.Material,
           put(chunks, i);
         }
 
-        dustLook.opacity = 0.85 * smooth(ms, 0, 40) * (1 - smooth(ms, 180, DEBRIS_END));
+        dustLook.opacity = opacity * smooth(ms, 0, 50) * (1 - smooth(ms, 120, 360));
         dust.visible = dustLook.opacity > 0.004;
         dust.count = hit ? PUFFS : PUFFS / 2;
         const rolled = 1 - (1 - clamp01(ms / 420)) ** 2.2;
         for (let i = 0; i < dust.count; i++) {
           const spot = puffSpots[i]!;
           const out = THREE.MathUtils.lerp(0.5, REACH - 0.32, rolled);
-          piece.position.set(Math.sin(spot.angle) * out, 0.1 + 0.16 * rolled * spot.size, Math.cos(spot.angle) * out);
+          piece.position.set(Math.sin(spot.angle) * out, 0.1 + 0.19 * rolled * spot.size, Math.cos(spot.angle) * out);
           piece.rotation.set(spot.turn, spot.turn * 2, 0);
-          piece.scale.setScalar((0.1 + 0.15 * rolled) * spot.size * (1 - 0.7 * smooth(ms, 300, 600)));
+          piece.scale.setScalar(PUFF * (0.4 + 0.6 * rolled) * spot.size);
           put(dust, i);
         }
       },

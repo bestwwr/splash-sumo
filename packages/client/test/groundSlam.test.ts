@@ -245,6 +245,22 @@ describe("the floor of a slam", () => {
     expect(shown({ hit: true, calm: true })).toEqual([0, 0]);
   });
 
+  it.each([{ light: false, most: 0.48 }, { light: true, most: 0.38 }])("the dust stays thin and small, and leaves the stones in sight: light floor $light", ({ light, most }) => {
+    const { group, start } = createSlamFloor(light).wave();
+    const dust = group.children.filter((o) => o instanceof THREE.InstancedMesh)[2]! as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    const place = new THREE.Matrix4();
+    const at = (ms: number) => {
+      start(0, 0, { ms, hit: true, calm: false });
+      const sizes = Array.from({ length: dust.count }, (_, i) => (dust.getMatrixAt(i, place), place.getMaxScaleOnAxis()));
+      return { opacity: dust.visible ? dust.material.opacity : 0, largest: Math.max(...sizes) };
+    };
+    expect(at(25).opacity).toBeLessThan(most);
+    for (const ms of [50, 120]) expect(at(ms).opacity).toBeCloseTo(most);
+    expect(at(240).opacity).toBeLessThan(most * 0.6);
+    expect(at(360).opacity).toBe(0);
+    for (const ms of frames(0, 360)) expect(at(ms).largest).toBeLessThanOrEqual(0.2);
+  });
+
   it("half of the chunks and dust still go all the way around", () => {
     const place = new THREE.Matrix4(), at = new THREE.Vector3();
     for (const pieces of piecesOf(100, { hit: false, calm: false }).slice(1)) {
