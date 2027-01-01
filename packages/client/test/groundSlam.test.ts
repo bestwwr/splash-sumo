@@ -208,7 +208,7 @@ describe("the floor of a slam", () => {
       expect(now).toBeLessThanOrEqual(REACH + 1e-6);
       shown += FRAME;
     } while (wave.step(FRAME));
-    expect(shown).toBeLessThan(450);
+    expect(shown).toBeLessThan(calm ? 450 : 500);
     expect(wave.group.visible).toBe(false);
   });
 
@@ -219,18 +219,58 @@ describe("the floor of a slam", () => {
     expect(waveReach(300)).toBeCloseTo(REACH);
   });
 
+  /** The wave's stones, the chunks and the dust. */
+  function piecesOf(ms: number, opts: { hit: boolean; calm: boolean }) {
+    const { group, start } = createSlamFloor(false).wave();
+    start(0, 0, { ms, ...opts });
+    return group.children.filter((o) => o instanceof THREE.InstancedMesh);
+  }
+
   it("raises lower stones when nobody is hit, and none with less motion", () => {
     const stonesOf = (opts: { hit: boolean; calm: boolean }) => {
-      const wave = createSlamFloor(false).wave();
-      wave.start(0, 0, { ms: 100, ...opts });
-      const stones = wave.group.children.find((o) => o instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
-      stones.computeBoundingBox();
-      return { shown: stones.visible, top: stones.boundingBox!.max.y };
+      const [stones] = piecesOf(100, opts);
+      stones!.computeBoundingBox();
+      return { shown: stones!.visible, top: stones!.boundingBox!.max.y };
     };
     const [hit, nobody] = [stonesOf({ hit: true, calm: false }), stonesOf({ hit: false, calm: false })];
     expect(hit.shown && nobody.shown).toBe(true);
     expect(nobody.top).toBeLessThan(hit.top - 0.05);
     expect(stonesOf({ hit: true, calm: true }).shown).toBe(false);
+  });
+
+  it("throws up chunks and dust, half of them when nobody is hit, and none with less motion", () => {
+    const shown = (opts: { hit: boolean; calm: boolean }) => piecesOf(100, opts).slice(1).map((o) => (o.visible ? o.count : 0));
+    expect(shown({ hit: true, calm: false })).toEqual([12, 14]);
+    expect(shown({ hit: false, calm: false })).toEqual([6, 7]);
+    expect(shown({ hit: true, calm: true })).toEqual([0, 0]);
+  });
+
+  it("half of the chunks and dust still go all the way around", () => {
+    const place = new THREE.Matrix4(), at = new THREE.Vector3();
+    for (const pieces of piecesOf(100, { hit: false, calm: false }).slice(1)) {
+      const sides = Array.from({ length: pieces.count }, (_, i) => (pieces.getMatrixAt(i, place), at.setFromMatrixPosition(place), Math.floor((Math.atan2(at.x, at.z) / Math.PI + 1) * 2)));
+      expect(new Set(sides).size).toBe(4);
+    }
+  });
+
+  it("the star under the fists stays small, smaller when nobody is hit, and is not there with less motion", () => {
+    const width = (opts: { hit: boolean; calm: boolean }) => {
+      const wave = createSlamFloor(false).wave();
+      wave.start(0, 0, { ms: 0, ...opts });
+      let widest = 0;
+      do {
+        for (const part of wave.group.children.slice(5, 8)) {
+          const { radius } = (part as THREE.Mesh).geometry.boundingSphere ?? ((part as THREE.Mesh).geometry.computeBoundingSphere(), (part as THREE.Mesh).geometry.boundingSphere!);
+          if (part.visible) widest = Math.max(widest, radius * part.scale.x);
+        }
+      } while (wave.step(FRAME));
+      return widest;
+    };
+    const hit = width({ hit: true, calm: false });
+    expect(hit).toBeGreaterThan(1.1);
+    expect(hit).toBeLessThan(1.35);
+    expect(width({ hit: false, calm: false })).toBeLessThan(hit - 0.15);
+    expect(width({ hit: true, calm: true })).toBe(0);
   });
 });
 
@@ -240,7 +280,7 @@ describe("slams in a match", () => {
     const scene = new THREE.Scene();
     const fx = createSkillFx(scene);
     const shown = () => scene.children[0]!.children.filter((o) => o instanceof THREE.Group && o.visible) as THREE.Group[];
-    return { fx, waves: () => shown().filter((g) => g.children.length === 5), lines: () => shown().filter((g) => g.children.length === 3) };
+    return { fx, waves: () => shown().filter((g) => g.children.length > 3), lines: () => shown().filter((g) => g.children.length === 3) };
   }
   const slamming = (ms: number): Partial<Player> => ({ skillPhase: SkillPhase.WINDUP, skillPhaseMs: LANDING - ms });
 
@@ -265,7 +305,7 @@ describe("slams in a match", () => {
     for (const x of [1, 3]) fx.onEvent(slamAt([], x), match);
     fx.update(match, match.timeMs, FRAME / 1000);
     expect(waves().map((w) => w.position.x).sort()).toEqual([1, 3]);
-    for (const _ of frames(0, 450)) fx.update(match, match.timeMs, FRAME / 1000);
+    for (const _ of frames(0, 500)) fx.update(match, match.timeMs, FRAME / 1000);
     expect(waves()).toHaveLength(0);
   });
 
