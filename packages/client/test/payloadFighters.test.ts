@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EliminationCause } from "@splash-sumo/shared";
+import { EliminationCause, SkillPhase } from "@splash-sumo/shared";
 import { createPayloadMatch, PAYLOAD, pickPayloadTeams, type PayloadEvent, type PayloadMatch } from "@splash-sumo/shared/src/payload";
 import { createFighters } from "../src/payload/fighters";
 import { createBubble, createMark } from "../src/payload/marks";
@@ -14,10 +14,11 @@ vi.mock("../src/render/players", () => ({
     group: new THREE.Group().add(...players.map(() => new THREE.Group())),
     update: vi.fn(),
     squash: vi.fn(),
+    thrown: vi.fn(),
     dispose: vi.fn(),
   })),
 }));
-vi.mock("../src/render/fx", () => ({ createFx: vi.fn(() => ({ poof: vi.fn(), bonk: vi.fn(), update: vi.fn() })) }));
+vi.mock("../src/render/fx", () => ({ createFx: vi.fn(() => ({ poof: vi.fn(), bonk: vi.fn(), dust: vi.fn(), update: vi.fn() })) }));
 vi.mock("../src/render/skillFx", () => ({ createSkillFx: vi.fn(() => ({ onEvent: vi.fn(), update: vi.fn(), reset: vi.fn() })) }));
 
 function newMatch(seed: number): PayloadMatch {
@@ -102,6 +103,18 @@ describe("the fighters of the payload mode", () => {
     const { players } = skillFx.update.mock.calls[0]![0];
     expect(players).toHaveLength(5);
     expect(players.every((p) => p.alive)).toBe(true);
+  });
+
+  it("a Ground Slam throws the rivals it hits, but not one in a shell", () => {
+    const { fighters, figures, skillFx } = setUp();
+    const match = newMatch(1);
+    const [tank, hit, shelled] = match.round.players;
+    Object.assign(shelled!, { character: "turtle", skillPhase: SkillPhase.ACTIVE, skillPhaseMs: 500 });
+    fighters.update(match, 0, 0.1);
+    fighters.show({ events: [{ type: "slamImpact", playerId: tank!.id, x: 2, z: 1, hitIds: [hit!.id, shelled!.id] }], match });
+    expect(figures()[0]!.thrown.mock.calls).toEqual([[hit!.id, 2, 1]]);
+    // The wave needs the players of this mode, to know who was hit.
+    expect(skillFx.onEvent.mock.calls[0]![1].players).toBe(match.round.players);
   });
 
   it("shows a shove with sparks between the two, and a fall with a puff", () => {

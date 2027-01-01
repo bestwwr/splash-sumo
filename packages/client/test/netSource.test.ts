@@ -242,4 +242,31 @@ describe("NetSource", () => {
     for (let i = 41; i <= 80; i++) c.add(i * 50, i * 50 - 100); // from here the server runs 100 ms behind
     expect(c.serverTime(4000)).toBeCloseTo(4000 - 100, 5);
   });
+
+  describe("a Ground Slam that throws your own fighter", () => {
+    const slam = (hitIds: string[]): SimEvent => ({ type: "slamImpact", playerId: "a", x: 1, z: 2, hitIds });
+
+    it("is told as soon as it arrives, once, and is the same event that comes later for everyone", () => {
+      const { src } = make();
+      for (let i = 0; i <= 6; i++) src.onSnap(snapAt(i, { events: i === 6 ? [slam(["b"])] : [] }), i * 50);
+      const early = src.advance(0, ZERO).flatMap((b) => b.events);
+      const own = src.ownThrow();
+      expect(early).toEqual([]);
+      expect(own).toEqual(slam(["b"]));
+      expect(src.ownThrow()).toBeNull();
+      const later = src.advance(120, ZERO).flatMap((b) => b.events);
+      expect(later).toHaveLength(1);
+      expect(later[0]).toBe(own);
+    });
+
+    it("is not told when it hits somebody else, or when it is old news", () => {
+      const { src, at } = make();
+      src.onSnap(snapAt(0), 0);
+      src.onSnap(snapAt(1, { events: [slam([])] }), 50);
+      expect(src.ownThrow()).toBeNull();
+      src.onSnap(snapAt(2, { events: [slam(["b"])] }), 100);
+      at(100 + 300);
+      expect(src.ownThrow()).toBeNull();
+    });
+  });
 });

@@ -13,7 +13,7 @@ type Joint = (typeof JOINTS)[number];
  * Turn in degrees around the fighter's own axes: x nods down, y turns to the viewer's right, z tips to the viewer's
  * left. The fighter faces the viewer, so its right arm is on the viewer's left and lifts with a negative z.
  */
-type Turn = readonly [x: number, y: number, z: number];
+export type Turn = readonly [x: number, y: number, z: number];
 
 interface Move {
   /** Seconds. */
@@ -57,7 +57,7 @@ export const SELECTION_MOVES: Record<CharacterId, Move> = {
   },
 };
 
-const turnOf = (t: Turn | undefined) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...((t ?? [0, 0, 0]).map(THREE.MathUtils.degToRad) as [number, number, number])));
+export const turnOf = (t: Turn | undefined) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...((t ?? [0, 0, 0]).map(THREE.MathUtils.degToRad) as [number, number, number])));
 
 /** The joint turns `at` seconds into the fighter's move, hips outwards; empty outside the move. */
 export function selectionPose(character: CharacterId, at: number): Array<{ joint: Joint; turn: THREE.Quaternion }> {
