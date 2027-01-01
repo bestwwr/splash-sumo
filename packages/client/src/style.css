@@ -629,6 +629,9 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
 .setup-name { font-size: calc(15 * var(--u)); font-weight: 800; }
 .setup-sub { font-size: calc(11 * var(--u)); color: var(--ink-dim); }
 .setup-check { position: absolute; top: calc(4 * var(--u)); right: calc(8 * var(--u)); font-size: calc(16 * var(--u)); font-weight: 900; color: var(--lava-hot); }
+/* Right under the fighter cards, in line with them. Takes no room when it is empty. */
+.setup-note { margin: calc(-8 * var(--u)) 0 0 calc(88 * var(--u)); font-size: calc(14 * var(--u)); font-weight: 700; color: var(--ink); }
+.setup-note:empty { position: absolute; }
 .setup-bottom { justify-content: flex-start; }
 .setup-seg { display: flex; border-radius: calc(12 * var(--u)); overflow: hidden; border: 1px solid var(--card-edge); }
 .setup-diff {
@@ -656,6 +659,7 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
   .setup-row { flex-wrap: wrap; gap: calc(6 * var(--u)); }
   .setup-label { width: 100%; }
   .setup-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: calc(8 * var(--u)); }
+  .setup-note { margin-left: 0; }
   .setup-card { flex-direction: column; justify-content: center; gap: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(4 * var(--u)); text-align: center; }
   .setup-seg { width: 100%; }
   .setup-diff { flex: 1; min-width: 0; padding: 0 calc(4 * var(--u)); }
