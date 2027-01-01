@@ -25,6 +25,8 @@ interface PlayerMesh {
   body: THREE.Group;
   shadow: THREE.Mesh;
   ring: THREE.Mesh | null;
+  /** The near part of the ring, drawn over the fighters. Only in dev and test builds. */
+  ringFront: THREE.Mesh | null;
   squashT: number;
   squashDir: THREE.Vector2;
   /** The height the feet are drawn at; null until first placed. */
@@ -67,6 +69,9 @@ const GRAVITY = (2 * 1.4) / (CONFIG.FALL_ELIMINATE_MS / 1000) ** 2;
 const DROP = { rise: 4, lean: 220 };
 const FOOT_DIRS = Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * FOOT_REACH, Math.sin((i * Math.PI) / 3) * FOOT_REACH] as const);
 
+/** How much of your own ring is seen through the fighters in front of it: the near 120 degrees. */
+const RING_FRONT = (2 * Math.PI) / 3;
+
 /** Height to stand at: the highest tile under the feet, so a taller neighbor never covers a foot. */
 export function standingHeight(groundY: (x: number, z: number) => number, x: number, z: number): number {
   const center = groundY(x, z);
@@ -83,6 +88,7 @@ let shadowTex: THREE.CanvasTexture | null = null;
 let shadowGeo: THREE.PlaneGeometry | null = null;
 let shadowMat: THREE.MeshBasicMaterial | null = null;
 let ringGeo: THREE.RingGeometry | null = null;
+let ringFrontGeo: THREE.RingGeometry | null = null;
 function sharedShadow(): { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial } {
   shadowTex ??= blobShadowTexture();
   shadowGeo ??= new THREE.PlaneGeometry(CONFIG.PLAYER_RADIUS * 2.6, CONFIG.PLAYER_RADIUS * 2.6);
@@ -100,6 +106,7 @@ function buildPlayerMesh(character: FighterId, slot: number, isLocal: boolean): 
   shadow.position.y = 0.02;
   root.add(shadow);
   let ring: THREE.Mesh | null = null;
+  let ringFront: THREE.Mesh | null = null;
   if (isLocal) {
     ringGeo ??= new THREE.RingGeometry(R * 1.15, R * 1.4, 32);
     ring = new THREE.Mesh(
@@ -110,9 +117,17 @@ function buildPlayerMesh(character: FighterId, slot: number, isLocal: boolean): 
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.03;
     root.add(ring);
+    // On trial (DECISIONS.md, D-HU-4).
+    if (import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") {
+      // 9 mm wider than the ring: that makes 2 pixels at the far edge of the smallest phone.
+      ringFrontGeo ??= new THREE.RingGeometry(R * 1.15, R * 1.42, 16, 1, -Math.PI / 2 - RING_FRONT / 2, RING_FRONT);
+      ringFront = new THREE.Mesh(ringFrontGeo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthTest: false, depthWrite: false }));
+      ringFront.renderOrder = 5; // above fighters and fans, below the stars of a slip (sprayFx.ts)
+      ring.add(ringFront);
+    }
   }
   return {
-    fighter, root, body, shadow, ring, squashT: 0, squashDir: new THREE.Vector2(), floorY: null, dropSpeed: 0, facing: 0,
+    fighter, root, body, shadow, ring, ringFront, squashT: 0, squashDir: new THREE.Vector2(), floorY: null, dropSpeed: 0, facing: 0,
     slam: new SlamClock(), slamCalm: false, moves: new MovePlayer(character), thrown: null, rise: 0, lean: 0, leanAxis: new THREE.Vector3(1, 0, 0),
   };
 }
@@ -127,7 +142,7 @@ export interface PlayersView {
   /** The match is over and this fighter has won it. */
   won(playerId: string): void;
   positionOf(playerId: string): THREE.Vector3 | null;
-  /** Free per-match GPU resources (the local ring material). Shared shadow/ring geometry stays. */
+  /** Free per-match GPU resources (the materials of the local ring). Shared shadow/ring geometry stays. */
   dispose(): void;
 }
 
@@ -216,6 +231,7 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
         m.fighter.setPose("fall", frameSec, own.turns);
         m.shadow.visible = false;
         if (m.ring) m.ring.visible = p.alive;
+        if (m.ringFront) m.ringFront.visible = false; // or it would shine through the floor
         m.root.visible = p.alive || f < 1;
         if (!p.alive) m.root.visible = false;
         return;
@@ -266,6 +282,7 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
         m.ring.visible = true;
         (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.3 * Math.sin(frameSec * 5);
       }
+      if (m.ringFront) m.ringFront.visible = !hole;
     });
   }
 
@@ -286,7 +303,7 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
       meshes.get(id)?.moves.win();
     },
     dispose() {
-      for (const m of meshes.values()) (m.ring?.material as THREE.Material | undefined)?.dispose();
+      for (const m of meshes.values()) for (const ring of [m.ring, m.ringFront]) (ring?.material as THREE.Material | undefined)?.dispose();
       meshes.clear();
     },
     positionOf(id) {

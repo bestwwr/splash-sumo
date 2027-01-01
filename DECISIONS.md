@@ -389,3 +389,10 @@ A second mode, three against three, built in small steps next to today's game.
 - **One puff** on the release. It is a file of its own on trial; with a release it belongs into `effects.m4a`.
 - **Before she may go online:** your own fighter is drawn a little ahead of the server there, so her own fan may slide away just before the release. She is in no online room today.
 - **Cost if wrong:** small, it is only drawn.
+
+### D-HU-4: your own ring in front of the others, on trial
+- **What:** the near 120 degrees of your own white ring are drawn once more over all fighters, at full strength and in the same place. In a pile, somebody in front of you (her tail most of all) can hide the whole ring.
+- **Only in dev and test builds**, because it changes what every player sees with every fighter. To release it, take away the condition in `render/players.ts`.
+- **Not while you drop**, or it would shine through the floor. At least 2 pixels thick down to a screen of 320 x 568 (`test/ownRing.test.ts`).
+- **Big Splash** has rings of its own and stays as it is.
+- **Cost if wrong:** small. It is one mesh, and the match does not know it.
