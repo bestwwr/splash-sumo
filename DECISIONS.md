@@ -367,3 +367,12 @@ A second mode, three against three, built in small steps next to today's game.
 - **No hits before 0:** everyone can walk about and try their skill, but nobody can shove a rival. Bots stay near their start place, so that the player finds them where the round starts.
 - **What one sees:** a rope with floats between two posts (`client/src/payload/gate.ts`), and a sign that counts down. There is no big number in the middle of the screen, because the tub is there. The clock of the round is dim until GO!.
 - **Cost if wrong:** small. The time, the start of both teams and the place of the gate are four numbers in `payload/config.ts`.
+
+## Fourth fighter (2027-01-01)
+
+### D-HU-1: on trial in the test build first
+- **Own folder:** her model, picture and setup are in `packages/client/src/trial`. Only dev and test builds load it (`main.ts`), and `assertOnlyReleased` stops every other build that contains the folder.
+- **Solo only:** the server and the accounts know three fighters, and that stays so. Whoever picks her keeps the equipped fighter in the profile; `trying` lies on top of it in memory and is gone after a reload. Rooms get the equipped fighter. Her matches send no result and no statistics.
+- **Belt:** in a match, the mesh with the material `Belt` gets the colour of the player. In the menus it stays blue.
+- **For a look at all colours:** `?bots=skunk` makes every bot her, only in dev and test builds.
+- **Cost if wrong:** small. When she becomes a part of the game, her item moves into `CATALOG`, and the server and the database learn her name.

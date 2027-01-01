@@ -1,4 +1,4 @@
-import { CONFIG, type CharacterId, type SkillId } from "@splash-sumo/shared";
+import { CONFIG, type CharacterId, type FighterId, type SkillId } from "@splash-sumo/shared";
 import elephantArt from "../assets/fighters/elephant.jpg";
 import monkeyArt from "../assets/fighters/monkey.jpg";
 import turtleArt from "../assets/fighters/turtle.jpg";
@@ -8,16 +8,19 @@ export interface CatalogItem {
   kind: "fighter" | "skin";
   name: string;
   role?: string;
-  fighterId?: CharacterId;
+  fighterId?: FighterId;
   order: number;
   defaultOwned: boolean;
+  /** Not in the game yet: the test build offers it to everybody, and nobody owns it. */
+  onTrial?: true;
 }
 
-export const CATALOG: readonly CatalogItem[] = [
+const items: CatalogItem[] = [
   { id: "fighter.elephant", kind: "fighter", name: "Magma Tank", role: "Tank", fighterId: "elephant", order: 0, defaultOwned: true },
   { id: "fighter.monkey", kind: "fighter", name: "Ember Dash", role: "Speedster", fighterId: "monkey", order: 1, defaultOwned: true },
   { id: "fighter.turtle", kind: "fighter", name: "Iron Gramp", role: "Anchor", fighterId: "turtle", order: 2, defaultOwned: true },
 ];
+export const CATALOG: readonly CatalogItem[] = items;
 
 export const SKILL_INFO: Record<SkillId, { name: string; blurb: string }> = {
   slam: { name: "Ground Slam", blurb: "Wind up, then blast everyone within 2 m." },
@@ -53,8 +56,14 @@ export function arenasForPicker(minCells = 3): Array<ArenaInfo | null> {
   return cells;
 }
 
-export const FIGHTER_ART: Record<CharacterId, string> = { elephant: elephantArt, monkey: monkeyArt, turtle: turtleArt };
+export const FIGHTER_ART: Record<CharacterId, string> & Partial<Record<FighterId, string>> = { elephant: elephantArt, monkey: monkeyArt, turtle: turtleArt };
 
-export function fighterFaceHtml(id: CharacterId, cls: string): string {
+/** Adds a fighter on trial to the pickers. Only a dev or test build calls this (trial/). */
+export function offerFighter(item: CatalogItem & { fighterId: FighterId }, portrait: string): void {
+  items.push(item);
+  FIGHTER_ART[item.fighterId] = portrait;
+}
+
+export function fighterFaceHtml(id: FighterId, cls: string): string {
   return `<img class="${cls} face-art" src="${FIGHTER_ART[id]}" alt="" draggable="false">`;
 }

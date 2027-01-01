@@ -96,11 +96,10 @@ function startMatch() {
   home.hide(); // also restores the match camera
   startQuickPlay(gs, controls, hud, {
     profile,
-    account,
-    soloQueue,
+    // Accounts and statistics do not know a fighter on trial.
+    ...(!profile.trying && { account, soloQueue, analytics }),
     nudge,
     sound,
-    analytics,
     help,
     onHome: () => {
       idleActive = true;
@@ -372,6 +371,10 @@ const setup = createSetupScreen(ui, {
   },
   loadPayload,
 });
+// Miss Hush is not in the game yet. Only a dev or test build offers her.
+if (import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") {
+  void import("./trial/skunk").then(({ offerMissHush }) => offerMissHush(), () => {});
+}
 /** What opens the payload mode, once it is made. */
 let openPayload: (() => void) | undefined;
 /** Loads the payload mode and returns what opens it, or what says that it did not load. */

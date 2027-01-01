@@ -7,16 +7,21 @@ import {
   createMatch,
   pickBotSetup,
   step,
+  type FighterId,
   type MatchState,
   type PlayerInput,
 } from "@splash-sumo/shared";
 import type { InputState } from "../input/input";
-import type { Profile } from "../meta/profile";
+import { fighterOf, type Profile } from "../meta/profile";
 import type { MatchSource, SourceEvents } from "./matchSource";
 
 /** Dev tool: `?fx` spawns one bot of each fighter so every skill can be seen. */
 const FX_MODE = import.meta.env.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("fx");
 const FX_CHARACTERS = ["elephant", "monkey", "turtle"] as const;
+
+/** Test tool: `?bots=skunk` makes every bot the fighter on trial. */
+const TRIAL_BOTS =
+  (import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") && typeof location !== "undefined" && new URLSearchParams(location.search).get("bots") === "skunk";
 
 export const LOCAL_ID = "you";
 
@@ -34,13 +39,14 @@ export class LocalSource implements MatchSource {
 
   constructor(profile: Profile, seed: number) {
     const botSetups = pickBotSetup(seed, 3);
+    const botFighter = (i: number): FighterId => (TRIAL_BOTS ? "skunk" : FX_MODE ? FX_CHARACTERS[i]! : botSetups[i]!.character);
     const botIds = botSetups.map((_, i) => `bot${i + 1}`);
     this.state = createMatch(seed, [
-      { id: LOCAL_ID, nickname: profile.nickname, character: profile.equippedFighter, isBot: false },
+      { id: LOCAL_ID, nickname: profile.nickname, character: fighterOf(profile), isBot: false },
       ...botSetups.map((b, i) => ({
         id: botIds[i]!,
         nickname: b.nickname,
-        character: FX_MODE ? FX_CHARACTERS[i]! : b.character,
+        character: botFighter(i),
         isBot: true,
       })),
     ]);

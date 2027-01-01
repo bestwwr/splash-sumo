@@ -1,4 +1,4 @@
-import type { CharacterId, GoalTemplate, XpBreakdown } from "@splash-sumo/shared";
+import type { CharacterId, FighterId, GoalTemplate, XpBreakdown } from "@splash-sumo/shared";
 import { localDate } from "../meta/localDate";
 import type { Account } from "./session";
 
@@ -23,7 +23,7 @@ export interface SoloRecordResult {
 
 export interface Progress {
   totalXp: number;
-  fighters: Partial<Record<CharacterId, { totalXp: number; matches: number }>>;
+  fighters: Partial<Record<FighterId, { totalXp: number; matches: number }>>;
 }
 
 export interface DailyGoal {

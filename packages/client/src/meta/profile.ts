@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, sanitizeNickname as sanitizeNicknameShared, type BotDifficulty, type CharacterId } from "@splash-sumo/shared";
+import { CHARACTER_IDS, sanitizeNickname as sanitizeNicknameShared, type BotDifficulty, type CharacterId, type FighterId } from "@splash-sumo/shared";
 import { ARENAS, CATALOG, DEFAULT_ARENA, type CatalogItem } from "./catalog";
 
 export interface KeyValueStorage {
@@ -10,6 +10,11 @@ export interface Profile {
   version: 1;
   nickname: string;
   equippedFighter: CharacterId;
+  /**
+   * A fighter on trial (test build), picked instead of the equipped one until the page closes. Only solo matches use it:
+   * rooms and accounts know only the fighters that players can choose.
+   */
+  trying?: FighterId;
   difficulty: BotDifficulty;
   arena: string;
   owned: string[];
@@ -92,14 +97,25 @@ export function saveProfile(storage: KeyValueStorage | null, p: Profile): void {
   }
 }
 
-/** Owned fighters by order, padded with null ("?" slots) to a multiple of 3 that is >= minCells. */
+/** Who fights in a solo match. */
+export function fighterOf(p: Profile): FighterId {
+  return p.trying ?? p.equippedFighter;
+}
+
+export function equip(p: Profile, id: FighterId): Profile {
+  return (CHARACTER_IDS as readonly FighterId[]).includes(id)
+    ? { ...p, equippedFighter: id as CharacterId, trying: undefined }
+    : { ...p, trying: id };
+}
+
+/** Owned fighters, and those on trial, by order, padded with null ("?" slots) to a multiple of 3 that is >= minCells. */
 export function fightersForGrid(
   profile: Profile,
   minCells = 6,
   catalog: readonly CatalogItem[] = CATALOG,
 ): Array<CatalogItem | null> {
   const cells: Array<CatalogItem | null> = catalog
-    .filter((c) => c.kind === "fighter" && profile.owned.includes(c.id))
+    .filter((c) => c.kind === "fighter" && (c.onTrial || profile.owned.includes(c.id)))
     .sort((a, b) => a.order - b.order);
   const target = Math.max(minCells, Math.ceil(cells.length / 3) * 3);
   while (cells.length < target) cells.push(null);
@@ -144,6 +160,7 @@ export function applyServerProfile(local: Profile, server: ServerProfile, owned:
     version: 1,
     nickname: sanitizeNickname(typeof server.nickname === "string" ? server.nickname : local.nickname, () => local.nickname),
     equippedFighter,
+    trying: local.trying,
     difficulty: DIFFICULTIES.find((d) => d === server.difficulty) ?? local.difficulty,
     arena: ARENAS.some((a) => a.id === server.arena && a.available) ? server.arena : local.arena,
     owned: [...ownedSet],

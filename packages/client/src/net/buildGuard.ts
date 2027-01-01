@@ -13,3 +13,11 @@ export function assertPublicPosthogKey(env: Record<string, string | undefined>):
     throw new Error("VITE_POSTHOG_KEY is a private PostHog key. Use the project key (starts with phc_) and revoke the private one if it was shared.");
   }
 }
+
+/** Fighters on trial are not in the game yet: the test build may contain their files, and no other build may. */
+export function assertOnlyReleased(env: Record<string, string | undefined>, files: string[]): void {
+  const found = files.find((file) => /(^|\/)src\/trial\//.test(file));
+  if (found && env.VITE_APP_ENV !== "staging") {
+    throw new Error(`A fighter on trial is not in the game yet, but this build contains ${found}. Only the test build (VITE_APP_ENV=staging) may.`);
+  }
+}

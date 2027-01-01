@@ -1,6 +1,6 @@
-import { SKILL_OF, type BotDifficulty, type CharacterId } from "@splash-sumo/shared";
+import { SKILL_OF, type BotDifficulty, type FighterId } from "@splash-sumo/shared";
 import { arenasForPicker, SKILL_INFO, fighterFaceHtml } from "../../meta/catalog";
-import { fightersForGrid, type Profile } from "../../meta/profile";
+import { equip, fighterOf, fightersForGrid, type Profile } from "../../meta/profile";
 
 export interface SetupDeps {
   getProfile(): Profile;
@@ -84,7 +84,9 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
     fighters.textContent = "";
     for (const c of fightersForGrid(p)) {
       if (!c?.fighterId) continue;
-      const sel = c.fighterId === p.equippedFighter;
+      // The payload mode has only the fighters that players can choose.
+      if (bigSplash && c.onTrial) continue;
+      const sel = c.fighterId === (bigSplash ? p.equippedFighter : fighterOf(p));
       const b = document.createElement("button");
       b.type = "button";
       b.className = "setup-card setup-fighter";
@@ -143,10 +145,10 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
   });
   fighters.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.setup-fighter");
-    const id = b?.dataset.fighter as CharacterId | undefined;
+    const id = b?.dataset.fighter as FighterId | undefined;
     if (!id) return;
     const p = deps.getProfile();
-    if (p.equippedFighter !== id) deps.setProfile({ ...p, equippedFighter: id });
+    if (fighterOf(p) !== id) deps.setProfile(equip(p, id));
     render();
   });
   seg.addEventListener("click", (e) => {

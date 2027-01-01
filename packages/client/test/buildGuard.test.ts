@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertProdServerUrl, assertPublicPosthogKey } from "../src/net/buildGuard";
+import { assertOnlyReleased, assertProdServerUrl, assertPublicPosthogKey } from "../src/net/buildGuard";
 
 describe("assertProdServerUrl (M1)", () => {
   it("fails a prod build with an empty or missing server url", () => {
@@ -22,5 +22,22 @@ describe("assertPublicPosthogKey", () => {
       expect(() => assertPublicPosthogKey({ VITE_POSTHOG_KEY: key })).toThrow(/private PostHog key/);
       expect(() => assertPublicPosthogKey({ VITE_POSTHOG_KEY: key })).not.toThrow(/abc/);
     }
+  });
+});
+
+describe("assertOnlyReleased", () => {
+  const today = ["/repo/packages/client/src/main.ts", "/repo/packages/client/src/payload/open.ts", "/repo/packages/shared/src/index.ts"];
+  it("stops every build that contains a fighter on trial, except the test build", () => {
+    // Pictures and models come with their path from the client folder.
+    const files = ["/repo/packages/client/src/trial/skunk.ts", "src/trial/skunk.glb"];
+    for (const file of files) {
+      for (const VITE_APP_ENV of ["prod", "pr", undefined]) {
+        expect(() => assertOnlyReleased({ VITE_APP_ENV }, [...today, file])).toThrow(/not in the game yet/);
+      }
+      expect(() => assertOnlyReleased({ VITE_APP_ENV: "staging" }, [...today, file])).not.toThrow();
+    }
+  });
+  it("lets today's game through", () => {
+    expect(() => assertOnlyReleased({ VITE_APP_ENV: "prod" }, today)).not.toThrow();
   });
 });

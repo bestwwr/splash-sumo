@@ -4,7 +4,7 @@ import { createSelectionGesture } from "../../render/selectionMoves";
 import { CATALOG } from "../../meta/catalog";
 import { HERO_LEVEL_CAP, PLAYER_LEVEL_CAP, levelFromXp } from "@splash-sumo/shared";
 import type { Daily, Progress } from "../../account/progress";
-import { sanitizeNickname, type Profile } from "../../meta/profile";
+import { fighterOf, sanitizeNickname, type Profile } from "../../meta/profile";
 
 export interface HomeScreen {
   /** `withMove`: the equipped fighter plays its selection move once. */
@@ -135,14 +135,15 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
   });
 
   function fighterName(): string {
-    const p = deps.getProfile();
-    return CATALOG.find((c) => c.kind === "fighter" && c.fighterId === p.equippedFighter)?.name ?? p.equippedFighter;
+    const fighter = fighterOf(deps.getProfile());
+    return CATALOG.find((c) => c.kind === "fighter" && c.fighterId === fighter)?.name ?? fighter;
   }
 
   function refresh() {
     const p = deps.getProfile();
+    const fighter = fighterOf(p);
     heroName.textContent = fighterName();
-    heroLv.textContent = progress ? `Lv ${levelFromXp(progress.fighters[p.equippedFighter]?.totalXp ?? 0, HERO_LEVEL_CAP).level}` : "";
+    heroLv.textContent = progress ? `Lv ${levelFromXp(progress.fighters[fighter]?.totalXp ?? 0, HERO_LEVEL_CAP).level}` : "";
     heroLv.classList.toggle("hidden", !progress);
     pbNick.textContent = p.nickname;
     pbLv.textContent = progress ? `Lv ${levelFromXp(progress.totalXp, PLAYER_LEVEL_CAP).level}` : "";
@@ -156,10 +157,10 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
     pbBadge.textContent = badge;
     pbBadge.classList.toggle("hidden", !badge);
     profileBtn.setAttribute("aria-label", ["Open your profile", p.nickname, pbLv.textContent, badge].filter(Boolean).join(", "));
-    if (!el.classList.contains("hidden") && p.equippedFighter !== shownFighter) {
-      shownFighter = p.equippedFighter;
+    if (!el.classList.contains("hidden") && fighter !== shownFighter) {
+      shownFighter = fighter;
       gesture.stop();
-      model = buildFighter(p.equippedFighter, 0, { isLocal: true, showcase: true });
+      model = buildFighter(fighter, 0, { isLocal: true, showcase: true });
       deps.gs.setShowcase(model);
       turn(0);
     }
@@ -203,7 +204,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
       shownFighter = "";
       refresh();
       void deps.wayBack?.check().then(refresh);
-      if (withMove) gesture.start(deps.getProfile().equippedFighter);
+      if (withMove) gesture.start(fighterOf(deps.getProfile()));
     },
     hide() {
       commitNick();

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CHARACTER_IDS, type CharacterId } from "@splash-sumo/shared";
+import { CHARACTER_IDS, type FighterId } from "@splash-sumo/shared";
 import { instantiate, loadModel, type LoadedModel, type ModelInstance } from "./fighterModels";
 import { createSelectionGesture } from "./selectionMoves";
 
@@ -15,7 +15,7 @@ export interface FighterPreview {
    * Shows a fighter in Idle, or starting its selection move. Replaces the previous fighter and move at once.
    * `onMainPose` runs once the player has seen the move's main pose.
    */
-  show(character: CharacterId, withMove: boolean, onMainPose?: () => void): void;
+  show(character: FighterId, withMove: boolean, onMainPose?: () => void): void;
   /** Ends a running move; the fighter stays, in Idle. */
   stop(): void;
   hide(): void;
@@ -46,11 +46,12 @@ export function createFighterPreview(renderer: THREE.WebGLRenderer): FighterPrev
   camera.position.set(0, 0.62, FRAME / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
   camera.lookAt(0, 0.52, 0);
 
-  const loaded = new Map<CharacterId, LoadedModel>();
-  for (const c of CHARACTER_IDS) void loadModel(c).then((m) => m && loaded.set(c, m));
-  const models = new Map<CharacterId, ModelInstance>();
+  const loaded = new Map<FighterId, LoadedModel>();
+  const load = (c: FighterId) => void loadModel(c).then((m) => m && loaded.set(c, m));
+  CHARACTER_IDS.forEach(load);
+  const models = new Map<FighterId, ModelInstance>();
   const gesture = createSelectionGesture();
-  let shown: CharacterId | null = null;
+  let shown: FighterId | null = null;
   let onStage: ModelInstance | null = null;
   let previous = 0;
   const fullView = new THREE.Vector4();
@@ -60,7 +61,7 @@ export function createFighterPreview(renderer: THREE.WebGLRenderer): FighterPrev
     if (document.hidden) gesture.stop();
   });
 
-  function stage(character: CharacterId): ModelInstance | null {
+  function stage(character: FighterId): ModelInstance | null {
     let model = models.get(character);
     if (!model) {
       const source = loaded.get(character);
@@ -97,6 +98,7 @@ export function createFighterPreview(renderer: THREE.WebGLRenderer): FighterPrev
     show(character, withMove, onMainPose) {
       if (shown !== character) canvas.hidden = true; // never the old fighter under the new name
       shown = character;
+      if (!loaded.has(character)) load(character);
       // A model that is still loading arrives in Idle: no move long after the tap.
       if (withMove && loaded.has(character)) gesture.start(character, onMainPose);
       else gesture.stop();
