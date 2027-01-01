@@ -4,6 +4,8 @@
  *
  * Camera looks from +z toward the origin, so screen-right = +x and screen-down = +z.
  */
+import { SkillButton } from "@splash-sumo/shared";
+
 export interface InputState {
   dirX: number;
   dirZ: number;
@@ -26,6 +28,7 @@ export type ControlDevice = "touch" | "keys";
 
 export interface Controls {
   setSkillState(s: SkillButtonState): void;
+  /** For each frame. A tap that was over before it still shows, in one read. */
   read(): InputState;
   /** Whatever was used last; before that, what this screen is made for. */
   device(): ControlDevice;
@@ -57,8 +60,15 @@ export function createControls(root: HTMLElement): Controls {
   let ox = 0, oy = 0;
   let jx = 0, jy = 0;
   let skillTouch = false;
+  let skill = new SkillButton();
   const keys = new Set<string>();
   let device: ControlDevice = window.matchMedia("(pointer: fine)").matches ? "keys" : "touch";
+
+  const updateSkill = () => skill.set(skillTouch || keys.has("Space"));
+  /** A tap that no frame has seen must not wait for the game to come back. */
+  const forgetTap = () => {
+    skill = new SkillButton();
+  };
 
   const showBase = (x: number, y: number) => {
     base.style.transform = `translate(${x}px, ${y}px)`;
@@ -106,10 +116,12 @@ export function createControls(root: HTMLElement): Controls {
     e.preventDefault();
     device = "touch";
     skillTouch = true;
+    updateSkill();
     skillBtn.classList.add("pressed");
   });
   const endSkill = () => {
     skillTouch = false;
+    updateSkill();
     skillBtn.classList.remove("pressed");
   };
   skillBtn.addEventListener("pointerup", endSkill);
@@ -120,11 +132,18 @@ export function createControls(root: HTMLElement): Controls {
     if (e.target instanceof HTMLInputElement) return;
     if (!enabled) return; // let Space/arrows act on focused buttons on menu screens
     keys.add(e.code);
+    updateSkill();
     if (GAME_KEYS.has(e.code)) device = "keys";
     if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
   };
-  const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
-  const onBlur = () => keys.clear();
+  const onKeyUp = (e: KeyboardEvent) => {
+    keys.delete(e.code);
+    updateSkill();
+  };
+  const onBlur = () => {
+    keys.clear();
+    forgetTap();
+  };
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
@@ -157,13 +176,13 @@ export function createControls(root: HTMLElement): Controls {
       const len = Math.hypot(x, z);
       if (len < DEAD_ZONE) { x = 0; z = 0; }
       else if (len > 1) { x /= len; z /= len; }
-      return { dirX: x, dirZ: z, skill: skillTouch || keys.has("Space") };
+      return { dirX: x, dirZ: z, skill: skill.look() };
     },
     device: () => device,
     setEnabled(on) {
       enabled = on;
       layer.classList.toggle("hidden", !on);
-      if (!on) { joyId = null; jx = jy = 0; base.classList.remove("active"); endSkill(); }
+      if (!on) { joyId = null; jx = jy = 0; base.classList.remove("active"); endSkill(); forgetTap(); }
     },
     destroy() {
       window.removeEventListener("keydown", onKeyDown);

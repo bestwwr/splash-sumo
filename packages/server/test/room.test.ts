@@ -159,6 +159,20 @@ describe("match", () => {
     expect(p.vx).toBeGreaterThan(0);
   });
 
+  it("counts a tap once, also when its press and release arrive in the same tick", () => {
+    const h = startedRoom(1);
+    let seq = 0;
+    const tap = () => [true, false].forEach((skill) => h.send("c1", { t: "in", seq: ++seq, dirX: 0, dirZ: 0, skill }));
+    const uses = (ms: number) => snaps(h.run(ms)).flatMap((s) => s.events).filter((e) => e.type === "skillUsed" && e.playerId === "p1").length;
+    uses(2000);
+    tap();
+    expect(uses(1500), "a tap in the countdown is over when the match starts").toBe(0);
+    tap();
+    expect(uses(500)).toBe(1);
+    tap();
+    expect(uses(CONFIG.SLAM_COOLDOWN_MS), "a tap while the skill recharges does not wait").toBe(0);
+  });
+
   it("rate-limits inputs and kicks sustained abuse", () => {
     const h = startedRoom(1);
     h.run(3100);

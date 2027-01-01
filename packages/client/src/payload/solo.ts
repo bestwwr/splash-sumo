@@ -1,5 +1,5 @@
 /** Payload matches of one player and five bots, played on this device at 30 ticks a second. */
-import { CONFIG, type Inputs } from "@splash-sumo/shared";
+import { CONFIG, SkillButton, type Inputs } from "@splash-sumo/shared";
 import {
   createPayloadBots,
   createPayloadMatch,
@@ -62,6 +62,8 @@ export function createSoloMatches(player: () => Me, pickSeed: () => number): Sol
   let sinceEnd = 0;
   /** Time that is not played yet, because it is shorter than a tick (ms). */
   let rest = 0;
+  /** On a fast screen, a frame can be over before the next tick. */
+  let skill = new SkillButton();
 
   function newMatch(pushing: Team): PayloadMatch {
     const seed = pickSeed();
@@ -76,11 +78,12 @@ export function createSoloMatches(player: () => Me, pickSeed: () => number): Sol
     sinceGo = -CONFIG.SOLO_COUNTDOWN_MS;
     sinceEnd = 0;
     rest = 0;
+    skill = new SkillButton();
   }
 
   function playTick(input: InputState): PayloadEvent[] {
     seq++;
-    const inputs: Inputs = { [YOU]: { seq, ...input } };
+    const inputs: Inputs = { [YOU]: { seq, ...input, skill: skill.look() } };
     if (match.phase === "round") for (const bot of bots) inputs[bot.playerId] = bot.input(match, seq);
     before = match;
     const { state, events } = stepPayloadMatch(match, inputs);
@@ -102,6 +105,7 @@ export function createSoloMatches(player: () => Me, pickSeed: () => number): Sol
       }
       // After a long frame, the match goes on a bit later instead of catching up.
       rest = Math.min(rest + frameMs, CONFIG.TICK_MS * CONFIG.MAX_CATCHUP_STEPS);
+      skill.set(input.skill);
       const moments: Moment[] = [];
       for (; rest >= CONFIG.TICK_MS; rest -= CONFIG.TICK_MS) {
         const events = playTick(input);

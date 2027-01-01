@@ -8,6 +8,7 @@ import {
   CONFIG,
   MAX_ACCESS_TOKEN_LENGTH,
   Phase,
+  SkillButton,
   createMatch,
   encodeSnap,
   parseClientMsg,
@@ -94,6 +95,8 @@ interface Member {
   /** Pressed Leave during a match or its results: this seat is not given back while the match runs. */
   left: boolean;
   input: PlayerInput;
+  /** A press and its release can arrive in the same tick. */
+  skill: SkillButton;
   lastSeq: number;
   lastMsgAt: number;
   bot: BotController | null;
@@ -243,6 +246,7 @@ export class RoomLogic {
         if (msg.seq <= m.lastSeq) return [];
         m.lastSeq = msg.seq;
         m.input = { seq: msg.seq, dirX: msg.dirX, dirZ: msg.dirZ, skill: msg.skill };
+        m.skill.set(msg.skill);
         return [];
       }
       case "pick":
@@ -275,6 +279,7 @@ export class RoomLogic {
     const out: Outgoing[] = [];
     const st = this.state;
     if (this.phase === Phase.COUNTDOWN && st) {
+      for (const m of this.members) m.skill.look(); // a tap is over when the match starts
       if (nowMs >= this.countdownEndsAt) {
         this.phase = Phase.PLAYING;
         this.lastSimMs = nowMs;
@@ -314,7 +319,7 @@ export class RoomLogic {
     for (const m of this.members) inputs[m.id] = m.bot ? { ...m.bot.input(state, seq), seq: 0 } // bots never advance lastProcessedSeq
         : nowMs - m.lastMsgAt > CONFIG.NET_SILENT_INPUT_MS
           ? { seq: Math.max(0, m.lastSeq), dirX: 0, dirZ: 0, skill: false } // silent connection: don't keep steering
-          : m.input;
+          : { ...m.input, skill: m.skill.look() };
     for (const b of this.bots) inputs[b.playerId] = b.input(state, seq);
     const r = step(state, inputs);
     this.state = r.state;
@@ -350,6 +355,7 @@ export class RoomLogic {
       m.lastSeq = -1;
       m.lastMsgAt = nowMs;
       m.input = { seq: 0, dirX: 0, dirZ: 0, skill: false };
+      m.skill = new SkillButton();
       m.bot = null;
     }
     this.snapTiles = null;
@@ -439,6 +445,7 @@ export class RoomLogic {
       }
       m.conn = conn;
       m.input = { seq: 0, dirX: 0, dirZ: 0, skill: false };
+      m.skill = new SkillButton();
       m.bot = null;
       m.left = false;
       m.lastSeq = -1;
@@ -464,6 +471,7 @@ export class RoomLogic {
         conn,
         left: false,
         input: { seq: 0, dirX: 0, dirZ: 0, skill: false },
+        skill: new SkillButton(),
         lastSeq: -1,
         lastMsgAt: nowMs,
         bot: null,
