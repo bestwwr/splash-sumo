@@ -356,6 +356,15 @@ A second mode, three against three, built in small steps next to today's game.
 ### D-PL-8: a screen of its own, opened from the map picker
 - **Own screen:** `packages/client/src/payload` has its own scene, camera, signs and frame loop. It uses today's renderer, controls, sound and fighters. It loads only when somebody opens it (about 23 kB, compressed) and is made once per visit. The first load grows by about 3 kB of 4.8 MB.
 - **Camera:** it looks from the front and a bit from above, slides with the tub, and keeps the tub and the player on the screen. It never shakes. For whoever wants less motion, it stands still and shows the whole map.
-- **In the picker:** only dev and test builds have the map (`PAYLOAD` in `ui/screens/setup.ts`), and `assertNoPayload` stops every other build that contains the mode. The map is not in `ARENAS`: what is in that list can be saved in the profile, also on the server, and starts today's match. So the choice lasts until the page is closed, and a match changes nothing in the profile.
+- **In the picker:** only dev and test builds have the map (`PAYLOAD` in `ui/screens/setup.ts`), and `assertOnlyReleased` stops every other build that contains the mode. The map is not in `ARENAS`: what is in that list can be saved in the profile, also on the server, and starts today's match. So the choice lasts until the page is closed, and a match changes nothing in the profile.
 - **No level to choose:** the bots look for the right one on their own (D-PL-7).
 - **Cost if wrong:** small. When the mode becomes a part of the game, its map moves into `ARENAS`, and the two guards go away.
+
+## Fourth fighter (2027-01-01)
+
+### D-HU-1: on trial in the test build first
+- **Own folder:** her model, picture and setup are in `packages/client/src/trial`. Only dev and test builds load it (`main.ts`), and `assertOnlyReleased` stops every other build that contains the folder.
+- **Solo only:** the server and the accounts know three fighters, and that stays so. Whoever picks her keeps the equipped fighter in the profile; `trying` lies on top of it in memory and is gone after a reload. Rooms get the equipped fighter. Her matches send no result and no statistics.
+- **Belt:** in a match, the mesh with the material `Belt` gets the colour of the player. In the menus it stays blue.
+- **For a look at all colours:** `?bots=skunk` makes every bot her, only in dev and test builds.
+- **Cost if wrong:** small. When she becomes a part of the game, her item moves into `CATALOG`, and the server and the database learn her name.

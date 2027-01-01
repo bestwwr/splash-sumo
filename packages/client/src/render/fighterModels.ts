@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import type { CharacterId } from "@splash-sumo/shared";
+import type { FighterId } from "@splash-sumo/shared";
 import monkeyUrl from "../assets/models/monkey.glb?url";
 import elephantUrl from "../assets/models/elephant.glb?url";
 import turtleUrl from "../assets/models/turtle.glb?url";
@@ -10,19 +10,26 @@ import turtleUrl from "../assets/models/turtle.glb?url";
  * Rigged GLB fighters (Meshy export, Mixamo skeleton, textures shrunk to 1K WebP).
  * Characters without an entry here keep the primitive model in fighters.ts.
  */
-interface ModelSpec {
+export interface ModelSpec {
   url: string;
   /** Clip played while moving. */
   walkClip: string;
   /** Clip for standing still; falls back to the walk clip's first frame when missing. */
   idleClip?: string;
+  /** The idle clip is calm already and made for the game: play it as it is. */
+  calmIdle?: boolean;
 }
 
-const SPECS: Partial<Record<CharacterId, ModelSpec>> = {
+const SPECS: Partial<Record<FighterId, ModelSpec>> = {
   monkey: { url: monkeyUrl, walkClip: "Walking", idleClip: "Idle" },
   turtle: { url: turtleUrl, walkClip: "Walking", idleClip: "Idle" },
   elephant: { url: elephantUrl, walkClip: "Walking", idleClip: "Idle" },
 };
+
+/** Adds the model of a fighter on trial. It is loaded when somebody first looks at the fighter. */
+export function offerModel(character: FighterId, spec: ModelSpec): void {
+  SPECS[character] = spec;
+}
 
 export interface LoadedModel {
   scene: THREE.Group;
@@ -30,15 +37,15 @@ export interface LoadedModel {
   idle: THREE.AnimationClip | null;
 }
 
-const cache = new Map<CharacterId, Promise<LoadedModel | null>>();
+const cache = new Map<FighterId, Promise<LoadedModel | null>>();
 let loader: GLTFLoader | null = null;
 
-export function hasModel(character: CharacterId): boolean {
+export function hasModel(character: FighterId): boolean {
   return character in SPECS;
 }
 
 /** Loads (once) and caches the GLB. Resolves null on failure so callers keep the primitive fallback. */
-export function loadModel(character: CharacterId): Promise<LoadedModel | null> {
+export function loadModel(character: FighterId): Promise<LoadedModel | null> {
   const spec = SPECS[character];
   if (!spec) return Promise.resolve(null);
   let p = cache.get(character);
@@ -50,7 +57,7 @@ export function loadModel(character: CharacterId): Promise<LoadedModel | null> {
         const walk = gltf.animations.find((a) => a.name === spec.walkClip);
         if (!walk) throw new Error(`clip "${spec.walkClip}" missing`);
         const idle = spec.idleClip ? (gltf.animations.find((a) => a.name === spec.idleClip) ?? null) : null;
-        if (idle) {
+        if (idle && !spec.calmIdle) {
           softenIdle(idle);
           if (character === "elephant") plantElephantFeet(idle, gltf.scene);
         }
@@ -274,4 +281,4 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
 }
 
 // Start fetching right away so models are usually ready before the first match.
-for (const c of Object.keys(SPECS) as CharacterId[]) void loadModel(c);
+for (const c of Object.keys(SPECS) as FighterId[]) void loadModel(c);

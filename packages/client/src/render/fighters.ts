@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CONFIG, type CharacterId } from "@splash-sumo/shared";
+import { CONFIG, type FighterId } from "@splash-sumo/shared";
 import { hasModel, instantiate, loadModel, type JointTurn, type ModelInstance } from "./fighterModels";
 
 /** Slot colors (belt + outline). Paired with slot numbers in the HUD so color is never the only cue. */
@@ -17,10 +17,11 @@ export interface FighterModel {
 
 const R = CONFIG.PLAYER_RADIUS;
 /** Visual standing heights in player radii. All fighters keep the same collision radius. */
-const MODEL_HEIGHT_R: Record<CharacterId, number> = {
+const MODEL_HEIGHT_R: Record<FighterId, number> = {
   elephant: 3.4,
   turtle: 3.05,
   monkey: 2.7,
+  skunk: 3.7, // with the tail, which stands above the head
 };
 
 // Shared geometries/materials (created once at module load, reused by every fighter).
@@ -44,6 +45,7 @@ const mats = {
   monkey: std("#9a6335"),
   monkeyFace: std("#f0c9a0"),
   turtle: std("#6fb36a"),
+  skunk: std("#4d3d48"),
   shell: std("#3f7f4a"),
   shellRim: std("#d8c98a"),
   dark: new THREE.MeshBasicMaterial({ color: "#1b1b1b" }),
@@ -57,14 +59,14 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, s
   return o;
 }
 
-export function buildFighter(character: CharacterId, slot: number, opts: { isLocal: boolean; showcase?: boolean }): FighterModel {
+export function buildFighter(character: FighterId, slot: number, opts: { isLocal: boolean; showcase?: boolean }): FighterModel {
   const root = new THREE.Group();
   const body = new THREE.Group();
   const rig = new THREE.Group();
   root.add(body);
   body.add(rig);
   const head = new THREE.Group();
-  const skin = character === "elephant" ? mats.elephant : character === "monkey" ? mats.monkey : mats.turtle;
+  const skin = character === "elephant" ? mats.elephant : character === "monkey" ? mats.monkey : character === "turtle" ? mats.turtle : mats.skunk;
   // Elephant is bulky, monkey slimmer, turtle low and wide.
   const [bw, bh] = character === "elephant" ? [1.1, 1.0] : character === "monkey" ? [0.88, 0.95] : [1.05, 0.8];
 
@@ -118,6 +120,10 @@ export function buildFighter(character: CharacterId, slot: number, opts: { isLoc
     tail.rotation.y = Math.PI / 2;
     tail.rotation.x = 0.3;
     rig.add(tail);
+  } else if (character === "skunk") {
+    head.position.set(0, R * 1.8, R * 0.05);
+    head.add(mesh(geo.body, skin, 0, 0, 0, R * 0.48));
+    rig.add(mesh(geo.sphere, mats.tusk, 0, R * 1.9, -R * 0.9, R * 0.3, R * 1.1, R * 0.3));
   } else {
     head.position.set(0, R * 1.45, R * 0.75);
     head.add(mesh(geo.body, skin, 0, 0, 0, R * 0.4));
@@ -143,8 +149,12 @@ export function buildFighter(character: CharacterId, slot: number, opts: { isLoc
       model = instantiate(loaded, R * MODEL_HEIGHT_R[character]);
       for (const child of rig.children) child.visible = false;
       rig.add(model.object);
-      // No belt on the model itself; in matches the slot color moves to a ring on the ground.
+      // In matches the slot color moves to a ring on the ground, and to the belt of a model that wears one.
       if (!opts.showcase) {
+        model.object.traverse((o) => {
+          const part = o as THREE.Mesh;
+          if (part.isMesh && (part.material as THREE.Material).name === "Belt") part.material = beltMats[slot % 4]!;
+        });
         const ring = new THREE.Mesh(geo.slotRing, beltMats[slot % 4]);
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.025;

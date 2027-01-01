@@ -1,7 +1,7 @@
 import { CHARACTERS, HERO_LEVEL_CAP, SKILL_OF, levelFromXp } from "@splash-sumo/shared";
 import type { Progress } from "../../account/progress";
 import { CATALOG, SKILL_INFO, fighterFaceHtml, type CatalogItem } from "../../meta/catalog";
-import { fightersForGrid, type Profile } from "../../meta/profile";
+import { equip, fighterOf, fightersForGrid, type Profile } from "../../meta/profile";
 import type { FighterPreview } from "../../render/fighterPreview";
 
 export interface InventoryDeps {
@@ -85,7 +85,7 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
       b.type = "button";
       b.className = "inv-cell";
       b.dataset.id = c.id;
-      const equipped = c.fighterId === p.equippedFighter;
+      const equipped = c.fighterId === fighterOf(p);
       const selected = c.id === selectedId;
       b.classList.toggle("selected", selected);
       b.classList.toggle("equipped", equipped);
@@ -123,7 +123,7 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
     }
     const ch = CHARACTERS[item.fighterId];
     const skill = SKILL_INFO[SKILL_OF[item.fighterId]];
-    const equipped = deps.getProfile().equippedFighter === item.fighterId;
+    const equipped = fighterOf(deps.getProfile()) === item.fighterId;
     panel.innerHTML = `
       <div class="inv-head"><div class="inv-portrait">${faceOf(item, "inv-big")}</div><div><div class="inv-title">${item.name}${progress ? ` <span class="inv-lv-pill">Lv ${heroLevel(item).level}</span>` : ""}</div><div class="inv-role">${item.role ?? ""}</div></div></div>
       ${heroXpHtml(item)}
@@ -169,26 +169,26 @@ export function createInventoryScreen(root: HTMLElement, deps: InventoryDeps): I
     if (!(e.target as HTMLElement).closest(".inv-equip")) return;
     const item = cellFor(selectedId);
     const p = deps.getProfile();
-    if (!item?.fighterId || item.fighterId === p.equippedFighter) return;
-    deps.setProfile({ ...p, equippedFighter: item.fighterId });
+    if (!item?.fighterId || item.fighterId === fighterOf(p)) return;
+    deps.setProfile(equip(p, item.fighterId));
     render();
   });
   fightersTab.addEventListener("click", () => setTab("fighters"));
   skinsTab.addEventListener("click", () => setTab("skins"));
   q<HTMLButtonElement>(".inv-back").addEventListener("click", () => {
-    const { equippedFighter } = deps.getProfile();
-    deps.onBack(equippedFighter !== equippedOnEntry && !settled.has(equippedFighter));
+    const equipped = fighterOf(deps.getProfile());
+    deps.onBack(equipped !== equippedOnEntry && !settled.has(equipped));
   });
 
   return {
     show() {
-      const p = deps.getProfile();
-      selectedId = CATALOG.find((c) => c.kind === "fighter" && c.fighterId === p.equippedFighter)?.id ?? "";
-      equippedOnEntry = p.equippedFighter;
+      const fighter = fighterOf(deps.getProfile());
+      selectedId = CATALOG.find((c) => c.kind === "fighter" && c.fighterId === fighter)?.id ?? "";
+      equippedOnEntry = fighter;
       settled.clear();
       setTab("fighters");
       render();
-      deps.preview.show(p.equippedFighter, false);
+      deps.preview.show(fighter, false);
       el.classList.remove("hidden");
     },
     hide() {

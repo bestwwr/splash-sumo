@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CONFIG, isDashing, isShelled, type CharacterId, type Player } from "@splash-sumo/shared";
+import { CONFIG, isDashing, isShelled, type FighterId, type Player } from "@splash-sumo/shared";
 
 import { prefersReducedMotion } from "../ui/resultsMotion";
 import { buildFighter, SLOT_COLORS, type FighterModel } from "./fighters";
@@ -87,7 +87,7 @@ function sharedShadow(): { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMateria
   return { geo: shadowGeo, mat: shadowMat };
 }
 
-function buildPlayerMesh(character: CharacterId, slot: number, isLocal: boolean): PlayerMesh {
+function buildPlayerMesh(character: FighterId, slot: number, isLocal: boolean): PlayerMesh {
   const fighter = buildFighter(character, slot, { isLocal });
   const { root, body } = fighter;
   const R = CONFIG.PLAYER_RADIUS;
@@ -131,8 +131,7 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
   const group = new THREE.Group();
   const meshes = new Map<string, PlayerMesh>();
   for (const p of players) {
-    // PlayerSetup only lets in fighters that players can choose, and those all have a model.
-    const m = buildPlayerMesh(p.character as CharacterId, p.slot, p.id === localId);
+    const m = buildPlayerMesh(p.character, p.slot, p.id === localId);
     meshes.set(p.id, m);
     group.add(m.root);
   }

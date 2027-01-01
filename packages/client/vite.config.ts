@@ -1,5 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
-import { assertNoPayload, assertProdServerUrl, assertPublicPosthogKey } from "./src/net/buildGuard.ts";
+import { assertOnlyReleased, assertProdServerUrl, assertPublicPosthogKey } from "./src/net/buildGuard.ts";
 import { addPagePolicy } from "./src/net/pagePolicy.ts";
 
 export default defineConfig(({ mode }) => {
@@ -19,10 +19,10 @@ export default defineConfig(({ mode }) => {
         },
       },
       {
-        name: "no-payload-yet",
+        name: "only-released",
         apply: "build",
         generateBundle: (_options, bundle) =>
-          assertNoPayload(env, Object.values(bundle).flatMap((file) => (file.type === "chunk" ? file.moduleIds : []))),
+          assertOnlyReleased(env, Object.values(bundle).flatMap((file) => (file.type === "chunk" ? file.moduleIds : file.originalFileNames))),
       },
     ],
     server: { host: true, port: 5173 },

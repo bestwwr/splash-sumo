@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { CharacterId } from "@splash-sumo/shared";
+import type { CharacterId, FighterId } from "@splash-sumo/shared";
 
 /**
  * The short move a fighter makes when picked: pose adjustments on the upper body, added on top of Idle.
@@ -24,7 +24,7 @@ interface Move {
   keys: ReadonlyArray<{ at: number; pose: Partial<Record<Joint, Turn>> }>;
 }
 
-export const SELECTION_MOVES: Record<CharacterId, Move> = {
+export const SELECTION_MOVES: Record<CharacterId, Move> & Partial<Record<FighterId, Move>> = {
   // Shoulder Shuffle
   elephant: {
     duration: 1.24,
@@ -57,11 +57,14 @@ export const SELECTION_MOVES: Record<CharacterId, Move> = {
   },
 };
 
+/** For a fighter on trial whose move is not made yet. */
+const NO_MOVE: Move = { duration: 0, main: 0, keys: [] };
+
 export const turnOf = (t: Turn | undefined) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...((t ?? [0, 0, 0]).map(THREE.MathUtils.degToRad) as [number, number, number])));
 
 /** The joint turns `at` seconds into the fighter's move, hips outwards; empty outside the move. */
-export function selectionPose(character: CharacterId, at: number): Array<{ joint: Joint; turn: THREE.Quaternion }> {
-  const { duration, keys } = SELECTION_MOVES[character];
+export function selectionPose(character: FighterId, at: number): Array<{ joint: Joint; turn: THREE.Quaternion }> {
+  const { duration, keys } = SELECTION_MOVES[character] ?? NO_MOVE;
   if (!(at > 0 && at < duration)) return [];
   const stops = [{ at: 0, pose: {} as (typeof keys)[number]["pose"] }, ...keys, { at: duration, pose: {} }];
   const i = stops.findIndex((s) => s.at >= at);
@@ -75,7 +78,7 @@ const motionQuery = typeof matchMedia === "function" ? matchMedia("(prefers-redu
 /** Plays at most one move, once. A new start replaces the old move; nothing is queued. */
 export interface SelectionGesture {
   /** `onMainPose` runs once the player has seen the main pose. */
-  start(character: CharacterId, onMainPose?: () => void): void;
+  start(character: FighterId, onMainPose?: () => void): void;
   /** Back to Idle at once. */
   stop(): void;
   /** Call once a frame. `still` means motion is reduced: hold the body's Idle still too. */
@@ -86,11 +89,11 @@ export interface SelectionGesture {
 const MAX_STEP = 0.1;
 
 export function createSelectionGesture(reducedMotion: () => boolean = () => motionQuery?.matches ?? false): SelectionGesture {
-  let move: { character: CharacterId; at: number; still: boolean; onMainPose?: () => void } | null = null;
+  let move: { character: FighterId; at: number; still: boolean; onMainPose?: () => void } | null = null;
   return {
     start(character, onMainPose) {
       const still = reducedMotion();
-      move = { character, still, onMainPose, at: still ? SELECTION_MOVES[character].main : 0 };
+      move = { character, still, onMainPose, at: still ? (SELECTION_MOVES[character] ?? NO_MOVE).main : 0 };
     },
     stop() {
       move = null;
@@ -102,11 +105,12 @@ export function createSelectionGesture(reducedMotion: () => boolean = () => moti
       if (!move) return { turns: [], still };
       if (!still) move.at += Math.min(dt, MAX_STEP);
       const { character, at, onMainPose } = move;
-      if (onMainPose && at >= SELECTION_MOVES[character].main) {
+      const { main, duration } = SELECTION_MOVES[character] ?? NO_MOVE;
+      if (onMainPose && at >= main) {
         move.onMainPose = undefined;
         onMainPose();
       }
-      if (at >= SELECTION_MOVES[character].duration) move = null;
+      if (at >= duration) move = null;
       return { turns: selectionPose(character, at), still };
     },
   };
