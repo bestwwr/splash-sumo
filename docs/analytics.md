@@ -20,10 +20,16 @@ Only when **both** are true: a PostHog project key was given to the build, and t
 | `room_created` | The player made a room | none |
 | `room_joined` | The server let the player into a room | `via` (create/link/code) |
 | `room_join_failed` | They could not get in | `via`, `reason` (full/in_progress/not_found/too_many/down) |
-| `match_start` | A match started for this player, solo or online | `mode`, `character`, `bot_difficulty`, `humans_count`, `bots_count`, `match_number`, `is_rematch`, `via_invite` |
-| `match_end` | The player's results appeared | the match facts above without `is_rematch` and `via_invite`, plus `placement`, `draw`, `eliminated_by`, `duration_ms`, `winner_is_bot`, `fps_avg`, `fps_p10`, `skills_used`, `rocks_thrown`, `rocks_hit` |
+| `match_start` | A match started for this player: solo, online or Big Splash | `mode`, `character`, `bot_difficulty`, `humans_count`, `bots_count`, `match_number`, `is_rematch`, `via_invite` |
+| `match_end` | The player's match ended | the match facts above without `is_rematch` and `via_invite`, plus `placement`, `draw`, `eliminated_by`, `duration_ms`, `winner_is_bot`, `fps_avg`, `fps_p10`, `skills_used`, `rocks_thrown`, `rocks_hit` |
 | `rematch_clicked` | Play again was tapped | `mode` |
 | `online_match_end` | **Game server**, once per finished online match | `humans_count`, `humans_connected`, `bot_difficulty`, `duration_ms`, `draw`, `winner_is_bot` |
+
+`mode` is `solo`, `online` or `big_splash`. A Big Splash match sends the same events as a normal solo match, with these differences:
+
+- `placement` is 1 when the player's team won and 2 when it lost. In a draw it is 1 and `draw` is true. `winner_is_bot` means the other team won.
+- `bot_difficulty` and `eliminated_by` are missing: the bots adapt to the player, and everyone who falls comes back.
+- `duration_ms` is the playing time of both rounds, without the 30 seconds before each one. `bots_count` is 5, and the rock counts are always 0.
 
 Client events also carry `session_id` (random, one per session). `via_invite` means the player came to this room through an invite link.
 
@@ -40,11 +46,13 @@ Each browser gets a random ID (`splashsumo.analyticsId`) used only for analytics
 
 ## How each launch target is calculated
 
+**These queries count all modes together, Big Splash too. To tell the modes apart, filter by mode:** in the four launch queries, add `AND properties.mode = 'big_splash'` next to `properties.app_env = 'prod'`, or `AND properties.mode != 'big_splash'` for the normal game alone. For numbers that only make sense in one mode, such as `placement`, `duration_ms` or `bot_difficulty`, always filter.
+
 In PostHog, open **SQL editor**, paste a query and replace `2027-01-01` with the public launch date.
 
 ### 1. Unique players (target: 300 or more)
 
-**Unique player** = one analytics ID that **started at least one match**, solo or online, in the 28 days from launch. Opening the game without playing does not count.
+**Unique player** = one analytics ID that **started at least one match**, in any mode, in the 28 days from launch. Opening the game without playing does not count.
 
 It counts browsers, not people. One person on a phone and a laptop is two; two people sharing a phone are one.
 
@@ -60,7 +68,7 @@ WHERE event = 'match_start' AND properties.app_env = 'prod'
 
 **Rematch rate** = matches that were a rematch ÷ matches finished.
 
-A match is a **rematch** when the same player starts it within **5 minutes** of their last result, in the same series: solo after solo, or the same stay in the same online room. Changing fighter in between still counts. In a room, everyone who plays the next match counts, not only whoever tapped the button. Taps on Play again that never lead to a match do not count.
+A match is a **rematch** when the same player starts it within **5 minutes** of their last result, in the same series: solo after solo, Big Splash after Big Splash, or the same stay in the same online room. Changing fighter in between still counts. In a room, everyone who plays the next match counts, not only whoever tapped the button. Taps on Play again that never lead to a match do not count.
 
 ```sql
 SELECT round(100 * countIf(event = 'match_start' AND toString(properties.is_rematch) = 'true')

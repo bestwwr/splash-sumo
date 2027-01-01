@@ -4,7 +4,7 @@
  */
 import type { BotDifficulty, CharacterId, StatCause } from "@splash-sumo/shared";
 
-export type GameMode = "solo" | "online";
+export type GameMode = "solo" | "online" | "big_splash";
 /** How a player got into a room: made it, followed an invite link, or typed the code. */
 export type RoomVia = "create" | "link" | "code";
 export type JoinFailure = "full" | "in_progress" | "not_found" | "too_many" | "down";
@@ -12,7 +12,8 @@ export type JoinFailure = "full" | "in_progress" | "not_found" | "too_many" | "d
 interface MatchProps {
   mode: GameMode;
   character: CharacterId;
-  bot_difficulty: BotDifficulty;
+  /** Null is not sent: in Big Splash, the bots adapt to the player. */
+  bot_difficulty: BotDifficulty | null;
   humans_count: number;
   bots_count: number;
   /** 1 for the first match of the session, 2 for the second… */
@@ -29,7 +30,8 @@ export interface EventProps {
   match_end: MatchProps & {
     placement: number;
     draw: boolean;
-    eliminated_by: StatCause;
+    /** Null is not sent: in Big Splash, everyone comes back. */
+    eliminated_by: StatCause | null;
     duration_ms: number;
     winner_is_bot: boolean;
     fps_avg: number;

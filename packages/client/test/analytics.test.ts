@@ -159,6 +159,16 @@ describe("rematches", () => {
     t.a.matchStart(solo(4));
     expect(rematches(t)).toEqual([false, false, true, false]);
   });
+  it("does not take a normal match after Big Splash for a rematch", () => {
+    const t = setup();
+    const splash = (seed: number): MatchInfo => ({ ...solo(seed), mode: "big_splash", series: "big_splash", difficulty: null, bots: 5 });
+    for (const seed of [1, 2]) {
+      t.a.matchStart(splash(seed));
+      t.a.teamMatchEnd(splash(seed), { outcome: "won", durationMs: 120_000 }, PERF);
+    }
+    t.a.matchStart(solo(3));
+    expect(rematches(t)).toEqual([false, true, false]);
+  });
   it("needs the same series: another room, or solo after online, is not a rematch", () => {
     const t = setup();
     const online = (seed: number, series: string): MatchInfo => ({ ...solo(seed), mode: "online", series });

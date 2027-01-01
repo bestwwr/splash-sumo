@@ -62,7 +62,11 @@ describe("the payload page", () => {
     document.body.replaceChildren(document.createElement("button"));
     const me = { ...PLAYER };
     const menus = { onHome: vi.fn(), onChangeFighter: vi.fn() };
-    const open = createPayload({ renderer, controls, ui: document.body, sound, player: () => me, ...menus } as never);
+    /** What the play counts heard, and with which mode. */
+    const counted: string[] = [];
+    const count = (what: string) => (m: { mode: string } | string) => void counted.push(`${what} ${typeof m === "string" ? m : m.mode}`);
+    const analytics = { matchStart: count("start"), teamMatchEnd: count("end"), rematchClicked: count("rematch") };
+    const open = createPayload({ renderer, controls, ui: document.body, sound, analytics, player: () => me, ...menus } as never);
     open();
     const play = (ms: number, frameMs = 20) => {
       for (const end = now + ms; now < end; ) {
@@ -76,7 +80,7 @@ describe("the payload page", () => {
       return { match, wait: wait.hidden ? "" : wait.textContent!.trim(), me: match.round.players.find((p) => p.id === YOU)!, shot };
     };
     const pause = (ms: number) => void (now += ms);
-    return { renderer, controls, play, pause, heard, open, me, menus, frames };
+    return { renderer, controls, play, pause, heard, counted, open, me, menus, frames };
   }
 
   it("counts down to GO!, and then the thumb moves the player along the path", () => {
@@ -120,7 +124,7 @@ describe("the payload page", () => {
     ["sooner for whoever wants less motion, as there is less to see", true, 1, 1.2],
   ])("opens the result %s", (_, lessMotion, before, after) => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: lessMotion && q === "(prefers-reduced-motion: reduce)" }));
-    const { controls, play } = openPage();
+    const { controls, play, counted } = openPage();
     const card = document.querySelector<HTMLElement>(".pl-result")!;
     const playUntil = (phases: PayloadMatch["phase"][]) => {
       while (!phases.includes(play(100, 100).match.phase));
@@ -128,6 +132,7 @@ describe("the payload page", () => {
     endings.update.mockReturnValue(after);
     playUntil(["break"]);
     play(100);
+    expect(counted).toEqual(["start big_splash"]);
     expect(card.hidden).toBe(true); // the match goes on
     expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
 
@@ -139,11 +144,13 @@ describe("the payload page", () => {
     endings.update.mockReturnValue(after);
     play(20);
     expect(card.hidden).toBe(false);
+    expect(counted).toEqual(["start big_splash", "end big_splash"]);
     const lines = [...card.querySelectorAll("li")].map((li) => li.textContent);
     expect(lines).toEqual(Array(6).fill(expect.stringMatching(/^(YOU)?(Pushed|Stopped|Splashed|Never) /)));
 
     card.querySelector("button")!.click();
     expect(play(20).match).toMatchObject({ phase: "round", results: [] });
+    expect(counted.slice(2)).toEqual(["rematch big_splash", "start big_splash"]);
     expect(card.hidden).toBe(true);
     expect(controls.setEnabled).toHaveBeenLastCalledWith(true);
   }, 30_000);
@@ -184,7 +191,7 @@ describe("the payload page", () => {
       return margins.mock.calls.length;
     };
     const others = awake();
-    const { renderer, play, pause, heard, open, me, menus, frames } = openPage();
+    const { renderer, play, pause, heard, counted, open, me, menus, frames } = openPage();
     const layers = () => [...document.body.children].filter((layer) => !layer.classList.contains("hidden")).map((layer) => layer.tagName);
     const created = [createStage, createFighters, createEndings].map((create) => vi.mocked(create).mock.calls.length);
     endings.update.mockReturnValue(9);
@@ -210,6 +217,7 @@ describe("the payload page", () => {
     expect(frames.size).toBe(1);
     expect(awake()).toBeGreaterThan(others);
     const again = play(980);
+    expect(counted).toEqual(["start big_splash", "end big_splash", "start big_splash"]);
     expect(again.match).toMatchObject({ phase: "round", results: [], round: { pushing: 1 - match.round.pushing } });
     expect(again.me.character).toBe("turtle");
     // The time in the menus does not count.
