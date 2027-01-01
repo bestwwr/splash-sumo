@@ -5,8 +5,9 @@ import type { MatchSource } from "../src/game/matchSource";
 import type { FirstMatchHelp } from "../src/game/firstMatchHelp";
 
 const thrown = vi.fn();
+const won = vi.fn();
 vi.mock("../src/render/players", () => ({
-  createPlayers: () => ({ group: {}, update: vi.fn(), squash: vi.fn(), thrown, dispose: vi.fn() }),
+  createPlayers: () => ({ group: {}, update: vi.fn(), squash: vi.fn(), thrown, won, dispose: vi.fn() }),
 }));
 
 const { runMatchView } = await import("../src/game/matchView");
@@ -78,6 +79,7 @@ describe("matchView", () => {
     h.frame();
     vi.advanceTimersByTime(2000);
     expect(h.hud.showResults).toHaveBeenCalledTimes(1);
+    expect(won.mock.calls).toEqual([["p1"]]);
     h.view.stop();
   });
 

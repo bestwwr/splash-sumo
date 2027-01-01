@@ -4,7 +4,7 @@
  * Times in ms, turns in degrees around the fighter's own axes (selectionMoves.ts). The floor's part is in slamFloor.ts.
  */
 import * as THREE from "three";
-import { CONFIG, SKILL_OF, SkillPhase, isShelled, type Player, type SimEvent } from "@splash-sumo/shared";
+import { CONFIG, SKILL_OF, SkillPhase, isShelled, type Player, type SimEvent, type SkillId } from "@splash-sumo/shared";
 import type { JointTurn } from "./fighterModels";
 import { turnOf, type Turn } from "./selectionMoves";
 
@@ -115,17 +115,21 @@ export function thrownBy(slam: SlamImpact, players: readonly Player[]): string[]
   return slam.hitIds.filter((id) => players.some((p) => p.id === id && !isShelled(p)));
 }
 
-/** ms into the wind-up of a slam, or -1. */
-export function windupMs(p: Player): number {
-  return SKILL_OF[p.character] === "slam" && p.skillPhase === SkillPhase.WINDUP ? LANDING - p.skillPhaseMs : -1;
+/** The two skills that warn before they hit. */
+type Warned = Extract<SkillId, "slam" | "spray">;
+const WINDUP: Record<Warned, number> = { slam: LANDING, spray: CONFIG.SPRAY_WINDUP_MS };
+
+/** ms into the wind-up of a skill, or -1. */
+export function windupMs(p: Player, skill: Warned = "slam"): number {
+  return SKILL_OF[p.character] === skill && p.skillPhase === SkillPhase.WINDUP ? WINDUP[skill] - p.skillPhaseMs : -1;
 }
 
 /** ms into the wind-up between two moments of the match, or -1. */
-export function windupBetween(before: Player, now: Player, alpha: number): number {
-  const from = windupMs(before), to = windupMs(now);
+export function windupBetween(before: Player, now: Player, alpha: number, skill: Warned = "slam"): number {
+  const from = windupMs(before, skill), to = windupMs(now, skill);
   if (from < 0 && to < 0) return -1;
-  // It began, or he landed, between the two.
-  return THREE.MathUtils.lerp(Math.max(0, from), to < 0 ? LANDING : to, alpha);
+  // It began, or it hit, between the two.
+  return THREE.MathUtils.lerp(Math.max(0, from), to < 0 ? WINDUP[skill] : to, alpha);
 }
 
 /** The match moves in steps; between them this clock runs on with the picture. */
@@ -133,13 +137,16 @@ export class SlamClock {
   /** ms since the tap, or -1 when there is nothing to show. */
   ms = -1;
 
+  /** When it hits, and when everything about it is over. */
+  constructor(private readonly landing = LANDING, private readonly end = TANK_END) {}
+
   step(windup: number, dtMs: number): number {
     if (windup >= 0) {
-      const next = this.ms >= 0 && this.ms < LANDING ? this.ms + dtMs : windup;
-      this.ms = Math.min(LANDING - 1, THREE.MathUtils.clamp(next, windup, windup + CONFIG.TICK_MS));
+      const next = this.ms >= 0 && this.ms < this.landing ? this.ms + dtMs : windup;
+      this.ms = Math.min(this.landing - 1, THREE.MathUtils.clamp(next, windup, windup + CONFIG.TICK_MS));
     } else if (this.ms >= 0) {
-      this.ms = Math.max(LANDING, this.ms + dtMs);
-      if (this.ms >= TANK_END) this.ms = -1;
+      this.ms = Math.max(this.landing, this.ms + dtMs);
+      if (this.ms >= this.end) this.ms = -1;
     }
     return this.ms;
   }

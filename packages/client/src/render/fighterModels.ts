@@ -151,8 +151,8 @@ export interface ModelInstance {
   object: THREE.Object3D;
   /** Model height after fitting, for placing the slot belt. */
   height: number;
-  /** t in seconds; moving=true plays the walk loop, false holds idle. `turns` are joint turns added on top (selectionMoves.ts). */
-  pose(moving: boolean, t: number, turns?: ReadonlyArray<JointTurn>): void;
+  /** t in seconds; moving=true plays the walk loop, false holds idle. `turns` are joint turns added on top (selectionMoves.ts). `stillArms`, 0 to 1, holds the arms as in Idle. */
+  pose(moving: boolean, t: number, turns?: ReadonlyArray<JointTurn>, stillArms?: number): void;
   /** Lowest sole height of the current pose, measured in `space` (an ancestor of `object`). */
   soleY(space: THREE.Object3D): number;
 }
@@ -237,17 +237,24 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
   function addTurn({ joint, turn }: JointTurn) {
     const bone = obj.getObjectByName(`mixamorig${joint}`);
     if (!bone) return;
-    turned.set(bone, bone.quaternion.clone());
+    if (!turned.has(bone)) turned.set(bone, bone.quaternion.clone());
     above.identity();
     for (let o = bone.parent; o && o !== obj; o = o.parent) above.premultiply(o.quaternion);
     // The turn is in model axes, the bone's rotation in its parent's: go there and back.
     bone.quaternion.premultiply(above).premultiply(turn).premultiply(above.invert());
   }
 
+  /** The arms at the start of Idle. */
+  const armsInIdle: Array<[THREE.Object3D, THREE.Quaternion]> = [];
+  for (const track of model.idle?.tracks ?? []) {
+    const bone = /^mixamorig(Left|Right)(Shoulder|Arm|ForeArm|Hand)\.quaternion$/.test(track.name) && obj.getObjectByName(track.name.split(".")[0]!);
+    if (bone) armsInIdle.push([bone, new THREE.Quaternion().fromArray(track.values)]);
+  }
+
   return {
     object: obj,
     height,
-    pose(moving, t, turns = []) {
+    pose(moving, t, turns = [], stillArms = 0) {
       for (const [bone, rotation] of turned) bone.quaternion.copy(rotation);
       turned.clear();
       // Crossfade over 150 ms, snapping on first display or a reset of the pose clock.
@@ -261,6 +268,12 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
         idle.time = t % idle.getClip().duration;
       }
       mixer.update(0);
+      if (stillArms > 0) {
+        for (const [bone, idle] of armsInIdle) {
+          turned.set(bone, bone.quaternion.clone());
+          bone.quaternion.slerp(idle, stillArms);
+        }
+      }
       turns.forEach(addTurn);
     },
     soleY(space) {

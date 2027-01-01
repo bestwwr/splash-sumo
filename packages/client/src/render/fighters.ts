@@ -11,8 +11,8 @@ export interface FighterModel {
   root: THREE.Group;
   /** Facing/scale target for the renderer; contains the animated rig. */
   body: THREE.Group;
-  /** t: seconds for looping poses (idle/walk), ignored otherwise. `turns` add to the pose (selectionMoves.ts, groundSlam.ts). */
-  setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>): void;
+  /** t: seconds for looping poses (idle/walk), ignored otherwise. `turns` add to the pose (selectionMoves.ts, groundSlam.ts, fighterMoves.ts). `stillArms`, 0 to 1, holds the arms as in Idle. */
+  setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>, stillArms?: number): void;
 }
 
 const R = CONFIG.PLAYER_RADIUS;
@@ -163,8 +163,8 @@ export function buildFighter(character: FighterId, slot: number, opts: { isLocal
     });
   }
 
-  function setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>) {
-    model?.pose(pose === "walk", t, turns);
+  function setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>, stillArms?: number) {
+    model?.pose(pose === "walk", t, turns, stillArms);
     rig.position.set(0, 0, 0);
     rig.rotation.set(0, 0, 0);
     rig.scale.set(1, 1, 1);

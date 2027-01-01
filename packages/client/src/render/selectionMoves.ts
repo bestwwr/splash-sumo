@@ -6,22 +6,28 @@ import type { CharacterId, FighterId } from "@splash-sumo/shared";
  * Same joints in every model, so there is no extra clip to download.
  */
 
-/** From the hips outwards: a joint carries the ones after it. */
-const JOINTS = ["Spine1", "Spine2", "Neck", "Head", "RightShoulder", "RightArm", "RightForeArm", "RightHand", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand"] as const;
-type Joint = (typeof JOINTS)[number];
+/** From the hips outwards: a joint carries the ones after it. Only a fighter on trial has the tail. */
+export const JOINTS = [
+  "Spine1", "Spine2", "Neck", "Head",
+  "RightShoulder", "RightArm", "RightForeArm", "RightHand", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
+  "TailBase", "TailBend", "TailTip",
+] as const;
+export type Joint = (typeof JOINTS)[number];
 /**
  * Turn in degrees around the fighter's own axes: x nods down, y turns to the viewer's right, z tips to the viewer's
  * left. The fighter faces the viewer, so its right arm is on the viewer's left and lifts with a negative z.
  */
 export type Turn = readonly [x: number, y: number, z: number];
 
-interface Move {
+type Keys = ReadonlyArray<{ at: number; pose: Partial<Record<Joint, Turn>> }>;
+
+export interface Move {
   /** Seconds. */
   duration: number;
   /** When the main pose is reached; also the still shown with reduced motion. */
   main: number;
-  /** Poses to pass through; the move starts from and ends in plain Idle. */
-  keys: ReadonlyArray<{ at: number; pose: Partial<Record<Joint, Turn>> }>;
+  /** Poses to pass through; a selection move starts from and ends in plain Idle. */
+  keys: Keys;
 }
 
 export const SELECTION_MOVES: Record<CharacterId, Move> & Partial<Record<FighterId, Move>> = {
@@ -57,20 +63,29 @@ export const SELECTION_MOVES: Record<CharacterId, Move> & Partial<Record<Fighter
   },
 };
 
-/** For a fighter on trial whose move is not made yet. */
+/** For a fighter without a move. */
 const NO_MOVE: Move = { duration: 0, main: 0, keys: [] };
+
+/** Adds the selection move of a fighter on trial. */
+export function offerSelectionMove(character: FighterId, move: Move): void {
+  SELECTION_MOVES[character] = move;
+}
 
 export const turnOf = (t: Turn | undefined) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...((t ?? [0, 0, 0]).map(THREE.MathUtils.degToRad) as [number, number, number])));
 
-/** The joint turns `at` seconds into the fighter's move, hips outwards; empty outside the move. */
+/** The joint turns at a time (s) between poses, hips outwards. The first and the last pose hold. */
+export function turnsAt(keys: Keys, at: number): Array<{ joint: Joint; turn: THREE.Quaternion }> {
+  const i = keys.findIndex((s) => s.at >= at);
+  const to = keys[i < 0 ? keys.length - 1 : i]!, from = keys[i - 1] ?? to;
+  const k = from === to ? 1 : THREE.MathUtils.smoothstep(at, from.at, to.at);
+  return JOINTS.filter((j) => from.pose[j] || to.pose[j]).map((joint) => ({ joint, turn: turnOf(from.pose[joint]).slerp(turnOf(to.pose[joint]), k) }));
+}
+
+/** The joint turns `at` seconds into the fighter's move; empty outside the move. */
 export function selectionPose(character: FighterId, at: number): Array<{ joint: Joint; turn: THREE.Quaternion }> {
   const { duration, keys } = SELECTION_MOVES[character] ?? NO_MOVE;
   if (!(at > 0 && at < duration)) return [];
-  const stops = [{ at: 0, pose: {} as (typeof keys)[number]["pose"] }, ...keys, { at: duration, pose: {} }];
-  const i = stops.findIndex((s) => s.at >= at);
-  const from = stops[i - 1]!, to = stops[i]!;
-  const k = THREE.MathUtils.smoothstep(at, from.at, to.at);
-  return JOINTS.filter((j) => from.pose[j] || to.pose[j]).map((joint) => ({ joint, turn: turnOf(from.pose[joint]).slerp(turnOf(to.pose[joint]), k) }));
+  return turnsAt([{ at: 0, pose: {} }, ...keys, { at: duration, pose: {} }], at);
 }
 
 const motionQuery = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;

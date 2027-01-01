@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { CONFIG, isDashing, isShelled, type FighterId, type Player } from "@splash-sumo/shared";
 
 import { prefersReducedMotion } from "../ui/resultsMotion";
+import { MovePlayer } from "./fighterMoves";
 import { buildFighter, SLOT_COLORS, type FighterModel } from "./fighters";
 import { DUST_TIMES, SlamClock, TANK_HOLD_ENDS, THROWN_END, tankPose, thrownPose, windupBetween, type SlamPose } from "./groundSlam";
 export { SLOT_COLORS };
@@ -35,6 +36,8 @@ interface PlayerMesh {
   /** A Ground Slam of this fighter. */
   slam: SlamClock;
   slamCalm: boolean;
+  /** The short moves of this fighter, if it has any. */
+  moves: MovePlayer;
   /** Set while this fighter is thrown by somebody else's Ground Slam. */
   thrown: Throw | null;
   /** Height above the floor (m) and lean (degrees) of a slam or a throw. */
@@ -110,7 +113,7 @@ function buildPlayerMesh(character: FighterId, slot: number, isLocal: boolean): 
   }
   return {
     fighter, root, body, shadow, ring, squashT: 0, squashDir: new THREE.Vector2(), floorY: null, dropSpeed: 0, facing: 0,
-    slam: new SlamClock(), slamCalm: false, thrown: null, rise: 0, lean: 0, leanAxis: new THREE.Vector3(1, 0, 0),
+    slam: new SlamClock(), slamCalm: false, moves: new MovePlayer(character), thrown: null, rise: 0, lean: 0, leanAxis: new THREE.Vector3(1, 0, 0),
   };
 }
 
@@ -121,6 +124,8 @@ export interface PlayersView {
   squash(playerId: string, dirX: number, dirZ: number): void;
   /** A Ground Slam at this place throws the fighter. `ms` since the landing, below 0 when the picture is not there yet. */
   thrown(playerId: string, fromX: number, fromZ: number, ms?: number): void;
+  /** The match is over and this fighter has won it. */
+  won(playerId: string): void;
   positionOf(playerId: string): THREE.Vector3 | null;
   /** Free per-match GPU resources (the local ring material). Shared shadow/ring geometry stays. */
   dispose(): void;
@@ -196,6 +201,7 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
       m.body.rotation.set(0, m.facing, 0);
 
       const speed = Math.hypot(p.vx, p.vz);
+      const own = m.moves.frame(pp, p, alpha, dtSec * 1000);
       if (p.fallingMs >= 0 || !p.alive) {
         m.slam.stop();
         m.thrown = null;
@@ -207,7 +213,7 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
         const s = Math.max(0, 1 - f * 0.6);
         m.body.scale.setScalar(s);
         float(m, null, dtSec);
-        m.fighter.setPose("fall", frameSec);
+        m.fighter.setPose("fall", frameSec, own.turns);
         m.shadow.visible = false;
         if (m.ring) m.ring.visible = p.alive;
         m.root.visible = p.alive || f < 1;
@@ -225,10 +231,14 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
       // Waddle while moving.
       const waddle = Math.min(1, speed / 4);
       const slam = slamPose(m, pp, p, alpha, dtSec * 1000, hole);
-      const planted = m.thrown !== null || (m.slam.ms >= 0 && m.slam.ms < TANK_HOLD_ENDS);
+      const planted = own.planted || m.thrown !== null || (m.slam.ms >= 0 && m.slam.ms < TANK_HOLD_ENDS);
       if (isDashing(p)) m.fighter.setPose("dash", frameSec);
       else if (isShelled(p)) m.fighter.setPose("shell", frameSec);
-      else m.fighter.setPose(waddle > 0.1 && !planted ? "walk" : "idle", frameSec, slam?.turns);
+      else {
+        const walks = waddle > 0.1 && !planted ? "walk" : "idle";
+        if (slam?.turns.length && !own.warns) m.fighter.setPose(walks, frameSec, slam.turns);
+        else m.fighter.setPose(walks, frameSec, own.turns, own.stillArms);
+      }
 
       // Squash & stretch on impact.
       let sx = 1, sy = 1;
@@ -271,6 +281,9 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
     thrown(id, fromX, fromZ, ms = 0) {
       const m = meshes.get(id);
       if (m) m.thrown = { ms, calm: prefersReducedMotion(), fromX, fromZ, puffs: 0 };
+    },
+    won(id) {
+      meshes.get(id)?.moves.win();
     },
     dispose() {
       for (const m of meshes.values()) (m.ring?.material as THREE.Material | undefined)?.dispose();
