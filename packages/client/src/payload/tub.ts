@@ -8,10 +8,10 @@ import { PAYLOAD } from "@splash-sumo/shared/src/payload";
 import { LINE_Y, placeOnPath } from "./landmarks";
 import { merge, ON_FLOOR, shape } from "./shapes";
 
-/** To the outside of the hoops: one tile wide. */
+/** To the outside of the hoops. */
 const RADIUS = PAYLOAD.TUB_RADIUS;
-const WHEEL = 0.16;
-const DASHES = 26;
+const WHEEL = 0.24;
+const DASHES = 31;
 
 export interface Tub {
   group: THREE.Group;
@@ -24,13 +24,17 @@ export interface Tub {
 }
 
 export function createTub(): Tub {
-  const axles = [-0.33, 0.33].map((x) => {
+  const axles = [-0.55, 0.55].map((x) => {
     const pair = merge(wheels());
     pair.position.set(x, WHEEL, 0);
     return pair;
   });
+  // As tall as a fighter, so that one still sees whoever is behind it.
+  const duck = createDuck();
+  duck.scale.setScalar(1.55);
+  duck.position.y = -0.11;
   const body = new THREE.Group();
-  body.add(merge(bath()), createDuck(), ...axles);
+  body.add(merge(bath()), duck, ...axles);
   const circle = dashedCircle();
   const group = new THREE.Group();
   group.add(body, shadow(), circle);
@@ -55,21 +59,21 @@ function bath(): THREE.Group {
   const water = new THREE.MeshStandardMaterial({ color: "#38dcd6", emissive: "#0f9a9c", emissiveIntensity: 0.7, roughness: 0.12 });
   const foam = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.25 });
   const g = new THREE.Group();
-  const staves = 15;
-  const middle = RADIUS - 0.075;
+  const staves = 21;
+  const middle = RADIUS - 0.11;
   for (let i = 0; i < staves; i++) {
     const angle = (i / staves) * Math.PI * 2;
-    const stave = new THREE.BoxGeometry(0.08, 0.42, (2 * Math.PI * middle) / staves + 0.02).rotateY(-angle);
-    g.add(shape(stave, wood[i % wood.length]!, Math.cos(angle) * middle, 0.33, Math.sin(angle) * middle));
+    const stave = new THREE.BoxGeometry(0.12, 0.56, (2 * Math.PI * middle) / staves + 0.03).rotateY(-angle);
+    g.add(shape(stave, wood[i % wood.length]!, Math.cos(angle) * middle, 0.44, Math.sin(angle) * middle));
   }
-  for (const y of [0.22, 0.44]) g.add(shape(new THREE.TorusGeometry(RADIUS - 0.03, 0.03, 8, 30).rotateX(Math.PI / 2), hoop, 0, y));
-  g.add(shape(new THREE.CircleGeometry(middle, 30).rotateX(-Math.PI / 2), water, 0, 0.45));
-  for (const [x, z, size] of [[-0.33, -0.22, 0.09], [-0.38, -0.05, 0.06], [0.1, 0.38, 0.07], [0.22, -0.36, 0.06], [-0.23, 0.34, 0.055]] as const) {
-    g.add(shape(new THREE.SphereGeometry(size, 10, 8), foam, x, 0.47, z));
+  for (const y of [0.29, 0.59]) g.add(shape(new THREE.TorusGeometry(RADIUS - 0.045, 0.045, 8, 40).rotateX(Math.PI / 2), hoop, 0, y));
+  g.add(shape(new THREE.CircleGeometry(middle, 40).rotateX(-Math.PI / 2), water, 0, 0.6));
+  for (const [x, z, size] of [[-0.53, -0.4, 0.14], [-0.66, -0.12, 0.09], [0.16, 0.67, 0.11], [0.36, -0.62, 0.09], [-0.37, 0.61, 0.085]] as const) {
+    g.add(shape(new THREE.SphereGeometry(size, 10, 8), foam, x, 0.63, z));
   }
   // The plug hangs over the rim at the back.
-  g.add(shape(new THREE.CylinderGeometry(0.013, 0.013, 0.26, 5), matte("#e7c79a"), -RADIUS - 0.01, 0.42));
-  g.add(shape(new THREE.SphereGeometry(0.06, 10, 8), matte("#2a1f24"), -RADIUS - 0.01, 0.27));
+  g.add(shape(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 5), matte("#e7c79a"), -RADIUS - 0.015, 0.55));
+  g.add(shape(new THREE.SphereGeometry(0.09, 10, 8), matte("#2a1f24"), -RADIUS - 0.015, 0.33));
   return g;
 }
 
@@ -95,16 +99,16 @@ function wheels(): THREE.Group {
   const tire = matte("#4a3a44");
   const hub = matte("#d98549");
   const g = new THREE.Group();
-  for (const side of [-0.47, 0.47]) {
-    g.add(shape(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.12, 10).rotateX(Math.PI / 2), tire, 0, 0, side));
-    g.add(shape(new THREE.CylinderGeometry(0.07, 0.07, 0.15, 6).rotateX(Math.PI / 2), hub, 0, 0, side));
+  for (const side of [-0.8, 0.8]) {
+    g.add(shape(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.18, 10).rotateX(Math.PI / 2), tire, 0, 0, side));
+    g.add(shape(new THREE.CylinderGeometry(0.11, 0.11, 0.23, 6).rotateX(Math.PI / 2), hub, 0, 0, side));
   }
   return g;
 }
 
 /** Dark under the tub, and clear at its rim. */
 function shadow(): THREE.Mesh {
-  const geometry = new THREE.CircleGeometry(1.1, 32).rotateX(-Math.PI / 2);
+  const geometry = new THREE.CircleGeometry(1.8, 32).rotateX(-Math.PI / 2);
   const colors = new Float32Array(geometry.getAttribute("position").count * 4); // black and clear everywhere …
   colors[3] = 0.65; // … except for its first point, the middle
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 4));

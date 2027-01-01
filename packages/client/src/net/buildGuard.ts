@@ -14,10 +14,10 @@ export function assertPublicPosthogKey(env: Record<string, string | undefined>):
   }
 }
 
-/** The payload mode and fighters on trial are not in the game yet: the test build may contain their files, and no other build may. */
+/** Fighters on trial are not in the game yet: the test build may contain their files, and no other build may. */
 export function assertOnlyReleased(env: Record<string, string | undefined>, files: string[]): void {
-  const found = files.find((file) => /(^|\/)src\/(payload|trial)\//.test(file));
+  const found = files.find((file) => /(^|\/)src\/trial\//.test(file));
   if (found && env.VITE_APP_ENV !== "staging") {
-    throw new Error(`${found.includes("src/trial/") ? "A fighter on trial" : "The payload mode"} is not in the game yet, but this build contains ${found}. Only the test build (VITE_APP_ENV=staging) may.`);
+    throw new Error(`A fighter on trial is not in the game yet, but this build contains ${found}. Only the test build (VITE_APP_ENV=staging) may.`);
   }
 }

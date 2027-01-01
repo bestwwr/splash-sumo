@@ -172,7 +172,7 @@ Difficulty sim (`pnpm --filter @splash-sumo/shared sim`, ~40 s): 200 seeded 4-bo
   | Medium | 55.4% | 50.9% |
   | Hard | 33.8% | 48.9% |
 
-- **Payload mode:** it has its own push of **6** (`payload/config.ts`). With 9 the tub got home in 54.7% of the rounds, above the limit of 54% (D-PL-7). With 6 it is 47.5%.
+- **Payload mode:** the same push. On its first, narrow lane, the tub got home in 54.7% of the rounds with it, above the limit of 54%. With the wide lane, the big tub and the set-up it is 40% (D-PL-7).
 - **Still open:** how it feels to hit and to be hit. With Miss Hush in the matches, Magma Tank and Iron Gramp are level on Medium (37.1 and 36.6%), so look again before she can be chosen.
 - **Fallback if it is too strong:** `SLAM_KNOCK_SPEED` 7.5, and nothing else.
 - **Check:** `pnpm --filter @splash-sumo/shared sim` fails if the skill wins him nothing on Medium or little on Hard, if he becomes the top fighter there, or if a strong Magma Tank passes a strong Ember Dash on Hard (`groundSlam.sim.test.ts`).
@@ -317,7 +317,6 @@ A second mode, three against three, built in small steps next to today's game.
 
 ### D-PL-3: teams need two small changes in shared code
 - **The change:** `updateSkills` can be told who may hit whom. Today's game does not tell it anything, so there everyone can still hit everyone.
-- **Ground Slam:** `updateSkills` can also be told how hard it pushes. This mode has its own, weaker push (D-SQP-6).
 - **Shoves needed no change:** the payload mode goes through the pairs of fighters itself. Rivals get today's shove. Teammates only make room for each other, half the way each.
 - **Fighters in this mode:** they are listed in `payload/config.ts`. A new fighter in today's game does not appear in this mode by itself.
 - **Clock:** this mode counts whole milliseconds. Today's clock counts thirds of a millisecond, and with those a wait of 3 seconds ends one tick late now and then.
@@ -333,7 +332,7 @@ A second mode, three against three, built in small steps next to today's game.
 - **Count:** who is at the tub decides in the same tick. Only the speed needs about 0.3 s to change, so the tub can roll up to 0.2 m further after the last pusher has left.
 - **Body:** nobody can walk or be shoved into the tub. Whoever is in its way slides aside at 1 m/s or less. That is no hit: it does not stun or throw, and nobody gets the credit when that fighter falls later. A fighter exactly in front of the tub is pushed along the path. A dash goes across.
 - **The tub never pushes anyone into the lava:** from its middle to its rim there is only path, along the whole way, and path never breaks.
-- **Cost if wrong:** the tub fits the path with almost no room to spare. A wider tub needs a new drawing in `payload/map.ts`; the tub tests fail until it is there.
+- **Cost if wrong:** small. The path is wide enough for a tub of 4 m. A wider one needs a new drawing in `payload/map.ts`; the tests of the map fail until it is there.
 
 ### D-PL-6: how a round ends, and what counts
 - **One decimal, cut:** meters and seconds are cut to one decimal, never rounded up, and those numbers are compared. So a tub that stops 4 cm before the finish shows 19.9 m and is not home, and a team has passed the mark only when it shows more than the mark.
@@ -349,16 +348,25 @@ A second mode, three against three, built in small steps next to today's game.
 - **A bot that makes no difference at the tub** stays close to it and shoves 1.5 times harder. When it kept away until it was needed, its team lost 58 of 100 matches.
 - **Room for the player:** teammates take the other side of the tub, so they touch the player for about 31% of the player's time there instead of 43%. At equal levels, that costs their team about 5 of 100 matches. The ladder makes up for it.
 - **Ladder:** after every match, one bot changes by one level. The levels are far apart (three medium bots beat three easy ones every time), so more than that at once would be a jump.
-- **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). The tub got home in 47.5% of the first rounds, it stood still for 18 seconds or longer in 2% of them, and the team that began won 50% (with this mode's own Ground Slam push, D-SQP-6).
+- **Fairness check:** `pnpm --filter @splash-sumo/shared sim` plays 600 matches between two equal medium teams. The aims are in the first comment of `test/sim/payloadFairness.sim.test.ts`. Its limits have 4 points more room than the aims: that is two standard errors, and it also covers the difference between chips (D-PL-1). With the wide lane, the big tub, the set-up and the strong Ground Slam (D-SQP-6), the tub got home in 40% of the first rounds, it stood still for 18 seconds or longer in 4% of them, and the team that began won 48%.
+- **Three defenders at the tub when the gate opens:** no wall. In 600 matches where all three stood there, the tub got home in 41.5% of the first rounds. Half the time it moved after 1.2 s, and in 99 of 100 rounds within 10 s.
 - **Only first rounds count for that:** a second round stops as soon as it is decided, often long before its tub could get home.
 - **Cost if wrong:** small. All numbers are in `payload/config.ts`. But bots are no people: what is fair and fun for real players is only known after they have tried it.
 
 ### D-PL-8: a screen of its own, opened from the map picker
-- **Own screen:** `packages/client/src/payload` has its own scene, camera, signs and frame loop. It uses today's renderer, controls, sound and fighters. It loads only when somebody opens it (about 23 kB, compressed) and is made once per visit. The first load grows by about 3 kB of 4.8 MB.
+- **Own screen:** `packages/client/src/payload` has its own scene, camera, signs and frame loop. It uses today's renderer, controls, sound and fighters. It loads only when somebody opens it (about 25 kB, compressed) and is made once per visit. The first load grows by about 10 kB of 4.7 MB, nearly all of it parts of three.js that only this mode uses.
 - **Camera:** it looks from the front and a bit from above, slides with the tub, and keeps the tub and the player on the screen. It never shakes. For whoever wants less motion, it stands still and shows the whole map.
-- **In the picker:** only dev and test builds have the map (`PAYLOAD` in `ui/screens/setup.ts`), and `assertOnlyReleased` stops every other build that contains the mode. The map is not in `ARENAS`: what is in that list can be saved in the profile, also on the server, and starts today's match. So the choice lasts until the page is closed, and a match changes nothing in the profile.
+- **In the picker:** every build has the map (`BIG_SPLASH` in `ui/screens/setup.ts`). It is not in `ARENAS`: what is in that list can be saved in the profile, also on the server, and starts today's match. So the choice lasts until the page is closed, and a match changes nothing in the profile.
 - **No level to choose:** the bots look for the right one on their own (D-PL-7).
-- **Cost if wrong:** small. When the mode becomes a part of the game, its map moves into `ARENAS`, and the two guards go away.
+- **Cost if wrong:** small. To close the mode again, take its map out of the picker; nothing is saved that would have to be cleaned up.
+
+### D-PL-9: the defenders start first
+- **Clock:** the 30 seconds of the set-up are below 0, and the round itself still starts at 0. So the results, the extra time and the cracks in the floor stayed as they were.
+- **Gate:** until then, the pushers wait behind a line across the path, and nobody gets through it from either side. It is a rule and no wall of tiles, because both teams cross that place later.
+- **At the gate, one stands still:** the path starts at a slant. When fighters could slide along the gate, whoever ran straight to the right slid off the floor within two seconds.
+- **No hits before 0:** everyone can walk about and try their skill, but nobody can shove a rival. Bots stay near their start place, so that the player finds them where the round starts.
+- **What one sees:** a rope with floats between two posts (`client/src/payload/gate.ts`), and a sign that counts down. There is no big number in the middle of the screen, because the tub is there. The clock of the round is dim until GO!.
+- **Cost if wrong:** small. The time, the start of both teams and the place of the gate are four numbers in `payload/config.ts`.
 
 ## Fourth fighter (2027-01-01)
 

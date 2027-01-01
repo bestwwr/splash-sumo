@@ -38,7 +38,7 @@ describe("the endings on the map", () => {
   const RIDE = matchWith("ride", stopped(0, 12), stopped(1, 12.1));
   const DRAIN = pathPoint(PAYLOAD.PATH_LENGTH);
   /** From the middle of the drain to the middle of its copper ring (m). */
-  const RING = 1.06;
+  const RING = 1.77;
 
   function open(still = false) {
     const tub = createTub();
@@ -136,18 +136,18 @@ describe("the endings on the map", () => {
     play(SPLASH, 0.3, () => heights.push(tub.body.position.y));
     expect(tub.group.visible).toBe(true);
     expect(heights).toEqual([...heights].sort((a, b) => b - a));
-    expect(heights.at(-1)).toBeLessThan(-0.6); // the rim of the tub is in the drain
+    expect(heights.at(-1)).toBeLessThan(-0.75); // the rim of the tub is in the drain
     play(SPLASH, 0.3);
     expect(tub.group.visible).toBe(false);
-    expect(seen(group).filter((mesh) => space(mesh).max.y > 3)).toHaveLength(2); // a column of water, and drops
+    expect(seen(group).filter((mesh) => space(mesh).max.y > 4.5)).toHaveLength(2); // a column of water, and drops
     const water = seen(group).find((mesh) => mesh.geometry instanceof THREE.CircleGeometry)!;
-    expect(reach(water)).toBeCloseTo(0.92);
+    expect(reach(water)).toBeCloseTo(1.53);
 
     play(SPLASH, 3);
-    expect(reach(water)).toBeLessThan(0.75); // around it, the drain has cooled to black glass
+    expect(reach(water)).toBeLessThan(1.2); // around it, the drain has cooled to black glass
     const { min, max } = space(group);
-    expect(max.y).toBeGreaterThan(0.8);
-    expect(max.y).toBeLessThan(1.2);
+    expect(max.y).toBeGreaterThan(1.4);
+    expect(max.y).toBeLessThan(1.9);
     expect((min.x + max.x) / 2).toBeCloseTo(DRAIN.x, 1);
   });
 
@@ -155,7 +155,7 @@ describe("the endings on the map", () => {
     const { group, play } = open();
     play(SPLASH, 3.2, () => {
       expect(reach(group)).toBeLessThan(RING);
-      expect(space(group).max.y).toBeLessThan(5);
+      expect(space(group).max.y).toBeLessThan(8);
       for (const mesh of seen(group)) if (mesh instanceof THREE.InstancedMesh) expect(space(mesh).min.y).toBeGreaterThan(0);
     });
   });
@@ -164,11 +164,11 @@ describe("the endings on the map", () => {
     const { tub, group, play } = open();
     play(HOLD, 1.2, () => expect(seen(group)).toEqual([])); // the camera is still on its way
     play(HOLD, 0.2);
-    expect(space(group).min.y).toBeGreaterThan(2);
+    expect(space(group).min.y).toBeGreaterThan(4);
     play(HOLD, 0.7);
     const [puffed, plug] = [space(group), space(group.children.find((o) => o.visible && !(o instanceof THREE.InstancedMesh))!)];
     expect(plug.min.y).toBeLessThan(0.1);
-    expect(plug.max.y).toBeLessThan(1);
+    expect(plug.max.y).toBeLessThan(1.4);
     expect(puffed.max.y).toBeGreaterThan(plug.max.y + 0.5);
     expect(tub.group.visible).toBe(true);
     expect(tub.body.position.y).toBe(0);

@@ -36,9 +36,9 @@ function newMatch() {
   const playSounds = createSounds({ play, startMusic: hear("music"), stopMusic: hear("music off"), playWin: hear("win") } as Partial<Sound> as Sound, CLIPS);
   let match = createPayloadMatch(1, pickPayloadTeams(1, { id: YOU, nickname: "Player", character: "monkey" }), US);
 
-  function next(change: Partial<PayloadMatch> = {}, events: PayloadEvent[] = [], count: number | "GO!" | null = null): string[] {
+  function next(change: Partial<PayloadMatch> = {}, events: PayloadEvent[] = []): string[] {
     match = { ...match, ...change };
-    playSounds(match, events.length > 0 ? [{ events, match }] : [], count);
+    playSounds(match, events.length > 0 ? [{ events, match }] : []);
     return heard.splice(0);
   }
   return {
@@ -46,8 +46,9 @@ function newMatch() {
     /** The options of the last sound. */
     how: () => play.mock.lastCall![1],
     change: (round: Partial<PayloadRound>) => next({ round: { ...match.round, ...round } }),
+    /** The end of the set-up, and the first second of the round. */
     countDown: (change: Partial<PayloadMatch> = {}) =>
-      ([3, 3, 2, 1, "GO!", "GO!", null] as const).flatMap((count) => next({ phase: "round", ...change }, [], count)),
+      [-3100, -3000, -2500, -2000, -1000, 0, 500, 1000].flatMap((timeMs) => next({ phase: "round", ...change, round: { ...match.round, timeMs } })),
     round: () => match.round,
   };
 }
@@ -55,6 +56,7 @@ function newMatch() {
 describe("the sounds of the payload mode", () => {
   it("count down before each round, and there is music from GO! until it ends", () => {
     const { next, countDown } = newMatch();
+    expect(next()).toEqual([]); // the set-up begins
     expect(countDown()).toEqual(COUNTDOWN);
     expect(next({ phase: "break" })).toEqual(["music off"]);
     expect(next()).toEqual([]);

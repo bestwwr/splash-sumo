@@ -35,7 +35,7 @@ export interface Sound {
   gameReady(): void;
   /** Call from a tap or key press: starts sound the player already chose. Never unmutes. */
   unlock(): void;
-  /** Dev and test builds also take a sound that is not in the file. */
+  /** A cue from the file, or a sound of its own (the payload mode makes some). */
   play(cue: Cue | AudioBuffer, o?: PlayOptions): Stop;
   startMusic(): void;
   stopMusic(fadeSec: number): void;
@@ -61,9 +61,6 @@ const DUCK_DB = -6;
 const DUCK_BACK_SEC = 0.3;
 /** How long a browser gets to start playback after a tap before we say it is blocked. */
 export const BLOCKED_AFTER_MS = 500;
-
-/** Only the payload mode makes sounds of its own, so other builds have no use for them. */
-const OWN_SOUNDS = import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging";
 
 const amp = (db: number) => 10 ** (db / 20);
 const NOOP: Stop = () => {};
@@ -273,11 +270,10 @@ export function createSound(deps: SoundDeps): Sound {
       cut.stop();
       voices.delete(cut);
     }
-    const own = OWN_SOUNDS && typeof cue !== "string" ? cue : null;
-    const [at, len] = own ? [0, own.duration] : CUES[cue as Cue];
+    const [clip, at, len] = typeof cue === "string" ? [buffers.effects, ...CUES[cue]] : [cue, 0, cue.duration];
     const from = Math.min(Math.max(0, o.from ?? 0), len);
     if (len - from < 0.05) return NOOP;
-    const v = start(own ?? buffers.effects, graph!.effects, gain, at + from, len - from);
+    const v = start(clip, graph!.effects, gain, at + from, len - from);
     v.tier = tier;
     voices.add(v);
     v.ended(() => voices.delete(v));

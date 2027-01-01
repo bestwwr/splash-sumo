@@ -4,7 +4,7 @@ import { loadProfile, type Profile } from "../src/meta/profile";
 import { createSetupScreen } from "../src/ui/screens/setup";
 
 /** The map picker. `loaded` says how the loading of the payload mode ends. */
-function openPicker({ canLoad = true, create = createSetupScreen } = {}) {
+function openPicker(create = createSetupScreen) {
   let profile: Profile = { ...loadProfile(null, () => "Player"), difficulty: "hard" };
   const setProfile = vi.fn((p: Profile) => void (profile = p));
   const onFight = vi.fn();
@@ -12,7 +12,7 @@ function openPicker({ canLoad = true, create = createSetupScreen } = {}) {
   const loads: Array<(open: () => void) => void> = [];
   const loadPayload = vi.fn(() => new Promise<() => void>((done) => loads.push(done)));
   const root = document.createElement("div");
-  const screen = create(root, { getProfile: () => profile, setProfile, onBack: vi.fn(), onFight, ...(canLoad && { loadPayload }) });
+  const screen = create(root, { getProfile: () => profile, setProfile, onBack: vi.fn(), onFight, loadPayload });
   screen.show();
   const texts = (selector: string) => [...root.querySelectorAll(selector)].map((el) => el.textContent);
   const maps = () => texts(".setup-map .setup-name");
@@ -111,19 +111,11 @@ describe("the map of the payload mode in the picker", () => {
     expect(open).toHaveBeenCalledTimes(2);
   });
 
-  it("is not there when nobody can load it", () => {
-    expect(openPicker({ canLoad: false }).maps()).toEqual(["Volcano", "Coming soon", "Coming soon"]);
-  });
-
-  it.each([
-    ["is not in the live build", "prod", ["Volcano", "Coming soon", "Coming soon"]],
-    ["is not in the build of a pull request", "pr", ["Volcano", "Coming soon", "Coming soon"]],
-    ["is in the test build", "staging", ["Volcano", "Big Splash", "Coming soon"]],
-  ])("%s", async (_, build, maps) => {
+  it.each(["prod", "pr", "staging"])("is in the %s build", async (build) => {
     vi.stubEnv("DEV", false);
     vi.stubEnv("VITE_APP_ENV", build);
     vi.resetModules();
     const { createSetupScreen: create } = await import("../src/ui/screens/setup");
-    expect(openPicker({ create }).maps()).toEqual(maps);
+    expect(openPicker(create).maps()).toEqual(["Volcano", "Big Splash", "Coming soon"]);
   });
 });

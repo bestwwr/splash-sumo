@@ -8,7 +8,7 @@ export const LAVA_Y = -1.15;
 /** The middle of the map, and with it of the lake. */
 const MIDDLE_X = PAYLOAD.FINISH_X / 2;
 /** Half the length and half the width of the lake. */
-const LAKE = { X: 16.5, Z: 7.6 };
+const LAKE = { X: 20.1, Z: 10.7 };
 
 /** Flowing lava like in today's arena, but darker and for a long lake, so that the floor stands out. */
 export function createLava() {
@@ -47,7 +47,7 @@ export function createLava() {
         vec3 color = mix(vec3(0.45, 0.04, 0.02), vec3(1.0, 0.35, 0.03), smoothstep(0.25, 0.75, n));
         color = mix(color, vec3(1.0, 0.85, 0.35), smoothstep(0.72, 0.95, n) * 0.8 + bubbles * 0.6);
         float d = length(vec2((vPlace.x - uMiddle) * 0.62, vPlace.y));
-        gl_FragColor = vec4(color * mix(0.82, 0.3, smoothstep(7.0, 19.0, d)), 1.0);
+        gl_FragColor = vec4(color * mix(0.82, 0.3, smoothstep(10.0, 22.0, d)), 1.0);
       }
     `,
   });
@@ -101,9 +101,9 @@ export function createWalls(): THREE.Object3D {
 /** Sparks that rise from the lava. */
 export function createSparks() {
   const random = createRng(5);
-  const sparks = Array.from({ length: 90 }, () => ({
-    x: MIDDLE_X + random() * 34 - 17,
-    z: random() * 20 - 10,
+  const sparks = Array.from({ length: 140 }, () => ({
+    x: MIDDLE_X + random() * 41 - 20.5,
+    z: random() * 26 - 13,
     start: random(),
     speed: 0.4 + random() * 0.8,
   }));

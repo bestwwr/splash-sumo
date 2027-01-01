@@ -26,10 +26,10 @@ describe("assertPublicPosthogKey", () => {
 });
 
 describe("assertOnlyReleased", () => {
-  const today = ["/repo/packages/client/src/main.ts", "/repo/packages/shared/src/index.ts"];
-  it("stops every build that contains the payload mode or a fighter on trial, except the test build", () => {
+  const today = ["/repo/packages/client/src/main.ts", "/repo/packages/client/src/payload/open.ts", "/repo/packages/shared/src/index.ts"];
+  it("stops every build that contains a fighter on trial, except the test build", () => {
     // Pictures and models come with their path from the client folder.
-    const files = ["/repo/packages/client/src/payload/open.ts", "/repo/packages/shared/src/payload/map.ts", "/repo/packages/client/src/trial/skunk.ts", "src/trial/skunk.glb"];
+    const files = ["/repo/packages/client/src/trial/skunk.ts", "src/trial/skunk.glb"];
     for (const file of files) {
       for (const VITE_APP_ENV of ["prod", "pr", undefined]) {
         expect(() => assertOnlyReleased({ VITE_APP_ENV }, [...today, file])).toThrow(/not in the game yet/);
