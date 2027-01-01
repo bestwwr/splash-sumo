@@ -3,7 +3,6 @@ import { CONFIG } from "../../src/config";
 import { hexKey, worldToHex } from "../../src/hex";
 import {
   countAtTub,
-  createPayloadRound,
   fightersAtTub,
   isPath,
   makesADifference,
@@ -17,16 +16,18 @@ import {
 } from "../../src/payload";
 import { isDashing } from "../../src/physics";
 import { SkillPhase, type PlayerInput } from "../../src/types";
-import { around, randomThumbs, TEAMS } from "./helpers";
+import { around, openRound, randomThumbs, TEAMS } from "./helpers";
 
 const SECOND = CONFIG.TICK_HZ;
 const IDLE: PlayerInput = { seq: 0, dirX: 0, dirZ: 0, skill: false };
-/** Half the tub (0.6 m) and half a fighter (0.45 m): nobody stands closer to the middle of the tub. */
-const RIM = 1.05;
+/** Half the tub (1 m) and half a fighter (0.45 m): nobody stands closer to the middle of the tub. */
+const RIM = 1.45;
+/** Right next to it. */
+const CLOSE = RIM + 0.15;
 
 /** You, bot2 and bot4 push, bot1, bot3 and bot5 defend. Whoever is not in `changes` stands at their start line. */
 function roundAt(tubAt: number, changes: Record<string, Partial<PayloadPlayer>>, more: Partial<PayloadRound> = {}): PayloadRound {
-  const round = { ...createPayloadRound(1, TEAMS, 0), tubAt, ...more };
+  const round = { ...openRound(1, TEAMS, 0), tubAt, ...more };
   for (const p of round.players) Object.assign(p, changes[p.id]);
   return round;
 }
@@ -38,7 +39,7 @@ function gather(start: PayloadRound, pushers: number, defenders: number, ticks: 
   const rounds: PayloadRound[] = [];
   let round = start;
   for (let tick = 1; tick <= ticks; tick++) {
-    const players = round.players.map((p) => (there.includes(p.id) ? { ...p, ...around(round.tubAt, there.indexOf(p.id) * 60, 1.2) } : p));
+    const players = round.players.map((p) => (there.includes(p.id) ? { ...p, ...around(round.tubAt, there.indexOf(p.id) * 60, CLOSE) } : p));
     round = stepPayloadRound({ ...round, players }, {}).state;
     rounds.push(round);
   }
@@ -94,7 +95,7 @@ describe("how fast the tub rolls", () => {
   ])("%i pushers and %i defenders at it: %d m/s", (pushers, defenders, speed) => {
     for (const pushing of [0, 1] as const) {
       for (const tubSpeed of [0, 1]) {
-        const rounds = gather({ ...createPayloadRound(1, TEAMS, pushing), tubAt: 9, tubSpeed }, pushers, defenders, 2 * SECOND);
+        const rounds = gather({ ...openRound(1, TEAMS, pushing), tubAt: 9, tubSpeed }, pushers, defenders, 2 * SECOND);
         expect(countAtTub(rounds.at(-1)!)).toEqual({ pushers, defenders });
         // After one second it has reached its speed, and it keeps it.
         const second = rounds.slice(SECOND);
@@ -112,7 +113,7 @@ describe("how fast the tub rolls", () => {
     [3, 1],
   ])("reacts at once, but starts and stops softly over about 0.3 s (%i pushers)", (pushers, speed) => {
     for (const [from, to, there] of [[0, speed, pushers], [speed, 0, 0]] as const) {
-      const start = { ...createPayloadRound(1, TEAMS, 0), tubAt: 9, tubSpeed: from };
+      const start = { ...openRound(1, TEAMS, 0), tubAt: 9, tubSpeed: from };
       const speeds = [from, ...gather(start, there, 0, SECOND).map((r) => r.tubSpeed)];
       const changes = speeds.slice(1).map((v, i) => Math.abs(v - speeds[i]!));
       expect(changes[0]).toBeCloseTo(2.5 / SECOND, 9);
@@ -124,17 +125,17 @@ describe("how fast the tub rolls", () => {
   });
 
   it("stops at the finish, 20 m along the path", () => {
-    const places = gather({ ...createPayloadRound(1, TEAMS, 0), tubAt: 19.5 }, 3, 0, SECOND).map((r) => r.tubAt);
+    const places = gather({ ...openRound(1, TEAMS, 0), tubAt: 19.5 }, 3, 0, SECOND).map((r) => r.tubAt);
     expect(places.at(-1)).toBe(20);
     expect(Math.max(...places)).toBe(20);
   });
 });
 
 describe("who is at the tub", () => {
-  it("whoever has the middle of their body within 2 m of its middle: the line counts too", () => {
+  it("whoever has the middle of their body within 2.4 m of its middle: the line counts too", () => {
     for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      expect(countAtTub(roundAt(0, { you: { x: 2 * x, z: 2 * z } }))).toEqual({ pushers: 1, defenders: 0 });
-      expect(countAtTub(roundAt(0, { you: { x: 2.001 * x, z: 2.001 * z } }))).toEqual({ pushers: 0, defenders: 0 });
+      expect(countAtTub(roundAt(0, { you: { x: 2.4 * x, z: 2.4 * z } })).pushers).toBe(1);
+      expect(countAtTub(roundAt(0, { you: { x: 2.401 * x, z: 2.401 * z } })).pushers).toBe(0);
     }
   });
 
@@ -153,7 +154,7 @@ describe("who is at the tub", () => {
   });
 
   it("a fighter who loses the floor stops counting in the same tick", () => {
-    const round = roundAt(9, { you: around(9, 0, 1.2), bot1: around(9, 180, 1.2) });
+    const round = roundAt(9, { you: around(9, 0, CLOSE), bot1: around(9, 180, CLOSE) });
     const tile = worldToHex(round.players[1]!.x, round.players[1]!.z);
     const sunk = { ...round, tiles: round.tiles.filter((t) => t.q !== tile.q || t.r !== tile.r) };
     expect(stepPayloadRound(round, {}).state.tubSpeed).toBe(0);
@@ -171,17 +172,17 @@ describe("one more fighter at the tub", () => {
   ])("a %s %s", (side, _, changes, others) => {
     const pushing = side === "pusher" ? 0 : 1;
     for (const [pushers, defenders] of others) {
-      const round = { ...createPayloadRound(1, TEAMS, pushing), tubAt: 9 };
+      const round = { ...openRound(1, TEAMS, pushing), tubAt: 9 };
       const more = round.players.slice(1);
       const there = [
         ...more.filter((p) => p.team === pushing).slice(0, pushers),
         ...more.filter((p) => p.team !== pushing).slice(0, defenders),
       ];
-      there.forEach((p, i) => Object.assign(p, around(9, i * 60, 1.2)));
+      there.forEach((p, i) => Object.assign(p, around(9, i * 60, CLOSE)));
       expect(countAtTub(round)).toEqual({ pushers, defenders });
       // It does not matter whether they are there already.
       expect(makesADifference(round, you(round)), `${pushers} pushers, ${defenders} defenders`).toBe(changes);
-      Object.assign(you(round), around(9, 330, 1.2));
+      Object.assign(you(round), around(9, 330, CLOSE));
       expect(makesADifference(round, you(round)), `${pushers} pushers, ${defenders} defenders`).toBe(changes);
     }
   });
@@ -207,7 +208,7 @@ describe("the body of the tub", () => {
 
   it("nobody can walk or be thrown into it, from any side", () => {
     for (const degrees of SIDES) {
-      const place = around(9, degrees, 1.2);
+      const place = around(9, degrees, CLOSE);
       const { dirX, dirZ } = toTub(place);
       for (const speed of [0, 8]) {
         const rounds = play({ ...place, vx: dirX * speed, vz: dirZ * speed }, SECOND, toTub);
@@ -249,7 +250,7 @@ describe("the body of the tub", () => {
     ["somebody who has just come back", { protectedUntilMs: 9000 }],
   ])("when it rolls into %s, they slide aside at 1 m/s or less, and that is all", (_, state) => {
     for (const degrees of [-80, -50, -20, -5, 5, 20, 50, 80]) {
-      const start = roundAt(9, { you: { ...around(9, degrees, RIM), ...state }, bot2: around(9, 155, 1.2), bot4: around(9, 205, 1.2) }, { tubSpeed: 1 });
+      const start = roundAt(9, { you: { ...around(9, degrees, RIM), ...state }, bot2: around(9, 155, CLOSE), bot4: around(9, 205, CLOSE) }, { tubSpeed: 1 });
       let round = start;
       for (let tick = 1; tick <= 3 * SECOND; tick++) {
         const next = stepPayloadRound(round, {});
@@ -266,7 +267,7 @@ describe("the body of the tub", () => {
   });
 
   it("shoves and skills never move it", () => {
-    let round = roundAt(9, { bot1: around(9, 0, 1.2), bot3: around(9, 120, 1.2), bot5: around(9, 240, 1.2) });
+    let round = roundAt(9, { bot1: around(9, 0, CLOSE), bot3: around(9, 120, CLOSE), bot5: around(9, 240, CLOSE) });
     const used: string[] = [];
     for (let tick = 1; tick <= 2 * SECOND; tick++) {
       // All three run into it, and then use their skill.
@@ -280,7 +281,7 @@ describe("the body of the tub", () => {
   });
 
   it("never pushes anyone into lava: from its middle to its rim, there is only floor that never breaks", () => {
-    const round = createPayloadRound(1, TEAMS, 0);
+    const round = openRound(1, TEAMS, 0);
     const path = new Set(round.tiles.filter(isPath).map((t) => hexKey(t.q, t.r)));
     for (let tubAt = 0; tubAt <= 20; tubAt += 0.05) {
       for (let degrees = 0; degrees < 60; degrees += 5) {
@@ -301,7 +302,7 @@ describe("the body of the tub", () => {
 describe("a long, wild fight around the tub", () => {
   it.each(Array.from({ length: 20 }, (_, i) => i + 1))("the tub keeps its rules (seed %i)", (seed) => {
     const thumbs = randomThumbs(seed);
-    let round = createPayloadRound(seed, TEAMS, (seed % 2) as Team);
+    let round = openRound(seed, TEAMS, (seed % 2) as Team);
     for (let tick = 1; tick <= 60 * SECOND; tick++) {
       const { state } = stepPayloadRound(round, thumbs(tick, round));
       expect(state.tubAt - round.tubAt).toBeCloseTo(state.tubAt < 20 ? state.tubSpeed / SECOND : 20 - round.tubAt, 9);

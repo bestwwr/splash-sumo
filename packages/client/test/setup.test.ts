@@ -12,7 +12,7 @@ function make(over: Partial<Profile> = {}) {
   const onFight = vi.fn();
   const root = document.createElement("div");
   document.body.appendChild(root);
-  const screen = createSetupScreen(root, { getProfile: () => profile, setProfile, onBack, onFight });
+  const screen = createSetupScreen(root, { getProfile: () => profile, setProfile, onBack, onFight, loadPayload: vi.fn() });
   screen.show();
   return { root, setProfile, onBack, onFight, screen, get: () => profile };
 }
@@ -23,13 +23,13 @@ describe("setup screen", () => {
     document.body.innerHTML = "";
   });
 
-  it("renders 1 volcano card + 2 coming-soon cards; coming-soon cards ignore taps", () => {
+  it("renders 2 map cards + 1 coming-soon card; the coming-soon card ignores taps", () => {
     const t = make();
     const cards = t.root.querySelectorAll(".setup-map");
     expect(cards.length).toBe(3);
     expect(cards[0]?.textContent).toContain("Volcano");
     const soon = t.root.querySelectorAll('.setup-map[aria-disabled="true"]');
-    expect(soon.length).toBe(2);
+    expect(soon.length).toBe(1);
     expect(soon[0]?.textContent).toContain("Coming soon");
     click(soon[0] ?? null);
     expect(t.setProfile).not.toHaveBeenCalled();

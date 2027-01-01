@@ -11,8 +11,9 @@
 .pl-you + .pl-safe:not([hidden]) { margin-left: 3px; }
 
 /* Turquoise is the player's team, coral the rivals. The team that pushes changes after the first round. */
-.pl-signs, .pl-result { --us: #5ff3ea; --them: #ff8a75; }
-.pl-signs { --push: var(--us); --stop: var(--them); position: absolute; inset: 0; pointer-events: none !important; }
+.pl-signs, .pl-lesson, .pl-result { --us: #5ff3ea; --them: #ff8a75; }
+.pl-signs, .pl-lesson { --push: var(--us); --stop: var(--them); position: absolute; pointer-events: none !important; }
+.pl-signs { inset: 0; }
 .pl-signs[data-role="guard"] { --push: var(--them); --stop: var(--us); }
 
 .pl-top {
@@ -31,6 +32,7 @@
 .pl-signs[data-role="push"] .pl-role .pl-brake, .pl-signs[data-role="guard"] .pl-role .pl-arrow { display: none; }
 .pl-time { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; line-height: 1; }
 .pl-time b { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pl-time.waits b { color: #9b94b5; }
 .pl-time.last { color: var(--lava-hot); }
 .pl-time small { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; }
 
@@ -56,11 +58,34 @@
 .pl-brake rect { fill: var(--stop); }
 .pl-brake path { stroke: #171528; stroke-width: 2.4; stroke-linecap: round; }
 
-.pl-hint { top: calc(105px + var(--safe-t)); padding: 6px 14px; font-size: 14px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); text-align: center; text-wrap: balance; white-space: normal; }
-.pl-hint[hidden] { display: none; }
+/* Below the signs, or at the bottom if the path leads to the right: the wait for the gate, and a line of help. */
+.pl-help { position: absolute; top: calc(105px + var(--safe-t)); left: calc(12px + var(--safe-l)); right: calc(12px + var(--safe-r)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pl-help > [hidden] { display: none; }
+.pl-hint { position: static; padding: 6px 14px; font-size: 14px; text-align: center; text-wrap: balance; white-space: normal; }
+
+/* In the set-up: who waits, and for how long. The line below gets shorter. */
+.pl-wait { --gold: #ffd166; position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: min(278px, 100%); height: 46px; padding-bottom: 5px; border: 2px solid var(--gold); border-radius: 14px; background: rgba(23, 21, 40, 0.95); font-size: 17px; font-weight: 900; line-height: 1; }
+.pl-wait svg { width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pl-wait .pl-rival { stroke: var(--them); }
+.pl-signs[data-role="push"] .pl-rival, .pl-signs[data-role="guard"] .pl-gate { display: none; }
+.pl-wait b { min-width: 48px; color: var(--gold); font-size: 24px; font-variant-numeric: tabular-nums; text-align: center; }
+.pl-wait.soon b { transform: scale(1.35); }
+.pl-wait i { position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: 2px; background: #5a5272; overflow: hidden; }
+.pl-wait i::before { content: ""; position: absolute; inset: 0; background: var(--gold); transform: scaleX(var(--left)); transform-origin: left; }
+.pl-wait.go { padding: 0; border-color: #171528; background: var(--us); color: #171528; font-size: 20px; }
+.pl-wait.go :is(svg, b, i) { display: none; }
+@media (prefers-reduced-motion: reduce) { .pl-wait i { display: none; } }
+
+/* The examples for whoever waits, in the corner of the thumb that steers. */
+.pl-lesson { left: calc(10px + var(--safe-l)); bottom: calc(14px + var(--safe-b)); display: grid; justify-items: center; gap: 6px; width: min(238px, 100% - 142px - var(--safe-l) - var(--safe-r)); padding: 10px 8px; border: 2px solid #5a5272; border-radius: 14px; background: rgba(23, 21, 40, 0.95); font-weight: 900; line-height: 1.2; text-align: center; text-wrap: balance; }
+.pl-lesson[hidden] { display: none; }
+.pl-lesson small { color: #ffd166; font-size: 11px; letter-spacing: 0.06em; }
+.pl-lesson b { display: grid; align-items: center; min-height: 2.4em; font-size: 17px; }
+.pl-lesson .pl-count { gap: 4px; padding: 4px; border: 0; background: rgba(255, 255, 255, 0.08); }
+.pl-lesson span { color: var(--us); font-size: 13px; }
 
 /* After a round, only the headline is there. */
-.pl-signs.after :is(.pl-bar, .pl-count, .pl-hint), .pl-signs:not(.after) .pl-headline { display: none; }
+.pl-signs.after :is(.pl-bar, .pl-count, .pl-help), .pl-signs:not(.after) .pl-headline { display: none; }
 .pl-headline { flex-direction: column; gap: 2px; padding: 8px 12px 10px; text-align: center; text-wrap: balance; }
 .pl-headline b { font-size: 24px; font-weight: 900; line-height: 1.15; }
 .pl-headline span { font-size: 14px; font-weight: 800; line-height: 1.2; }
@@ -84,7 +109,9 @@
   .pl-top { flex-direction: row; gap: 8px; }
   .pl-top::before, .pl-top::after { content: ""; }
   .pl-arrow { transform: rotate(90deg); }
-  .pl-hint { top: auto; bottom: calc(8px + var(--safe-b)); }
+  .pl-help { top: auto; bottom: calc(8px + var(--safe-b)); flex-direction: column-reverse; }
+  .pl-lesson { left: calc(8px + var(--safe-l)); bottom: calc(8px + var(--safe-b)); gap: 4px; width: min(238px, 50vw - 155px - var(--safe-l)); padding: 7px 8px; }
+  .pl-lesson b { min-height: 0; font-size: 15px; }
   .pl-headline { flex-direction: row; align-items: baseline; gap: 12px; padding: 6px 14px 8px; }
 }
 

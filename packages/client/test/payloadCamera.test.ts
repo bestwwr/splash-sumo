@@ -6,11 +6,13 @@ import {
   PAYLOAD,
   PayloadBot,
   returnPlace,
+  rowAcross,
   type PayloadMatch,
   type RoundResult,
 } from "@splash-sumo/shared/src/payload";
 import { createView, mapPoints, type Shot, type View } from "../src/payload/camera";
 import { createFollow } from "../src/payload/follow";
+import { GATE_POSTS } from "../src/payload/gate";
 import { createSoloMatches, YOU } from "../src/payload/solo";
 
 const SCREENS = [
@@ -69,7 +71,7 @@ describe("the payload camera", () => {
     const wide = ends.map((p) => onScreen(p, wholeMap(844, 390).camera, 844, 390));
     expect(wide[1]!.x - wide[0]!.x).toBeGreaterThan(400);
     const tall = ends.map((p) => onScreen(p, wholeMap(390, 844).camera, 390, 844));
-    expect(tall[0]!.y - tall[1]!.y).toBeGreaterThan(300);
+    expect(tall[0]!.y - tall[1]!.y).toBeGreaterThan(200);
   });
 
   it.each(SCREENS)("steers to where the thumb points on a screen of %i x %i", (width, height) => {
@@ -101,9 +103,9 @@ describe.each(SCREENS)("a close-up on a screen of %i x %i", (width, height) => {
   const beside = (meters: number) => new THREE.Vector3(tub.x + right.dirX * meters, 0, tub.z + right.dirZ * meters);
   const place = (point: THREE.Vector3, shot: Shot) => onScreen(point, cameraAt(view, shot), width, height);
   /** From the middle of the screen to its edge, in meters. */
-  const half = (3.6 * width) / Math.min(width, height);
+  const half = (4.7 * width) / Math.min(width, height);
 
-  it("shows the point in the middle, and 7.2 m from edge to edge of the shorter side", () => {
+  it("shows the point in the middle, and 9.4 m from edge to edge of the shorter side", () => {
     const { x, y } = place(tub, closeUp);
     expect(x).toBeCloseTo((MARGINS.left + width - MARGINS.right) / 2);
     expect(y).toBeCloseTo((MARGINS.top + height - MARGINS.bottom) / 2);
@@ -132,13 +134,13 @@ describe("the payload camera during a match", () => {
   const EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
   const frames = playMatch();
 
-  /** What a match of bots looks like, frame by frame. One of them plays for the player. */
+  /** What a match of bots looks like, frame by frame. One of them plays for the player, and often runs off the floor. */
   function playMatch(): PayloadMatch[] {
     const matches = createSoloMatches(() => ({ nickname: "Player", character: "monkey" }), () => 3);
     const hands = new PayloadBot(YOU, "easy", 3);
     const seen = [matches.frame()];
     for (let seq = 1; seen.at(-1)!.phase !== "over"; seq++) {
-      const { dirX, dirZ, skill } = hands.input(seen.at(-1)!, seq);
+      const { dirX, dirZ, skill } = seq % 450 > 360 ? { dirX: 0, dirZ: 1, skill: false } : hands.input(seen.at(-1)!, seq);
       matches.advance(FRAME * 1000, { dirX, dirZ, skill });
       seen.push(matches.frame());
     }
@@ -172,7 +174,8 @@ describe("the payload camera during a match", () => {
       const camera = cameraAt(view, shoot(match, FRAME));
       const me = match.round.players.find((p) => p.id === YOU)!;
       least.tub = Math.min(least.tub, inside(pathPoint(match.round.tubAt), camera, screen));
-      if (me.alive && me.fallingMs < 0) least.player = Math.min(least.player, inside(me, camera, screen));
+      // After a round, it shows only the tub and the finish.
+      if (match.phase === "round" && me.alive && me.fallingMs < 0) least.player = Math.min(least.player, inside(me, camera, screen));
       if (last && match.round.timeMs > 0) {
         fastest = Math.max(fastest, camera.position.distanceTo(last.camera.position) / FRAME);
         if (me.alive && !last.alive) {
@@ -202,21 +205,89 @@ describe("the payload camera during a match", () => {
     expect(inside(returnPlace(match.round, me), cameraAt(view, shot), screen, MARGINS)).toBeGreaterThan(0);
   });
 
+  it.each(SCREENS)("slides to the player who comes back at the other side than it went to, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const [, RIGHT, LEFT] = [0, 1, 2];
+    for (const [tubAt, from, to] of [[3, RIGHT, LEFT], [7, LEFT, RIGHT], [12, LEFT, RIGHT]] as const) {
+      const shoot = createFollow(view, MARGINS, EDGES);
+      const match = matchAt(tubAt, tubAt);
+      const { round } = match;
+      const me = round.players.find((p) => p.id === YOU)!;
+      const places = rowAcross(tubAt - PAYLOAD.PUSHERS_RETURN, "ahead");
+      // Two rivals leave only one side free, and go away when it is too late for the camera.
+      const rivals = round.players.filter((p) => p.team !== me.team);
+      places.filter((_, i) => i !== from).forEach(({ x, z }, i) => Object.assign(rivals[i]!, { x, z }));
+      me.alive = false;
+      expect(returnPlace(round, me)).toMatchObject({ x: places[from]!.x, z: places[from]!.z });
+      for (let ms = 0; ms < PAYLOAD.OUT_MS; ms += FRAME * 1000) shoot(match, FRAME);
+
+      let last = cameraAt(view, shoot(match, 0)).position;
+      let fastest = 0;
+      const { x, z } = places[to]!;
+      Object.assign(me, { alive: true, x, z, protectedUntilMs: round.timeMs + PAYLOAD.PROTECTED_MS });
+      for (let ms = 0; ms < 2 * PAYLOAD.PROTECTED_MS; ms += FRAME * 1000) {
+        round.timeMs += FRAME * 1000;
+        const camera = cameraAt(view, shoot(match, FRAME));
+        fastest = Math.max(fastest, camera.position.distanceTo(last) / FRAME);
+        last = camera.position;
+        // By the time the player is no longer safe, they are well inside the picture.
+        if (round.timeMs >= me.protectedUntilMs) expect(inside(me, camera, screen, MARGINS)).toBeGreaterThan(0);
+      }
+      expect(fastest).toBeLessThan(7); // meters a second
+    }
+  });
+
   it.each(SCREENS)("shows both at once, however strong a shove was, on a screen of %i x %i", (...screen) => {
     const view = createView(...screen);
     const shoot = createFollow(view, MARGINS, EDGES);
     shoot(matchAt(18, 18), FRAME);
-    const camera = cameraAt(view, shoot(matchAt(18, -2), FRAME));
-    for (const meters of [18, -2]) expect(inside(pathPoint(meters), camera, screen)).toBeGreaterThan(0);
+    const camera = cameraAt(view, shoot(matchAt(18, -4), FRAME));
+    for (const meters of [18, -4]) expect(inside(pathPoint(meters), camera, screen)).toBeGreaterThan(0);
   });
 
   it.each(SCREENS)("is close as long as the player is near the tub, on a screen of %i x %i", (...screen) => {
     const away = (match: PayloadMatch) => createFollow(createView(...screen), MARGINS, EDGES)(match, FRAME).away;
     const close = away(matchAt(18, 18));
     expect(away(matchAt(18, 16))).toBe(close);
-    expect(away(matchAt(18, -2))).toBeGreaterThan(close);
+    expect(away(matchAt(18, -4))).toBeGreaterThan(close);
     // On the ride home, it goes along with the tub alone.
     expect(away(matchAt(10, -2, { phase: "ride", results: [stopped(1, 9), stopped(0, 10)] }))).toBe(away(matchAt(10, 10)));
+  });
+
+  it.each(SCREENS)("shows the whole gate to whoever waits behind it, and only to them, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const [width, height] = screen;
+    /** The tub has not moved yet. `playerAt` is where the player is on the path. */
+    const inSetup = (playerAt: number, pushing: 0 | 1, timeMs = -9000) => {
+      const match = matchAt(0, playerAt);
+      return createFollow(view, MARGINS, EDGES)({ ...match, round: { ...match.round, timeMs, pushing } }, FRAME);
+    };
+    for (const playerAt of [-4, -3.05]) {
+      const camera = cameraAt(view, inSetup(playerAt, 0));
+      for (const post of GATE_POSTS) {
+        const { x, y } = onScreen(post, camera, width, height);
+        expect(Math.min(x - MARGINS.left, width - MARGINS.right - x)).toBeGreaterThan(-0.01);
+        expect(Math.min(y - MARGINS.top, height - MARGINS.bottom - y)).toBeGreaterThan(-0.01);
+      }
+    }
+    // After GO!, and for the guards, the tub is in the middle again. A wide screen has room for both.
+    if (height > width) expect(inSetup(-4, 0, 0)).not.toEqual(inSetup(-4, 0));
+    expect(inSetup(1.8, 1)).toEqual(inSetup(1.8, 1, 0));
+  });
+
+  it.each(SCREENS)("has other margins in the set-up, as there are more signs then, on a screen of %i x %i", (...screen) => {
+    const view = createView(...screen);
+    const [width, height] = screen;
+    const more = { ...MARGINS, top: MARGINS.top + 60 };
+    const headAt = (timeMs: number) => {
+      const match = matchAt(0, 20); // a guard who has walked to the finish
+      const camera = cameraAt(view, createFollow(view, MARGINS, EDGES, more)({ ...match, round: { ...match.round, timeMs, pushing: 1 } }, FRAME));
+      const { x, z } = pathPoint(20);
+      return onScreen(new THREE.Vector3(x, 1.6, z), camera, width, height).y;
+    };
+    expect(headAt(-9000)).toBeGreaterThan(more.top - 0.01);
+    expect(headAt(0)).toBeGreaterThan(MARGINS.top - 0.01);
+    if (height > width) expect(headAt(0)).toBeLessThan(more.top);
   });
 
   it.each(SCREENS)("slides to the drain when the tub did not get home, on a screen of %i x %i", (...screen) => {

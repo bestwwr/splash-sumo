@@ -1,6 +1,7 @@
 import { CONFIG } from "../../src/config";
 import {
   createPayloadMatch,
+  createPayloadRound,
   pathPoint,
   pickPayloadTeams,
   startSecondRound,
@@ -16,7 +17,7 @@ import { createRng } from "../../src/rng";
 import type { Inputs } from "../../src/types";
 
 /** Team 0 is you, bot2 and bot4. Team 1 is bot1, bot3 and bot5. */
-export const TEAMS = pickPayloadTeams(3, { id: "you", nickname: "Best", character: "elephant" });
+export const TEAMS = pickPayloadTeams(3, { id: "you", nickname: "Player", character: "elephant" });
 
 /** A place around a tub that has come `tubAt` meters. 0° is straight ahead of it, 180° is behind it. */
 export function around(tubAt: number, degrees: number, meters: number): { x: number; z: number } {
@@ -24,6 +25,11 @@ export function around(tubAt: number, degrees: number, meters: number): { x: num
   const turn = (degrees * Math.PI) / 180;
   const [ahead, aside] = [Math.cos(turn) * meters, Math.sin(turn) * meters];
   return { x: x + dirX * ahead - dirZ * aside, z: z + dirZ * ahead + dirX * aside };
+}
+
+/** A round without its set-up: the gate is gone, and the clock is at 0. */
+export function openRound(seed: number, setups: PayloadSetup[], pushing: Team): PayloadRound {
+  return { ...createPayloadRound(seed, setups, pushing), tick: 0, timeMs: 0 };
 }
 
 /** You, bot2 and bot4 push the tub, and it is already here. Whoever is not in `changes` stands at their start line. */

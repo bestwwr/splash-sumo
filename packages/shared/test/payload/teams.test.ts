@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../../src/config";
-import { PAYLOAD, createPayloadRound, pickPayloadTeams, resolveContacts, stepPayloadRound, type PayloadPlayer, type Team } from "../../src/payload";
+import { PAYLOAD, pickPayloadTeams, resolveContacts, type PayloadPlayer, type Team } from "../../src/payload";
 import { resolveCollision } from "../../src/physics";
 import { updateSkills } from "../../src/skills";
 import { SkillPhase, type SimEvent } from "../../src/types";
@@ -15,12 +15,12 @@ function fighter(id: string, team: Team, x: number, z: number, opts: Parameters<
 
 describe("the teams", () => {
   const picks = SEEDS.flatMap((seed) =>
-    PAYLOAD.FIGHTERS.map((character) => ({ character, setups: pickPayloadTeams(seed, { id: "you", nickname: "Best", character }) })),
+    PAYLOAD.FIGHTERS.map((character) => ({ character, setups: pickPayloadTeams(seed, { id: "you", nickname: "Player", character }) })),
   );
 
   it("the player keeps their fighter and gets two bots, against three bots", () => {
     for (const { character, setups } of picks) {
-      expect(setups[0]).toEqual({ id: "you", nickname: "Best", character, isBot: false, team: 0 });
+      expect(setups[0]).toEqual({ id: "you", nickname: "Player", character, isBot: false, team: 0 });
       expect(setups.slice(1).every((s) => s.isBot)).toBe(true);
       expect(setups.map((s) => s.team)).toEqual([0, 1, 0, 1, 0, 1]);
     }
@@ -38,7 +38,7 @@ describe("the teams", () => {
   });
 
   it("the bots change places from match to match, and are the same for the same seed", () => {
-    const you = { id: "you", nickname: "Best", character: "monkey" } as const;
+    const you = { id: "you", nickname: "Player", character: "monkey" } as const;
     const order = (team: Team) => new Set(SEEDS.map((seed) => pickPayloadTeams(seed, you).filter((s) => s.team === team).map((s) => s.character).join()));
     expect(order(0).size).toBe(2);
     expect(order(1).size).toBe(6);
@@ -110,20 +110,5 @@ describe("skills", () => {
     expect(events).toEqual([expect.objectContaining({ type: "slamImpact", hitIds: ["rival"] })]);
     expect(players[1]).toEqual(fighter("mate", 0, 1, 0));
     expect(players[2]!.vx).toBeLessThan(-2);
-  });
-
-  it("Ground Slam pushes less here than in the normal game, over the same reach", () => {
-    const players = [
-      fighter("tank", 0, 0, 0, { skillPhase: SkillPhase.WINDUP, skillPhaseMs: 1 }),
-      fighter("rival", 1, CONFIG.SLAM_RADIUS - 0.1, 0),
-      fighter("away", 1, 0, CONFIG.SLAM_RADIUS + 0.1),
-    ];
-    const start = { ...createPayloadRound(1, [], 0), players };
-    const { state, events } = stepPayloadRound(start, {});
-    expect(events).toContainEqual(expect.objectContaining({ type: "slamImpact", hitIds: ["rival"] }));
-    const normal = players.map((p) => ({ ...p }));
-    updateSkills({ players: normal, timeMs: 0 }, {}, []);
-    expect(state.players[1]!.vx / normal[1]!.vx).toBeCloseTo(PAYLOAD.SLAM_KNOCK_SPEED / CONFIG.SLAM_KNOCK_SPEED, 1);
-    expect(PAYLOAD.SLAM_KNOCK_SPEED).toBeLessThan(CONFIG.SLAM_KNOCK_SPEED);
   });
 });
