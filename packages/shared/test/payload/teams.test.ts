@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../../src/config";
-import { PAYLOAD, pickPayloadTeams, resolveContacts, type PayloadPlayer, type Team } from "../../src/payload";
+import { PAYLOAD, createPayloadRound, pickPayloadTeams, resolveContacts, stepPayloadRound, type PayloadPlayer, type Team } from "../../src/payload";
 import { resolveCollision } from "../../src/physics";
 import { updateSkills } from "../../src/skills";
 import { SkillPhase, type SimEvent } from "../../src/types";
@@ -110,5 +110,20 @@ describe("skills", () => {
     expect(events).toEqual([expect.objectContaining({ type: "slamImpact", hitIds: ["rival"] })]);
     expect(players[1]).toEqual(fighter("mate", 0, 1, 0));
     expect(players[2]!.vx).toBeLessThan(-2);
+  });
+
+  it("Ground Slam pushes less here than in the normal game, over the same reach", () => {
+    const players = [
+      fighter("tank", 0, 0, 0, { skillPhase: SkillPhase.WINDUP, skillPhaseMs: 1 }),
+      fighter("rival", 1, CONFIG.SLAM_RADIUS - 0.1, 0),
+      fighter("away", 1, 0, CONFIG.SLAM_RADIUS + 0.1),
+    ];
+    const start = { ...createPayloadRound(1, [], 0), players };
+    const { state, events } = stepPayloadRound(start, {});
+    expect(events).toContainEqual(expect.objectContaining({ type: "slamImpact", hitIds: ["rival"] }));
+    const normal = players.map((p) => ({ ...p }));
+    updateSkills({ players: normal, timeMs: 0 }, {}, []);
+    expect(state.players[1]!.vx / normal[1]!.vx).toBeCloseTo(PAYLOAD.SLAM_KNOCK_SPEED / CONFIG.SLAM_KNOCK_SPEED, 1);
+    expect(PAYLOAD.SLAM_KNOCK_SPEED).toBeLessThan(CONFIG.SLAM_KNOCK_SPEED);
   });
 });

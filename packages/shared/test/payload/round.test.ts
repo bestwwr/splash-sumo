@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { CONFIG } from "../../src/config";
 import { hexKey, worldToHex } from "../../src/hex";
 import {
@@ -71,7 +71,11 @@ describe("a round", () => {
   const tubAt = PAYLOAD.PATH_LENGTH;
   const PAIRS = PAYLOAD.FIGHTERS.flatMap((a) => PAYLOAD.FIGHTERS.map((b) => [a, b] as const));
 
-  it.each(PAIRS)("rivals fight exactly as in today's game (%s against %s)", (a, b) => {
+  const { SLAM_KNOCK_SPEED } = PAYLOAD;
+  afterEach(() => void Object.assign(PAYLOAD, { SLAM_KNOCK_SPEED }));
+
+  it.each(PAIRS)("apart from the push of Ground Slam, rivals fight exactly as in today's game (%s against %s)", (a, b) => {
+    Object.assign(PAYLOAD, { SLAM_KNOCK_SPEED: CONFIG.SLAM_KNOCK_SPEED });
     const setups = duel(1, a, b);
     let today = createMatch(1, setups);
     let round: PayloadRound = { ...createPayloadRound(1, setups, 0), tubAt };

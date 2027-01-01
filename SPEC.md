@@ -444,7 +444,7 @@ Tie: if the final players are eliminated on the same tick → draw.
 
 | Character | P / A / E | Skill | Cooldown | Counter-play |
 |---|---|---|---|---|
-| 🐘 Elephant (Tank) | 5 / 2 / 3 | **Ground Slam**: 0.4 s visible wind-up → radial knockback within 2.0 m | 8 s | Dodge the wind-up |
+| 🐘 Elephant (Tank) | 5 / 2 / 3 | **Ground Slam**: 0.4 s visible wind-up → radial knockback within 2.0 m (its push was doubled; see DECISIONS.md D-SQP-6) | 8 s | Dodge the wind-up |
 | 🐒 Monkey (Speedster) | 2 / 5 / 3 | **Dash**: 3.5 m in 0.25 s, crosses 1-tile gaps; a dash hit shoves by its speed, with no extra multiplier (values were 4 m, ×1.5, 6 s; see DECISIONS.md D-SQP-2 and D-SQP-4) | 10 s | Mis-aimed dash = self-elimination |
 | 🐢 Turtle (Anchor) | 3 / 2 / 5 | **Shell**: 1.5 s immobile, knockback-immune, reflects colliders at full force | 10 s | Floor can melt under it |
 
