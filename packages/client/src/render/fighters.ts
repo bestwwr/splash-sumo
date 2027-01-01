@@ -23,6 +23,8 @@ const MODEL_HEIGHT_R: Record<FighterId, number> = {
   monkey: 2.7,
   skunk: 3.7, // with the tail, which stands above the head
 };
+/** From the floor to the top of a standing fighter (m). */
+export const fighterHeight = (character: FighterId): number => R * MODEL_HEIGHT_R[character];
 
 // Shared geometries/materials (created once at module load, reused by every fighter).
 const geo = {
@@ -146,7 +148,7 @@ export function buildFighter(character: FighterId, slot: number, opts: { isLocal
   if (hasModel(character)) {
     void loadModel(character).then((loaded) => {
       if (!loaded) return;
-      model = instantiate(loaded, R * MODEL_HEIGHT_R[character]);
+      model = instantiate(loaded, fighterHeight(character));
       for (const child of rig.children) child.visible = false;
       rig.add(model.object);
       // In matches the slot color moves to a ring on the ground, and to the belt of a model that wears one.

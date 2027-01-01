@@ -21,6 +21,8 @@ Checked on 24 December 2026. "Licence in download" says what the downloaded file
 
 The payload mode (Big Splash) makes four more sounds itself: [`clips.ts`](../packages/client/src/payload/clips.ts) computes them, without any recording.
 
+The fighter on trial, also only in those builds, brings [`puff.wav`](../packages/client/src/trial/puff.wav): the Dash sound above with less bass, less treble and a lower level.
+
 ## What we changed
 
 [`tools/audio/build.mjs`](../tools/audio/build.mjs) does all of it from the originals, so any clip can be replaced and rebuilt:

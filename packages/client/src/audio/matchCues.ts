@@ -18,6 +18,12 @@ export interface MatchCues {
   stop(): void;
 }
 
+/** The puff of Pardon Me. Only a fighter on trial brings it (src/trial). */
+let puff: AudioBuffer | null = null;
+export function offerPuff(sound: AudioBuffer): void {
+  puff = sound;
+}
+
 /** Within this many metres a rival counts as nearby. */
 const NEAR_M = 3.5;
 const FAR_DB = -8;
@@ -95,6 +101,9 @@ export function createMatchCues(sound: Sound, localId: string): MatchCues {
         sound.play("slam", e.playerId === localId ? { tier: TIER.MINE } : place(state, e.x, e.z));
         return;
       }
+      case "sprayImpact":
+        if (puff) sound.play(puff, e.playerId === localId ? { tier: TIER.MINE } : place(state, e.x, e.z));
+        return;
       case "fall": {
         const p = player(e.playerId);
         if (p) sound.play("fall", by(state, p));
