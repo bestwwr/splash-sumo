@@ -666,6 +666,19 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
   .setup-fight { width: 100%; margin: calc(8 * var(--u)) 0 0; }
 }
 
+/* Low upright phones have no room for a second row of fighters, so four share one row. Three keep their cards. */
+@media (orientation: portrait) and (max-height: 660px), (orientation: portrait) and (max-width: 374px) and (max-height: 699px) {
+  .setup-fighters:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(4 * var(--u)); }
+  .setup-fighters:has(> :nth-child(4)) .setup-fighter { justify-content: flex-start; padding-left: calc(2 * var(--u)); padding-right: calc(2 * var(--u)); }
+  .setup-fighters:has(> :nth-child(4)) .setup-name { padding: 0 calc(2 * var(--u)); }
+  .setup-fighters:has(> :nth-child(4)) .setup-check { top: calc(1 * var(--u)); right: calc(1 * var(--u)); font-size: calc(14 * var(--u)); }
+  .setup-fighters:has(> :nth-child(4)) img.setup-face { width: calc(44 * var(--u)); height: calc(44 * var(--u)); }
+}
+/* The line under the cards needs a little room from the gaps on the lowest ones. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .setup-screen:has(.setup-note:not(:empty)) { gap: calc(10 * var(--u)); }
+}
+
 /* Small phones held sideways: the fighters share the row, each with the picture above the name, so that four fit. */
 @media (orientation: landscape) and (max-width: 800px) {
   .setup-screen { gap: calc(10 * var(--u)); }
