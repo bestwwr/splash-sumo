@@ -24,14 +24,18 @@ interface PlayerMesh {
   ring: THREE.Mesh | null;
   squashT: number;
   squashDir: THREE.Vector2;
-  /** Smoothed floor height under the fighter; null until first placed. */
+  /** The height the feet are drawn at; null until first placed. */
   floorY: number | null;
+  /** How fast they drop where the floor is gone (m/s). */
+  dropSpeed: number;
 }
 
 /** Neighbor tiles stand at slightly different heights; feet reach this far (m) from the fighter's center. */
 const FOOT_REACH = CONFIG.PLAYER_RADIUS * 0.85;
 /** Tiles further apart than this (m) are sinking or gone, not part of the same floor. */
 const STEP_MAX = 0.1;
+/** Where the floor is gone (m/s²): a fighter is below the lava when the fall is over. */
+const GRAVITY = (2 * 1.4) / (CONFIG.FALL_ELIMINATE_MS / 1000) ** 2;
 const FOOT_DIRS = Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * FOOT_REACH, Math.sin((i * Math.PI) / 3) * FOOT_REACH] as const);
 
 /** Height to stand at: the highest tile under the feet, so a taller neighbor never covers a foot. */
@@ -78,7 +82,7 @@ function buildPlayerMesh(character: CharacterId, slot: number, isLocal: boolean)
     ring.position.y = 0.03;
     root.add(ring);
   }
-  return { fighter, root, body, shadow, ring, squashT: 0, squashDir: new THREE.Vector2(), floorY: null };
+  return { fighter, root, body, shadow, ring, squashT: 0, squashDir: new THREE.Vector2(), floorY: null, dropSpeed: 0 };
 }
 
 export interface PlayersView {
@@ -108,6 +112,18 @@ export function createPlayers(players: Player[], localId: string): PlayersView {
     return a + d * t;
   };
 
+  /** Step up at once (feet must clear the tile), settle down softly, and drop where the floor is gone. */
+  function toFloor(m: PlayerMesh, floor: number, dtSec: number): number {
+    const from = m.floorY ?? floor;
+    const drop = from - floor;
+    if (drop <= STEP_MAX) {
+      m.dropSpeed = 0;
+      return drop > 0 ? floor + drop * Math.exp(-dtSec * 14) : floor;
+    }
+    m.dropSpeed += GRAVITY * dtSec;
+    return Math.max(floor, from - m.dropSpeed * dtSec);
+  }
+
   function update(prev: Player[], cur: Player[], alpha: number, frameSec: number, dtSec: number, groundY: (x: number, z: number) => number) {
     cur.forEach((p, i) => {
       const m = meshes.get(p.id);
@@ -120,11 +136,12 @@ export function createPlayers(players: Player[], localId: string): PlayersView {
       m.body.rotation.y = lerpAngle(m.body.rotation.y, p.facing, Math.min(1, dtSec * 14));
 
       const speed = Math.hypot(p.vx, p.vz);
-      const ground = groundY(x, z);
       if (p.fallingMs >= 0 || !p.alive) {
         // Cartoony sink: drop + shrink, then hide.
         const f = p.alive ? p.fallingMs / CONFIG.FALL_ELIMINATE_MS : 1;
-        m.root.position.y = ground - f * f * 1.4;
+        // From where they stood: the tile below may be gone for a long time, and far down.
+        m.floorY ??= groundY(x, z);
+        m.floorY = m.root.position.y = toFloor(m, -Infinity, dtSec);
         const s = Math.max(0, 1 - f * 0.6);
         m.body.scale.setScalar(s);
         m.fighter.setPose("fall", frameSec);
@@ -135,12 +152,12 @@ export function createPlayers(players: Player[], localId: string): PlayersView {
         return;
       }
       m.root.visible = true;
-      m.shadow.visible = true;
-      // Step up at once (feet must clear the tile), settle down softly, and drop with a sinking tile.
       const floor = standingHeight(groundY, x, z);
-      const drop = m.floorY === null ? 0 : m.floorY - floor;
-      m.floorY = drop > 0 && drop <= STEP_MAX ? floor + drop * Math.exp(-dtSec * 14) : floor;
-      m.root.position.y = m.floorY;
+      const hole = m.floorY !== null && m.floorY - floor > STEP_MAX;
+      // A dash carries over it.
+      if (!hole || !isDashing(p)) m.floorY = toFloor(m, floor, dtSec);
+      m.root.position.y = m.floorY!;
+      m.shadow.visible = !hole;
       m.body.rotation.z = 0;
 
       // Waddle while moving.
