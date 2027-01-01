@@ -7,12 +7,14 @@
  * - Each team, and the team that begins, wins 45 to 55% of the decided matches.
  * - A fighter is out for less than a fifth of the time.
  *
+ * All of this is about the rounds themselves, without the set-up before each of them.
+ *
  * Every limit below has 4 points more room. That is two standard errors with this many matches. Bots also decide
  * a little differently on another kind of processor (see D-PL-1), and that is like playing other matches.
  * Easy and hard bots are only printed, and so is how often a second round is over within 10 seconds.
  */
 import { describe, expect, it } from "vitest";
-import { PAYLOAD, PayloadBot, pickPayloadTeams, winnerOf, type RoundResult, type Team } from "../../src/payload";
+import { isSetup, PAYLOAD, PayloadBot, pickPayloadTeams, winnerOf, type RoundResult, type Team } from "../../src/payload";
 import type { BotDifficulty } from "../../src/types";
 import { playBots } from "../payload/helpers";
 
@@ -38,11 +40,15 @@ interface Match {
 
 function playMatch(seed: number, level: BotDifficulty): Match {
   const begins: Team = seed % 2 === 0 ? 0 : 1;
-  const player = { id: "you", nickname: "Best", character: PAYLOAD.FIGHTERS[seed % 3]! };
+  const player = { id: "you", nickname: "Player", character: PAYLOAD.FIGHTERS[seed % 3]! };
   const setups = pickPayloadTeams(seed, player).map((s) => ({ ...s, isBot: true }));
   const bots = setups.map((s, i) => new PayloadBot(s.id, level, seed * 1013 + i * 17 + 1));
   let [movedAtMs, longestStop, out, all] = [0, 0, 0, 0];
   const end = playBots(seed, setups, begins, bots, ({ round, phase, results }) => {
+    if (isSetup(round)) {
+      movedAtMs = 0;
+      return;
+    }
     all += round.players.length;
     out += round.players.filter((p) => !p.alive).length;
     if (results.length === 0 || phase === "break") {

@@ -1,24 +1,25 @@
 /**
  * The camera during a match: close to the tub, and it slides along with it. It backs off only as far as it takes to
- * keep the player on the screen too. While the player is out, it already goes to where they come back. After a round
- * in which the tub did not get home, it shows the drain too.
+ * keep the player on the screen too. While the player is out, it already goes to where they come back. Whoever waits
+ * behind the gate sees all of it. After a round in which the tub did not get home, it shows the drain too.
  */
 import * as THREE from "three";
-import { PAYLOAD, pathPoint, returnPlace, type PayloadMatch } from "@splash-sumo/shared/src/payload";
+import { isProtected, isSetup, PAYLOAD, pathPoint, returnPlace, type PayloadMatch } from "@splash-sumo/shared/src/payload";
 import type { Margins, Shot, View } from "./camera";
 import { endingOf } from "./endings";
+import { GATE_POSTS } from "./gate";
 import { YOU } from "./solo";
 
 /** It looks at a point this far in front of the tub, in meters. */
 const AHEAD = 0.5;
 /** It stops here, so that the last meters show the path and not only the wall behind it. */
-const LAST = 17;
+const LAST = 16;
 /** The floor it wants to show around the tub, around the player and around the drain, in meters. */
-const TUB_ROOM = 1.9;
+const TUB_ROOM = 2.4;
 const YOUR_ROOM = 1.2;
-const DRAIN_ROOM = 1.3;
+const DRAIN_ROOM = 2.1;
 /** The floor around them that never leaves the screen, in meters. */
-const TUB_SIZE = 1.2;
+const TUB_SIZE = 1.6;
 const YOUR_SIZE = 0.6;
 /** How hard it pulls to where it should be. The higher, the faster it gets there. */
 const PULL = 4;
@@ -29,11 +30,15 @@ const LEASH_OUT = 1 / 4;
 
 const WAYS = ["right", "up", "away"] as const;
 
-/** `margins` are where it wants to keep the tub and the player, `edges` are where it must. */
-export function createFollow(view: View, margins: Margins, edges: Margins): (match: PayloadMatch, seconds: number) => Shot {
+/**
+ * `margins` are where it wants to keep the tub and the player, `edges` are where it must. `inSetup` keeps the player
+ * away from the signs that are only there in the set-up.
+ */
+export function createFollow(view: View, margins: Margins, edges: Margins, inSetup = margins): (match: PayloadMatch, seconds: number) => Shot {
   let shot: Shot | undefined;
   let speed: Shot = { right: 0, up: 0, away: 0 };
   let leash = LEASH;
+  let lastMs = 0;
 
   return (match, seconds) => {
     const { phase, round } = match;
@@ -41,16 +46,22 @@ export function createFollow(view: View, margins: Margins, edges: Margins): (mat
     const tub = pathPoint(round.tubAt);
     const me = round.players.find((p) => p.id === YOU)!;
     const wanted = around(tub, TUB_ROOM);
+    const you = around(me.alive ? me : returnPlace(round, me), YOUR_ROOM);
     const needed = around(tub, TUB_SIZE);
     if (phase === "round") {
-      wanted.push(...around(me.alive ? me : returnPlace(round, me), YOUR_ROOM));
-      if (me.alive && me.fallingMs < 0) needed.push(...around(me, YOUR_SIZE));
+      wanted.push(...you);
+      // Who has just come back is safe for a second. If it is not at the place it went to, it slides there instead of jumping.
+      if (me.alive && me.fallingMs < 0 && !isProtected(me, round.timeMs)) needed.push(...around(me, YOUR_SIZE));
+      if (isSetup(round) && me.team === round.pushing) wanted.push(...GATE_POSTS);
     }
     if (held) wanted.push(...around(pathPoint(PAYLOAD.PATH_LENGTH), DRAIN_ROOM));
     const { x, z } = pathPoint(Math.min(round.tubAt + AHEAD, LAST));
-    const goal = view.keep(view.closeUp(new THREE.Vector3(x, 0.5, z), margins), wanted, margins);
+    let goal = view.keep(view.closeUp(new THREE.Vector3(x, 0.5, z), margins), wanted, margins);
+    if (isSetup(round)) goal = view.keep(goal, you, inSetup);
 
-    if (!shot || round.timeMs === 0) {
+    const isNewRound = round.timeMs < lastMs;
+    lastMs = round.timeMs;
+    if (!shot || isNewRound) {
       shot = goal; // a new round begins somewhere else
       speed = { right: 0, up: 0, away: 0 };
       return shot;

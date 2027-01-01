@@ -40,7 +40,7 @@ describe("the bots of a match", () => {
   });
 
   it("they play a whole match next to a player who does nothing, and the same one again for the same seed", () => {
-    const setups = pickPayloadTeams(4, { id: "you", nickname: "Best", character: "turtle" });
+    const setups = pickPayloadTeams(4, { id: "you", nickname: "Player", character: "turtle" });
     const play = (seed: number) => playBots(4, setups, 1, createPayloadBots(seed, setups, FIRST_STEP));
     const end = play(4);
     expect(winnerOf(end)).not.toBeNull();
