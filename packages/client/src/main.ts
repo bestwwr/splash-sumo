@@ -370,8 +370,7 @@ const setup = createSetupScreen(ui, {
     setup.hide();
     startMatch();
   },
-  // The payload mode is not in the game yet. Only a dev or test build offers it; the live build leaves it out.
-  ...((import.meta.env.DEV || import.meta.env.VITE_APP_ENV === "staging") && { loadPayload }),
+  loadPayload,
 });
 /** What opens the payload mode, once it is made. */
 let openPayload: (() => void) | undefined;
