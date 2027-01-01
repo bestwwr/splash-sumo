@@ -39,6 +39,7 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
     </div>
     <div class="setup-row"><div class="setup-label">MAP</div><div class="setup-cards setup-maps"></div></div>
     <div class="setup-row"><div class="setup-label">FIGHTER</div><div class="setup-cards setup-fighters"></div></div>
+    <p class="setup-note" role="status"></p>
     <div class="setup-row setup-bottom">
       <div class="setup-label">BOTS</div>
       <div class="setup-seg" role="group" aria-label="Bot difficulty"></div>
@@ -50,6 +51,7 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
   const q = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!;
   const maps = q<HTMLDivElement>(".setup-maps");
   const fighters = q<HTMLDivElement>(".setup-fighters");
+  const note = q<HTMLParagraphElement>(".setup-note");
   const seg = q<HTMLDivElement>(".setup-seg");
   /** Whether that map is picked. The saved profile does not know it. */
   let bigSplash = false;
@@ -82,10 +84,14 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
     }
 
     fighters.textContent = "";
+    let missing = "";
     for (const c of fightersForGrid(p)) {
       if (!c?.fighterId) continue;
-      // The payload mode has only the fighters that players can choose.
-      if (bigSplash && c.onTrial) continue;
+      // The payload mode has only the fighters that players can choose. Whoever picked another one is told.
+      if (bigSplash && c.onTrial) {
+        if (c.fighterId === fighterOf(p)) missing = `${c.name} can't play Big Splash yet`;
+        continue;
+      }
       const sel = c.fighterId === (bigSplash ? p.equippedFighter : fighterOf(p));
       const b = document.createElement("button");
       b.type = "button";
@@ -99,6 +105,7 @@ export function createSetupScreen(root: HTMLElement, deps: SetupDeps): SetupScre
         }</span></span>${sel ? '<span class="setup-check" aria-hidden="true">✓</span>' : ""}`;
       fighters.appendChild(b);
     }
+    note.textContent = missing;
 
     seg.textContent = "";
     if (bigSplash) {

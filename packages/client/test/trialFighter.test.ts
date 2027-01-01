@@ -50,6 +50,23 @@ describe("a fighter on trial", () => {
     expect(texts(".setup-fighter.selected .setup-name")).toEqual(["Iron Gramp"]);
   });
 
+  it("who picked her is told that she is not in the payload mode, and nobody else is", () => {
+    createSetupScreen(document.body, t.deps).show();
+    const note = () => document.querySelector('.setup-note[role="status"]')!.textContent;
+    t.click('[data-arena="arena.payload"]');
+    expect(note()).toBe("");
+    t.click('[data-arena="arena.volcano"]');
+    t.click('[data-fighter="skunk"]');
+    expect(note()).toBe("");
+    t.click('[data-arena="arena.payload"]');
+    expect(note()).toBe("Miss Hush can't play Big Splash yet");
+    t.click('[data-arena="arena.volcano"]');
+    expect(note()).toBe("");
+    t.click('[data-arena="arena.payload"]');
+    t.click('[data-fighter="turtle"]'); // the one with the check mark: the player takes it from here
+    expect(note()).toBe("");
+  });
+
   it("can be looked at and equipped in the inventory", () => {
     createInventoryScreen(document.body, t.deps).show();
     t.click('[data-id="fighter.skunk"]');
