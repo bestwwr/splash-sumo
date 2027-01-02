@@ -17,7 +17,7 @@ vi.mock("../src/render/fighterModels", () => ({ hasModel: () => false, offerMode
 const tiles = createMatch(1, [{ id: "a", nickname: "A", character: "monkey", isBot: false }]).tiles;
 const center = tiles.findIndex((t) => t.q === 0 && t.r === 0);
 
-it("Miss Hush stands on the tile on Home, and the others as before", () => {
+it("every fighter stands on the tile on Home", () => {
   const gradient = { addColorStop() {} };
   const pen = new Proxy({}, { get: (_, key) => (key === "createRadialGradient" || key === "createLinearGradient" ? () => gradient : () => undefined), set: () => true });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
@@ -42,8 +42,6 @@ it("Miss Hush stands on the tile on Home, and the others as before", () => {
     return y - gs.arena.surfaceHeight(center);
   };
 
-  const tileTop = -above("monkey");
-  expect(tileTop).toBeGreaterThan(0.05);
-  expect(above("skunk")).toBe(0);
-  expect([above("elephant"), above("turtle")]).toEqual([-tileTop, -tileTop]);
+  expect((["elephant", "monkey", "turtle", "skunk"] as const).map(above)).toEqual([0, 0, 0, 0]);
+  expect(gs.arena.surfaceHeight(center)).toBeGreaterThan(0.05); // higher than the floor level
 });

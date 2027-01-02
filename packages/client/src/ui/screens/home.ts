@@ -161,8 +161,7 @@ export function createHomeScreen(root: HTMLElement, deps: HomeDeps): HomeScreen 
       shownFighter = fighter;
       gesture.stop();
       model = buildFighter(fighter, 0, { isLocal: true, showcase: true });
-      // Her feet are so small that the tile hides them. The others stand as deep in it, but it does not show as much.
-      deps.gs.setShowcase(model, fighter === "skunk");
+      deps.gs.setShowcase(model);
       turn(0);
     }
   }
