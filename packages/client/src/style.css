@@ -666,6 +666,24 @@ img.setup-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
   .setup-fight { width: 100%; margin: calc(8 * var(--u)) 0 0; }
 }
 
+/* Small phones held sideways: the fighters share the row, each with the picture above the name, so that four fit. */
+@media (orientation: landscape) and (max-width: 800px) {
+  .setup-screen { gap: calc(10 * var(--u)); }
+  .setup-fighters { flex: 1; min-width: 0; gap: calc(6 * var(--u)); }
+  .setup-fighter { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: calc(2 * var(--u)); padding: calc(6 * var(--u)) calc(2 * var(--u)); text-align: center; }
+  .setup-fighter img.setup-face { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+  .setup-note { margin-top: calc(-6 * var(--u)); }
+}
+/* The smallest ones are also too low for rows of full height. */
+@media (orientation: landscape) and (max-width: 800px) and (max-height: 350px) {
+  .setup-screen { gap: calc(6 * var(--u)); padding-top: calc(4 * var(--u) + var(--safe-t)); padding-bottom: calc(4 * var(--u) + var(--safe-b)); }
+  .setup-map { min-height: calc(44 * var(--u)); padding-top: calc(4 * var(--u)); padding-bottom: calc(4 * var(--u)); }
+  .setup-fighter { padding-top: calc(4 * var(--u)); padding-bottom: calc(4 * var(--u)); }
+  .setup-fighter img.setup-face { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+  .setup-note { margin-top: calc(-4 * var(--u)); }
+  .setup-fight { min-height: calc(48 * var(--u)); padding: 0 calc(24 * var(--u)); }
+}
+
 /* ---------- Online: friends + lobby ---------- */
 .friends-screen, .lobby-screen {
   --u: max(1px, min(0.1185vw, 0.2564vh));
