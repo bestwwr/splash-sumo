@@ -4,6 +4,7 @@ import { createLava } from "./lava";
 import { createFx } from "./fx";
 import type { FighterModel } from "./fighters";
 import { createSkillFx, type SkillFx } from "./skillFx";
+import type { Outlines } from "./starPlates";
 import { createCameraShake, type ShakeMoment } from "./cameraShake";
 
 export interface GameScene {
@@ -15,7 +16,8 @@ export interface GameScene {
   skillFx: SkillFx;
   updateLava(t: number): void;
   shake(moment: ShakeMoment): void;
-  render(dt: number): void;
+  /** `figures` are those of the match, for the stars over whoever slips. */
+  render(dt: number, figures?: Outlines): void;
   resize(): void;
   /** Mounts a fighter at the arena center with a close camera framed left (~35% of width); null restores the match camera.
    *  `onTile` stands it on top of the center tile; without, its soles are a little inside (see home.ts). */
@@ -74,6 +76,7 @@ export function createScene(canvas: HTMLCanvasElement, tileCount: number): GameS
   let showcaseOnTile = false;
   const base = new THREE.Vector3();
   const footPos = new THREE.Vector3();
+  const size = new THREE.Vector2();
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -120,12 +123,13 @@ export function createScene(canvas: HTMLCanvasElement, tileCount: number): GameS
     skillFx,
     updateLava: lava.update,
     shake: cameraShake.start,
-    render(dt) {
+    render(dt, figures) {
       // Tile 0 is the center. Every frame: after a match the tiles only come back up with the next arena.update.
       if (showcase && showcaseOnTile) showcase.root.position.y = arena.surfaceHeight(0);
       camera.position.copy(base);
       camera.translateY(-cameraShake.step(dt));
       fx.update(dt);
+      if (figures) skillFx.placeStars(figures, camera, renderer.getSize(size).y, dt);
       renderer.render(scene, camera);
     },
     resize,

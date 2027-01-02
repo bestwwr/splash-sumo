@@ -155,6 +155,8 @@ export interface ModelInstance {
   pose(moving: boolean, t: number, turns?: ReadonlyArray<JointTurn>, stillArms?: number): void;
   /** Lowest sole height of the current pose, measured in `space` (an ancestor of `object`). */
   soleY(space: THREE.Object3D): number;
+  /** Visits points all around the current pose, in the world. Together they show how far it reaches, tail and arms included. */
+  outline(visit: (point: THREE.Vector3) => void): void;
 }
 
 // Measure each rig once in its actual standing pose. The bind pose makes
@@ -206,6 +208,56 @@ function findSoles(obj: THREE.Object3D, height: number): SolePoints[] {
   return soles;
 }
 
+/** In how many directions the outline of a model is looked for. */
+const OUTLINE_DIRECTIONS = 48;
+/** The outermost vertices of each rig, per mesh: with the arms hanging, and with the arms wide as in the bind pose. */
+const outlines = new WeakMap<LoadedModel, number[][]>();
+
+function skinnedMeshes(obj: THREE.Object3D): THREE.SkinnedMesh[] {
+  const meshes: THREE.SkinnedMesh[] = [];
+  obj.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && meshes.push(o as THREE.SkinnedMesh)));
+  return meshes;
+}
+
+function findOutline(model: LoadedModel): number[][] {
+  const cached = outlines.get(model);
+  if (cached) return cached;
+  const obj = cloneSkinned(model.scene);
+  const mixer = new THREE.AnimationMixer(obj);
+  mixer.clipAction(model.idle ?? model.walk).play();
+  mixer.update(0);
+  obj.updateMatrixWorld(true);
+  // Spread evenly over a sphere.
+  const directions = Array.from({ length: OUTLINE_DIRECTIONS }, (_, i) => {
+    const y = 1 - (2 * i + 1) / OUTLINE_DIRECTIONS;
+    const turn = i * Math.PI * (3 - Math.sqrt(5));
+    return new THREE.Vector3(Math.cos(turn) * Math.sqrt(1 - y * y), y, Math.sin(turn) * Math.sqrt(1 - y * y));
+  });
+  const v = new THREE.Vector3();
+  const meshes = skinnedMeshes(obj);
+  const found = meshes.map(() => new Set<number>());
+  const poses = [
+    (mesh: THREE.SkinnedMesh, i: number) => mesh.getVertexPosition(i, v),
+    (mesh: THREE.SkinnedMesh, i: number) => v.fromBufferAttribute(mesh.geometry.getAttribute("position"), i),
+  ];
+  for (const at of poses) {
+    const best = directions.map(() => ({ reach: -Infinity, mesh: 0, vertex: 0 }));
+    meshes.forEach((mesh, m) => {
+      for (let i = 0; i < mesh.geometry.getAttribute("position").count; i++) {
+        at(mesh, i).applyMatrix4(mesh.matrixWorld);
+        directions.forEach((direction, d) => {
+          const reach = v.dot(direction);
+          if (reach > best[d]!.reach) best[d] = { reach, mesh: m, vertex: i };
+        });
+      }
+    });
+    for (const { mesh, vertex } of best) found[mesh]?.add(vertex);
+  }
+  const indices = found.map((vertices) => [...vertices]);
+  outlines.set(model, indices);
+  return indices;
+}
+
 /** Clone a loaded model, scaled so it stands `height` tall with its feet at y=0, facing +Z. */
 export function instantiate(model: LoadedModel, height: number): ModelInstance {
   const obj = cloneSkinned(model.scene);
@@ -228,6 +280,7 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
   let walkWeight = 0;
   mixer.update(0);
   const soles = findSoles(obj, height);
+  const skins = skinnedMeshes(obj);
   const toSpace = new THREE.Matrix4();
   const point = new THREE.Vector3();
   /** Joints turned by the last pose, with their animated rotation: the mixer rewrites only what its clips change. */
@@ -289,6 +342,15 @@ export function instantiate(model: LoadedModel, height: number): ModelInstance {
         }
       }
       return min === Infinity ? 0 : min;
+    },
+    outline(visit) {
+      // Looked for when it is first needed: most matches never ask.
+      const outermost = findOutline(model);
+      obj.updateWorldMatrix(true, false);
+      obj.updateMatrixWorld(true);
+      skins.forEach((mesh, m) => {
+        for (const i of outermost[m]!) visit(mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld));
+      });
     },
   };
 }

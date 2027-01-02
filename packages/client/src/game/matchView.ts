@@ -200,7 +200,7 @@ export function runMatchView(gs: GameScene, controls: Controls, hud: Hud, source
     help?.frame({ dtMs, state, countingDown: typeof n === "number", steering: input.dirX !== 0 || input.dirZ !== 0 });
     gs.updateLava(t);
     hud.update(state.players, state.timeMs, state.suddenDeath);
-    gs.render(dtSec);
+    gs.render(dtSec, players);
 
     // FPS readout (avg over 0.5 s). The whole match is kept for analytics (§4.5).
     allFrameTimes.push(dtMs);

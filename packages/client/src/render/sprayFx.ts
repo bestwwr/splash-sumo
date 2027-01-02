@@ -5,8 +5,8 @@
  */
 import * as THREE from "three";
 import { CONFIG, SKILL_OF, type Player, type SimEvent } from "@splash-sumo/shared";
-import { fighterHeight } from "./fighters";
 import { windupBetween, windupMs } from "./groundSlam";
+import { createStarPlates } from "./starPlates";
 
 /** Addresses of the pictures. */
 export interface SprayArt {
@@ -28,8 +28,6 @@ const FAN = { width: 300, height: 160, x: 150, y: 10, reach: 140 };
 const Y = 0.13;
 /** How long the spray stays (ms). */
 export const BURST_MS = 160;
-/** The stars on the screen (px), and how far above the head. */
-const STARS = { width: 36, height: 15, above: 4 };
 
 /** A flat picture with her at the origin. She looks towards +z, so the fan goes towards -z. */
 export function fanGeometry(): THREE.BufferGeometry {
@@ -52,12 +50,16 @@ export interface SprayMarks {
   /** The picture is `alpha` of the way from `before` to `now`, at (x, z). */
   show(before: Player, now: Player, alpha: number, x: number, z: number): void;
   hide(): void;
+  /** How many stars this fighter has in this picture, 0 to 3. */
+  readonly stars: number;
 }
 
 export interface SprayFx {
   marks(): SprayMarks;
   /** The spray, from the moment the picture reaches it. */
   burst(spray: SprayImpact): void;
+  /** Puts the stars of everybody on the screen (starPlates.ts). */
+  placeStars: ReturnType<typeof createStarPlates>["place"];
   step(dtMs: number): void;
   reset(): void;
 }
@@ -98,22 +100,7 @@ export function createSprayFx(group: THREE.Group): SprayFx {
     mesh.visible = true;
   }
 
-  const size = new THREE.Vector2();
-  function starSprite(pictures: SprayArt): THREE.Sprite {
-    // Always in front: nobody may hide how long somebody still slips.
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ ...painted, depthTest: false, sizeAttenuation: false, map: look(pictures.stars[2]) }));
-    sprite.center.set(0.5, -STARS.above / STARS.height);
-    sprite.renderOrder = 10;
-    sprite.visible = false;
-    // The same number of pixels on every screen.
-    sprite.onBeforeRender = (renderer, _scene, camera) => {
-      const perPixel = (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov) / 2)) / renderer.getSize(size).y;
-      sprite.scale.set(STARS.width * perPixel, STARS.height * perPixel, 1);
-      sprite.updateMatrixWorld();
-    };
-    group.add(sprite);
-    return sprite;
-  }
+  const plates = createStarPlates(group, (stars) => look(art!.stars[stars - 1]!));
 
   const bursts: Array<{ mesh: THREE.Mesh; ms: number }> = [];
   const burstsFree: THREE.Mesh[] = [];
@@ -121,10 +108,13 @@ export function createSprayFx(group: THREE.Group): SprayFx {
   return {
     marks() {
       let warning: THREE.Mesh | null = null;
-      let stars: THREE.Sprite | null = null;
+      let stars = 0;
       /** The heading of the tap. Your own fighter may be drawn turning again a moment before the release. */
       let heading: number | null = null;
       return {
+        get stars() {
+          return stars;
+        },
         show(before, now, alpha, x, z) {
           if (!art) return;
           if (SKILL_OF[now.character] === "spray") prepare(art);
@@ -137,18 +127,12 @@ export function createSprayFx(group: THREE.Group): SprayFx {
             if (warning) warning.visible = false;
           }
 
-          const count = starsBetween(before, now, alpha);
-          if (count) {
-            stars ??= starSprite(art);
-            stars.material.map = look(art.stars[count - 1]!);
-            stars.position.set(x, fighterHeight(now.character), z);
-          }
-          if (stars) stars.visible = count > 0;
+          stars = starsBetween(before, now, alpha);
         },
         hide() {
           heading = null;
           if (warning) warning.visible = false;
-          if (stars) stars.visible = false;
+          stars = 0;
         },
       };
     },
@@ -157,6 +141,10 @@ export function createSprayFx(group: THREE.Group): SprayFx {
       const mesh = burstsFree.pop() ?? flat(art.burst);
       place(mesh, x, z, facing);
       bursts.push({ mesh, ms: 0 });
+    },
+    placeStars(...picture) {
+      // Without somebody who sprays, nobody slips.
+      if (ready) plates.place(...picture);
     },
     step(dtMs) {
       for (let i = bursts.length - 1; i >= 0; i--) {
@@ -169,6 +157,7 @@ export function createSprayFx(group: THREE.Group): SprayFx {
       }
     },
     reset() {
+      plates.reset();
       for (const { mesh } of bursts.splice(0)) {
         mesh.visible = false;
         burstsFree.push(mesh);
