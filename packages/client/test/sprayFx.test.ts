@@ -21,6 +21,15 @@ function newMatch(...fighters: Array<[FighterId, Partial<Player>]>): MatchState 
   return match;
 }
 
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+camera.position.set(0, 15, 10);
+camera.lookAt(0, 0, 0);
+/** Figures without a size, far from each other. Where their stars go is checked in starPlates.test.ts. */
+const figures = { outline: (id: string, visit: (point: THREE.Vector3) => void) => visit(new THREE.Vector3(Number(id.slice(1)) * 3, 1, 0)) };
+const look = (o: THREE.Object3D) => ((o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined)?.map?.name ?? "";
+/** The pictures of stars that can be seen. */
+const starsIn = (scene: THREE.Scene) => scene.children[0]!.children.filter((o) => o.visible).flatMap((o) => o.children.map(look)).filter((name) => name.startsWith("stars"));
+
 /** Plays a match as the solo game does, and notes what is on the floor and over the heads in every frame. */
 function film(match: MatchState, ms: number, change?: (state: MatchState) => void) {
   const scene = new THREE.Scene();
@@ -37,12 +46,12 @@ function film(match: MatchState, ms: number, change?: (state: MatchState) => voi
       for (const e of next.events) fx.onEvent(e, cur);
     }
     fx.update(cur, now, FRAME / 1000, prev.players, cur === prev ? 1 : 1 - (cur.timeMs - now) / TICK);
+    fx.placeStars(figures, camera, 720, FRAME / 1000);
     const shown = scene.children[0]!.children.filter((o) => o.visible);
-    const look = (o: THREE.Object3D) => ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).map?.name ?? "";
     frames.push({
       ms: now - match.timeMs,
       fans: shown.filter((o) => look(o).startsWith("fan")).map((o) => ({ look: look(o), at: [o.position.x, o.position.z], facing: o.rotation.y })),
-      stars: shown.filter((o) => o instanceof THREE.Sprite).map(look),
+      stars: starsIn(scene),
     });
   }
   return frames;
@@ -131,9 +140,12 @@ describe("Pardon Me on screen", () => {
   it("the stars go with a fall, and with the end of the match", () => {
     const scene = new THREE.Scene();
     const fx = createSkillFx(scene);
-    const stars = () => scene.children[0]!.children.filter((o) => o instanceof THREE.Sprite && o.visible).length;
+    const stars = () => starsIn(scene).length;
     const match = newMatch(["skunk", {}], ["monkey", { slipMs: 500 }]);
-    const show = () => fx.update(match, match.timeMs, FRAME / 1000);
+    const show = () => {
+      fx.update(match, match.timeMs, FRAME / 1000);
+      fx.placeStars(figures, camera, 720, FRAME / 1000);
+    };
     show();
     expect(stars()).toBe(1);
     match.players[1]!.fallingMs = 0;

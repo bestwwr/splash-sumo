@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { CONFIG, Phase, isDashing, isShelled, spiritPosition, type MatchState, type Player, type SimEvent } from "@splash-sumo/shared";
 import { prefersReducedMotion } from "../ui/resultsMotion";
-import { SLOT_COLORS } from "./fighters";
+import { fighterHeight, SLOT_COLORS } from "./fighters";
 import { SlamClock, thrownBy, windupBetween, type SlamImpact } from "./groundSlam";
 import { createSlamFloor, type SlamLines, type SlamWave } from "./slamFloor";
 import { createSprayFx, type SprayImpact, type SprayMarks } from "./sprayFx";
+import type { Outlines, Standing } from "./starPlates";
 
 /**
  * Skill, rock, eruption and spirit visuals. Pooled meshes, shared geometries,
@@ -15,6 +16,9 @@ export interface SkillFx {
   onEvent(e: SimEvent, state: MatchState): void;
   /** The picture is `alpha` of the way from `before` to `state`. Without them it is at `state`. */
   update(state: MatchState, renderTimeMs: number, dt: number, before?: readonly Player[], alpha?: number): void;
+  /** Puts the stars of whoever slips over their figures. Call it last, when the camera and the figures are where
+   *  the picture shows them. `height` is that of the screen (CSS px). */
+  placeStars(figures: Outlines, camera: THREE.PerspectiveCamera, height: number, dt: number): void;
   /** Hide everything and drop in-flight bursts. Call on match start and stop. */
   reset(): void;
 }
@@ -123,6 +127,8 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
     orbMat: THREE.MeshBasicMaterial;
   }
   const per: PerPlayer[] = [];
+  /** Everybody on their feet in this picture. */
+  const onFeet: Standing[] = [];
   function ensurePlayers(n: number) {
     while (per.length < n) {
       const orbMat = basic("#ffffff", 0.55, true);
@@ -202,6 +208,7 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
   function update(state: MatchState, renderTimeMs: number, dt: number, before: readonly Player[] = state.players, alpha = 1) {
     const t = renderTimeMs / 1000;
     ensurePlayers(state.players.length);
+    onFeet.length = 0;
 
     for (let i = state.players.length; i < per.length; i++) {
       const f = per[i]!;
@@ -229,7 +236,9 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
 
       // Pardon Me: her fan, and the stars of whoever slips. After the match, the state stands still.
       if (standing && state.phase !== Phase.RESULTS) {
-        f.spray.show(from, p, alpha, THREE.MathUtils.lerp(from.x, p.x, alpha), THREE.MathUtils.lerp(from.z, p.z, alpha));
+        const [x, z] = [THREE.MathUtils.lerp(from.x, p.x, alpha), THREE.MathUtils.lerp(from.z, p.z, alpha)];
+        f.spray.show(from, p, alpha, x, z);
+        onFeet.push({ id: p.id, slot: p.slot, stars: f.spray.stars, x, z, height: fighterHeight(p.character) });
       } else f.spray.hide();
 
       // Dash streak behind the monkey.
@@ -376,6 +385,7 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
       burstFree.push(b);
     }
     bursts.length = 0;
+    onFeet.length = 0;
     landings.length = 0;
     releases.length = 0;
     spray.reset();
@@ -389,6 +399,9 @@ export function createSkillFx(scene: THREE.Scene, { lightFloor = false } = {}): 
   return {
     onEvent,
     update,
+    placeStars(figures, camera, height, dt) {
+      spray.placeStars(onFeet, figures, camera, height, dt * 1000);
+    },
     reset,
   };
 }

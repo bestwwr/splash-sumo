@@ -13,6 +13,8 @@ export interface FighterModel {
   body: THREE.Group;
   /** t: seconds for looping poses (idle/walk), ignored otherwise. `turns` add to the pose (selectionMoves.ts, groundSlam.ts, fighterMoves.ts). `stillArms`, 0 to 1, holds the arms as in Idle. */
   setPose(pose: FighterPose, t: number, turns?: ReadonlyArray<JointTurn>, stillArms?: number): void;
+  /** Visits points all around the figure as it stands now, in the world. */
+  outline(visit: (point: THREE.Vector3) => void): void;
 }
 
 const R = CONFIG.PLAYER_RADIUS;
@@ -199,5 +201,17 @@ export function buildFighter(character: FighterId, slot: number, opts: { isLocal
       rig.position.y = -model.soleY(body);
     }
   }
-  return { root, body, setPose };
+
+  const corner = new THREE.Vector3();
+  function outline(visit: (point: THREE.Vector3) => void) {
+    if (model) return model.outline(visit);
+    // Until the model is there: a box of about the same size.
+    body.updateWorldMatrix(true, false);
+    for (const x of [-R, R]) {
+      for (const y of [0, fighterHeight(character)]) {
+        for (const z of [-R, R]) visit(corner.set(x, y, z).applyMatrix4(body.matrixWorld));
+      }
+    }
+  }
+  return { root, body, setPose, outline };
 }

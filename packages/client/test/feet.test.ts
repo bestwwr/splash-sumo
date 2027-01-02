@@ -20,6 +20,18 @@ function boxModel(): LoadedModel {
   return { scene, walk: still("Walking"), idle: still("Idle") };
 }
 
+it("the outline reaches as far as the model, wherever it stands and however it leans", () => {
+  const model = instantiate(boxModel(), 1);
+  const rig = new THREE.Group();
+  rig.position.set(3, 5, -2);
+  rig.rotation.z = Math.PI / 2;
+  rig.add(model.object);
+  model.pose(false, 1);
+  const reach = new THREE.Box3();
+  model.outline((point) => void reach.expandByPoint(point));
+  for (const [at, wanted] of [[reach.min, [2, 4.8, -2.3]], [reach.max, [3, 5.2, -1.7]]] as const) at.toArray().forEach((n, i) => expect(n).toBeCloseTo(wanted[i]!, 5));
+});
+
 describe("feet on the floor", () => {
   it("measures how far a lean pushes the soles below the floor", () => {
     const model = instantiate(boxModel(), 1);

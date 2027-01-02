@@ -122,7 +122,7 @@ function buildPlayerMesh(character: FighterId, slot: number, isLocal: boolean): 
       // 9 mm wider than the ring: that makes 2 pixels at the far edge of the smallest phone.
       ringFrontGeo ??= new THREE.RingGeometry(R * 1.15, R * 1.42, 16, 1, -Math.PI / 2 - RING_FRONT / 2, RING_FRONT);
       ringFront = new THREE.Mesh(ringFrontGeo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthTest: false, depthWrite: false }));
-      ringFront.renderOrder = 5; // above fighters and fans, below the stars of a slip (sprayFx.ts)
+      ringFront.renderOrder = 5; // above fighters and fans, below the stars of a slip (starPlates.ts)
       ring.add(ringFront);
     }
   }
@@ -142,6 +142,8 @@ export interface PlayersView {
   /** The match is over and this fighter has won it. */
   won(playerId: string): void;
   positionOf(playerId: string): THREE.Vector3 | null;
+  /** Visits points all around this fighter's figure as it is drawn now, in the world. */
+  outline(playerId: string, visit: (point: THREE.Vector3) => void): void;
   /** Free per-match GPU resources (the materials of the local ring). Shared shadow/ring geometry stays. */
   dispose(): void;
 }
@@ -308,6 +310,9 @@ export function createPlayers(players: Player[], localId: string, dust?: (at: TH
     },
     positionOf(id) {
       return meshes.get(id)?.root.position ?? null;
+    },
+    outline(id, visit) {
+      meshes.get(id)?.fighter.outline(visit);
     },
   };
 }

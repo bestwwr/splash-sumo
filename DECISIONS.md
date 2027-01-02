@@ -385,7 +385,9 @@ A second mode, three against three, built in small steps next to today's game.
 
 ### D-HU-3: Pardon Me on screen
 - **The fan is the area that is hit**, to the centimetre (`test/sprayFx.test.ts` checks the picture against the rule). It keeps the heading of the tap and goes with her when she is pushed. The spray takes its place at the release for 0.16 s. A fall cancels it.
-- **Stars** over whoever slips: 36 x 15 px on every screen, three, two, one, always in front. Nothing blinks or moves, so it is the same with reduced motion.
+- **Stars** over whoever slips: 36 x 15 px on every screen, three, two, one, always in front. Nothing blinks, so it is the same with reduced motion.
+- **Whose stars:** they sit on a dark plate of 42 x 21 px with a 2 px rim in the color of the owner's ring, in the middle over the owner and 4 px above the top of the drawn figure, tail included. Where the plate would cover another fighter it goes up, just enough to be 4 px above them. Where two plates meet, the higher player number stays below and the other is 2 px above it. It never goes sideways. At the top of the screen it stops 4 px inside, even over a fighter.
+- **No jumping:** a plate goes up at once, and comes down only after it could have done so for 0.3 s. Somebody it went over counts as in the way until they are 6 px off. So two fighters at the edge of touching lift it once. Cost: in a fast scramble a plate may stay up 0.3 s longer than needed. Whoever falls is no longer in the way.
 - **One puff** on the release. It is a file of its own on trial; with a release it belongs into `effects.m4a`.
 - **Before she may go online:** your own fighter is drawn a little ahead of the server there, so her own fan may slide away just before the release. She is in no online room today.
 - **Cost if wrong:** small, it is only drawn.
